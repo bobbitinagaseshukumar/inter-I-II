@@ -13,6 +13,7 @@ export const ROUTES = {
   ANALYTICS_LAB: '/development/analytics',
   SEARCH_NAV_LAB: '/development/search-navigation',
   RESPONSIVE_LAB: '/development/responsive',
+  MOTION_LAB: '/development/motion',
 
   // Public College Information
   HOME: '/home',

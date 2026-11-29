@@ -245,6 +245,11 @@ export const DevelopmentScreen = () => {
                 Responsive Cross-Device Lab
               </Button>
             </Link>
+            <Link to={ROUTES.MOTION_LAB}>
+              <Button size="sm" variant="primary" icon={Sparkles}>
+                Motion & Visual Polish Lab
+              </Button>
+            </Link>
             <Link to="/unknown-route-test-404">
               <Button size="sm" variant="secondary">
                 Test 404 Route

@@ -1,6 +1,7 @@
 @import './variables.css';
 @import './reset.css';
 @import './utilities.css';
+@import './motion.css';
 
 @tailwind base;
 @tailwind components;
