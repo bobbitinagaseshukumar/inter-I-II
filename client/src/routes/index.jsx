@@ -4,11 +4,15 @@ import { ROUTES } from './routePaths';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { FullPageLoader } from '../components/common/Loader/Loader';
 import DevelopmentLayout from '../layouts/DevelopmentLayout';
+import PublicLayout from '../layouts/PublicLayout';
+import DashboardLayout from '../layouts/DashboardLayout';
 import AuthLayout from '../layouts/AuthLayout';
+import MinimalLayout from '../layouts/MinimalLayout';
 
 // Lazy-loaded views
 const DevelopmentScreen = lazy(() => import('../pages/development/DevelopmentScreen'));
 const DesignSystemPreview = lazy(() => import('../pages/development/DesignSystemPreview'));
+const LayoutPreview = lazy(() => import('../pages/development/LayoutPreview'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
@@ -17,11 +21,43 @@ export const AppRouter = () => {
     <RouteErrorBoundary>
       <Suspense fallback={<FullPageLoader message="Initializing frontend route components..." />}>
         <Routes>
-          {/* Development Dashboard (Default in Stage 01) */}
+          {/* Development Dashboard (Default in Stage 01 & Stage 02 previews) */}
           <Route element={<DevelopmentLayout />}>
             <Route path={ROUTES.ROOT} element={<DevelopmentScreen />} />
             <Route path={ROUTES.DEVELOPMENT} element={<DevelopmentScreen />} />
             <Route path={ROUTES.DESIGN_SYSTEM} element={<DesignSystemPreview />} />
+            <Route path={ROUTES.LAYOUT_PREVIEW} element={<LayoutPreview />} />
+          </Route>
+
+          {/* Public Website Shell Namespace */}
+          <Route element={<PublicLayout />}>
+            <Route path="/home" element={<LayoutPreview />} />
+            <Route path="/about" element={<LayoutPreview />} />
+            <Route path="/branches" element={<LayoutPreview />} />
+            <Route path="/facilities" element={<LayoutPreview />} />
+            <Route path="/contact" element={<LayoutPreview />} />
+          </Route>
+
+          {/* Authenticated Dashboard Shell Namespace */}
+          <Route element={<DashboardLayout role="principal" />}>
+            <Route path="/dashboard" element={<LayoutPreview />} />
+            <Route path="/dashboard/principal" element={<LayoutPreview />} />
+            <Route path="/dashboard/principal/*" element={<LayoutPreview />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="student" />}>
+            <Route path="/dashboard/student" element={<LayoutPreview />} />
+            <Route path="/dashboard/student/*" element={<LayoutPreview />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="faculty" />}>
+            <Route path="/dashboard/faculty" element={<LayoutPreview />} />
+            <Route path="/dashboard/faculty/*" element={<LayoutPreview />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="parent" />}>
+            <Route path="/dashboard/parent" element={<LayoutPreview />} />
+            <Route path="/dashboard/parent/*" element={<LayoutPreview />} />
           </Route>
 
           {/* Authentication Namespace */}
@@ -29,8 +65,11 @@ export const AppRouter = () => {
             <Route path={ROUTES.LOGIN} element={<LoginPage />} />
           </Route>
 
-          {/* Catch-all 404 handler */}
-          <Route path={ROUTES.NOT_FOUND} element={<NotFoundPage />} />
+          {/* Standalone / Minimal Layout Namespace */}
+          <Route element={<MinimalLayout />}>
+            {/* Catch-all 404 handler */}
+            <Route path={ROUTES.NOT_FOUND} element={<NotFoundPage />} />
+          </Route>
         </Routes>
       </Suspense>
     </RouteErrorBoundary>

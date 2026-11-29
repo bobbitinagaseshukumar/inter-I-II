@@ -48,6 +48,7 @@ Frontend will be running at: `http://localhost:5173`
 
 ## Documentation Index
 - [Architecture & Tech Specs](docs/ARCHITECTURE.md)
+- [Global Layout Architecture](docs/GLOBAL_LAYOUT_ARCHITECTURE.md)
 - [Database Guide & Operations](docs/DATABASE_GUIDE.md)
 - [Database Schema & Tables (50 Tables)](docs/DATABASE_SCHEMA.md)
 - [REST API Architecture Guide](docs/API_GUIDE.md)

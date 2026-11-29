@@ -16,6 +16,7 @@ import {
   LogIn,
   Activity,
   HardDrive,
+  Layout,
 } from 'lucide-react';
 import { useHealthCheck } from '../../hooks/useHealthCheck';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -215,6 +216,11 @@ export const DevelopmentScreen = () => {
             <Link to={ROUTES.DESIGN_SYSTEM}>
               <Button size="sm" variant="primary" icon={Layers}>
                 Design System Preview
+              </Button>
+            </Link>
+            <Link to={ROUTES.LAYOUT_PREVIEW}>
+              <Button size="sm" variant="primary" icon={Layout}>
+                Layout Shells Preview
               </Button>
             </Link>
             <Link to="/unknown-route-test-404">

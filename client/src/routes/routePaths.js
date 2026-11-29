@@ -8,6 +8,7 @@ export const ROUTES = {
   ROOT: '/',
   DEVELOPMENT: '/development',
   DESIGN_SYSTEM: '/development/design-system',
+  LAYOUT_PREVIEW: '/development/layouts',
 
   // Public College Information
   HOME: '/home',
