@@ -1,4 +1,10 @@
 export { Input } from './Input';
 export { Textarea } from './Textarea';
 export { Select } from './Select';
+export { PhoneInput } from './PhoneInput';
+export { DateInput } from './DateInput';
+export { TimeInput } from './TimeInput';
+export { DateTimeInput } from './DateTimeInput';
+export { MultiSelect } from './MultiSelect';
+export { FileUpload } from './FileUpload';
 export { default } from './Input';

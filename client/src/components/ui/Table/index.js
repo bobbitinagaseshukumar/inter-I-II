@@ -1,3 +1,4 @@
 export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from './Table';
 export { Pagination } from './Pagination';
-export { default } from './Table';
+export { DataTable } from './DataTable';
+export { default } from './DataTable';

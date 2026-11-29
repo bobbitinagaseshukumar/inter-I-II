@@ -223,6 +223,11 @@ export const DevelopmentScreen = () => {
                 Layout Shells Preview
               </Button>
             </Link>
+            <Link to={ROUTES.COMPONENT_LAB}>
+              <Button size="sm" variant="success" icon={Layers}>
+                Component Library Lab
+              </Button>
+            </Link>
             <Link to="/unknown-route-test-404">
               <Button size="sm" variant="secondary">
                 Test 404 Route

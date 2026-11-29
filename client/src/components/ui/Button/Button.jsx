@@ -28,6 +28,8 @@ export const Button = forwardRef(({
     outline: 'border border-[#183B56] text-[#183B56] hover:bg-[#EEF5FA] focus-visible:ring-[#183B56]',
     ghost: 'bg-transparent hover:bg-[#F0F3F6] text-[#172B3A] hover:text-[#102A43] focus-visible:ring-[#183B56]',
     destructive: 'bg-[#C84C4C] hover:bg-[#8E2828] text-white shadow-sm focus-visible:ring-[#C84C4C]',
+    danger: 'bg-[#C84C4C] hover:bg-[#8E2828] text-white shadow-sm focus-visible:ring-[#C84C4C]',
+    success: 'bg-[#21865B] hover:bg-[#125638] text-white shadow-sm focus-visible:ring-[#21865B]',
     subtle: 'bg-[#EEF5FA] hover:bg-[#DCEAF3] text-[#183B56] focus-visible:ring-[#183B56]',
     link: 'bg-transparent text-[#183B56] hover:underline p-0 h-auto font-medium focus-visible:ring-0',
   };

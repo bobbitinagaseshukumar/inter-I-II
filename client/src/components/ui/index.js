@@ -13,3 +13,4 @@ export * from './Dropdown';
 export * from './Tabs';
 export * from './Table';
 export * from './Feedback';
+export * from './Filter';

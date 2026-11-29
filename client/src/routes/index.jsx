@@ -13,6 +13,7 @@ import MinimalLayout from '../layouts/MinimalLayout';
 const DevelopmentScreen = lazy(() => import('../pages/development/DevelopmentScreen'));
 const DesignSystemPreview = lazy(() => import('../pages/development/DesignSystemPreview'));
 const LayoutPreview = lazy(() => import('../pages/development/LayoutPreview'));
+const ComponentPreviewLab = lazy(() => import('../pages/development/ComponentPreviewLab'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
@@ -27,6 +28,7 @@ export const AppRouter = () => {
             <Route path={ROUTES.DEVELOPMENT} element={<DevelopmentScreen />} />
             <Route path={ROUTES.DESIGN_SYSTEM} element={<DesignSystemPreview />} />
             <Route path={ROUTES.LAYOUT_PREVIEW} element={<LayoutPreview />} />
+            <Route path={ROUTES.COMPONENT_LAB} element={<ComponentPreviewLab />} />
           </Route>
 
           {/* Public Website Shell Namespace */}
