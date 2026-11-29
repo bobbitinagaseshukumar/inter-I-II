@@ -9,10 +9,10 @@
     "server"
   ],
   "scripts": {
-    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:client\"",
+    "start": "npm start --prefix server",
+    "dev": "node scripts/dev.js",
     "dev:server": "npm run dev --prefix server",
     "dev:client": "npm run dev --prefix client",
-    "start": "npm start --prefix server",
     "start:server": "npm start --prefix server",
     "build": "node scripts/build.js",
     "build:client": "npm run build --prefix client",
@@ -41,9 +41,10 @@
     "db:seed": "npm run db:seed --prefix server",
     "lint": "echo \"Lint check: OK\""
   },
-  "devDependencies": {
+  "dependencies": {
     "concurrently": "^9.1.2"
   },
+  "devDependencies": {},
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "4.68.9",
     "@rollup/rollup-linux-x64-musl": "4.68.9",
