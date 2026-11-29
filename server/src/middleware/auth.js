@@ -38,12 +38,15 @@ export const authorizeRole = (...allowedRoles) => {
       return next(ApiError.unauthorized('User is not authenticated.'));
     }
 
+    const userRole = (req.user.role || '').toLowerCase().replace(/_/g, '');
+    const normalizedAllowed = allowedRoles.map((r) => r.toLowerCase().replace(/_/g, ''));
+
     // Super Admin and Chairman have universal access
-    if (req.user.role === ROLES.SUPER_ADMIN || req.user.role === ROLES.CHAIRMAN) {
+    if (userRole === 'superadmin' || userRole === 'chairman') {
       return next();
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    if (!normalizedAllowed.includes(userRole)) {
       return next(
         ApiError.forbidden(
           `Access denied. Role '${req.user.role}' is not authorized to access this resource.`
@@ -53,4 +56,13 @@ export const authorizeRole = (...allowedRoles) => {
 
     next();
   };
+};
+
+// Compatibility alias
+export const requireRole = authorizeRole;
+
+export default {
+  authenticateToken,
+  authorizeRole,
+  requireRole,
 };
