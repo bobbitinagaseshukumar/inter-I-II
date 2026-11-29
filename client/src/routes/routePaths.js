@@ -17,6 +17,7 @@ export const ROUTES = {
   TIMETABLE: '/timetables',
   ATTENDANCE: '/attendance',
   MARKS: '/marks',
+  EXAMINATIONS: '/examinations',
 
   // Public College Information
   HOME: '/home',

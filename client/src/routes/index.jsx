@@ -21,6 +21,7 @@ const MotionPreviewLab = lazy(() => import('../pages/development/MotionPreviewLa
 const TimetableManagementPage = lazy(() => import('../pages/timetable/TimetableManagementPage'));
 const AttendanceManagementPage = lazy(() => import('../pages/attendance/AttendanceManagementPage'));
 const MarksManagementPage = lazy(() => import('../pages/marks/MarksManagementPage'));
+const ExaminationManagementPage = lazy(() => import('../pages/examinations/ExaminationManagementPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
@@ -43,6 +44,7 @@ export const AppRouter = () => {
             <Route path={ROUTES.TIMETABLE} element={<TimetableManagementPage />} />
             <Route path={ROUTES.ATTENDANCE} element={<AttendanceManagementPage />} />
             <Route path={ROUTES.MARKS} element={<MarksManagementPage />} />
+            <Route path={ROUTES.EXAMINATIONS} element={<ExaminationManagementPage />} />
           </Route>
 
           {/* Public Website Shell Namespace */}

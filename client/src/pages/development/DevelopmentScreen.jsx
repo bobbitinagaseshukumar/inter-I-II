@@ -23,6 +23,7 @@ import {
   Sparkles,
   UserCheck,
   Award,
+  FileCheck2,
 } from 'lucide-react';
 import { useHealthCheck } from '../../hooks/useHealthCheck';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -267,6 +268,11 @@ export const DevelopmentScreen = () => {
             <Link to={ROUTES.MARKS}>
               <Button size="sm" variant="success" icon={Award}>
                 Marks & Performance Module
+              </Button>
+            </Link>
+            <Link to={ROUTES.EXAMINATIONS}>
+              <Button size="sm" variant="success" icon={FileCheck2}>
+                Examination Operations Module
               </Button>
             </Link>
             <Link to="/unknown-route-test-404">
