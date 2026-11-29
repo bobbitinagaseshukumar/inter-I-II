@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   login,
+  googleLogin,
   verifyMfa,
   forgotPassword,
   resetPassword,
@@ -17,6 +18,7 @@ const router = Router();
 
 // Public auth endpoints
 router.post('/login', authLimiter, login);
+router.post('/google', authLimiter, googleLogin);
 router.post('/verify-mfa', authLimiter, verifyMfa);
 router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/reset-password', authLimiter, resetPassword);

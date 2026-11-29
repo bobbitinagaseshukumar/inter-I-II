@@ -37,6 +37,29 @@ export const login = async (req, res, next) => {
   }
 };
 
+export const googleLogin = async (req, res, next) => {
+  try {
+    const { idToken, email, name, role } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
+
+    const result = await AuthService.googleLogin({
+      idToken,
+      email,
+      name,
+      role,
+      ipAddress,
+      userAgent,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(200, result, 'Google authentication successful.')
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const verifyMfa = async (req, res, next) => {
   try {
     const { mfaToken, otp } = req.body;
@@ -222,6 +245,7 @@ export const getMe = async (req, res, next) => {
 
 export default {
   login,
+  googleLogin,
   verifyMfa,
   forgotPassword,
   resetPassword,

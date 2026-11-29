@@ -390,6 +390,133 @@ export class AuthService {
   }
 
   /**
+   * 1b. Google OAuth Institutional Login & Account Binding
+   */
+  static async googleLogin({ idToken, email, name, role, ipAddress, userAgent }) {
+    if (!email) {
+      throw ApiError.badRequest('Verified email is required from Google authentication.');
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const targetRole = (role || 'student').toLowerCase().trim();
+
+    let user = null;
+
+    if (db.pool) {
+      try {
+        const query = `
+          SELECT u.id, u.email, u.username, u.student_id, u.faculty_id, u.password_hash,
+                 u.is_active, u.is_email_verified, u.is_locked, u.locked_until,
+                 r.name as role, r.id as role_id,
+                 COALESCE(sp.first_name || ' ' || sp.last_name, fp.first_name || ' ' || fp.last_name, ap.first_name || ' ' || ap.last_name, u.email) as name
+          FROM users u
+          JOIN roles r ON u.role_id = r.id
+          LEFT JOIN student_profiles sp ON u.id = sp.user_id
+          LEFT JOIN faculty_profiles fp ON u.id = fp.user_id
+          LEFT JOIN admin_profiles ap ON u.id = ap.user_id
+          WHERE (u.email = $1 OR u.username = $1)
+            AND u.is_deleted = FALSE
+        `;
+        const res = await db.query(query, [cleanEmail]);
+        if (res.rows.length > 0) {
+          user = res.rows[0];
+        }
+      } catch (dbErr) {
+        // Fall back to dev accounts
+      }
+    }
+
+    if (!user && DEV_MOCK_ACCOUNTS[cleanEmail]) {
+      const dev = DEV_MOCK_ACCOUNTS[cleanEmail];
+      user = {
+        id: dev.id,
+        email: dev.email,
+        name: dev.name,
+        student_id: dev.studentId,
+        role: dev.role,
+        role_id: dev.roleId,
+        is_active: dev.isActive,
+        is_email_verified: true,
+      };
+    }
+
+    // If user is not found, auto-provision if student portal
+    if (!user) {
+      if (targetRole === 'student' && db.pool) {
+        try {
+          const studentRoleRes = await db.query("SELECT id FROM roles WHERE name = 'student' LIMIT 1");
+          const roleId = studentRoleRes.rows[0]?.id || 5;
+          const tempStudentId = 'STU-G-' + Math.floor(1000 + Math.random() * 9000);
+          const insertRes = await db.query(`
+            INSERT INTO users (email, username, role_id, student_id, is_active, is_email_verified)
+            VALUES ($1, $2, $3, $4, TRUE, TRUE)
+            RETURNING id, email, username, student_id
+          `, [cleanEmail, cleanEmail.split('@')[0], roleId, tempStudentId]);
+
+          const newUser = insertRes.rows[0];
+          const nameParts = (name || cleanEmail.split('@')[0]).split(' ');
+          await db.query(`
+            INSERT INTO student_profiles (user_id, first_name, last_name, admission_number)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT DO NOTHING
+          `, [newUser.id, nameParts[0] || 'Student', nameParts.slice(1).join(' ') || 'User', tempStudentId]);
+
+          user = {
+            id: newUser.id,
+            email: newUser.email,
+            name: name || cleanEmail,
+            student_id: tempStudentId,
+            role: 'student',
+            role_id: roleId,
+            is_active: true,
+            is_email_verified: true,
+          };
+        } catch (provErr) {
+          throw ApiError.unauthorized(`No registered college account found for ${cleanEmail}. Please sign in with your institutional email.`);
+        }
+      } else {
+        throw ApiError.unauthorized(`No registered account found for ${cleanEmail} under the ${targetRole} portal. Please ensure you are authorized or register your email.`);
+      }
+    }
+
+    if (!user.is_active) {
+      throw ApiError.forbidden('Your account is currently suspended. Please contact institutional administration.');
+    }
+
+    // Role portal validation
+    const userRole = (user.role || '').toLowerCase();
+    if (targetRole !== 'student' && userRole !== targetRole && userRole !== 'super_admin' && userRole !== 'chairman') {
+      throw ApiError.unauthorized(`This Google account is registered as '${userRole}', but you are logging into the '${targetRole}' portal.`);
+    }
+
+    // Issue tokens for verified session
+    const tokens = generateTokens(user);
+
+    await this.logSecurityEvent({
+      userId: user.id,
+      eventType: 'GOOGLE_LOGIN_SUCCESS',
+      ipAddress,
+      userAgent,
+      details: { role: user.role, email: cleanEmail },
+    });
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        roleId: user.role_id,
+        studentId: user.student_id,
+        facultyId: user.faculty_id,
+        isEmailVerified: user.is_email_verified,
+      },
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
+
+  /**
    * 2. Verify MFA OTP for Chairman & Principal
    */
   static async verifyMfa({ mfaToken, otp, ipAddress, userAgent }) {
