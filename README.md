@@ -66,6 +66,7 @@ Frontend will be running at: `http://localhost:5173`
 - [Module 03: Student Marks Entry & Academic Performance System](docs/MODULE_03_MARKS_MANAGEMENT.md)
 - [Module 04: Examination Management & Operations System](docs/MODULE_04_EXAMINATION_MANAGEMENT.md)
 - [Module 05: College Fee Management, Online Payments & Receipts](docs/MODULE_05_FEE_MANAGEMENT.md)
+- [Module 06: Online Admission, Application & Student Enrollment System](docs/MODULE_06_ONLINE_ADMISSION.md)
 - [Deployment Guide (Vercel & Render)](docs/DEPLOYMENT_GUIDE.md)
 - [Security Hardening Guide](docs/SECURITY_GUIDE.md)
 - [Project Progress & Roadmap](docs/PROJECT_PROGRESS.md)

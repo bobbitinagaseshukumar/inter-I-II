@@ -281,6 +281,11 @@ export const DevelopmentScreen = () => {
                 College Fee Management Module
               </Button>
             </Link>
+            <Link to={ROUTES.ADMISSIONS}>
+              <Button size="sm" variant="success" icon={GraduationCap}>
+                Online Admission & Enrollment Module
+              </Button>
+            </Link>
             <Link to="/unknown-route-test-404">
               <Button size="sm" variant="secondary">
                 Test 404 Route

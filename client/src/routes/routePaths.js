@@ -19,6 +19,7 @@ export const ROUTES = {
   MARKS: '/marks',
   EXAMINATIONS: '/examinations',
   FEES: '/fees',
+  ADMISSIONS: '/admissions',
 
   // Public College Information
   HOME: '/home',

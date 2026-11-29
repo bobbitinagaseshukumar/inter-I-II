@@ -9,6 +9,7 @@ import marksRoutes from './marksRoutes.js';
 import examinationRoutes from './examinationRoutes.js';
 import feeRoutes from './feeRoutes.js';
 import paymentRoutes from './paymentRoutes.js';
+import admissionRoutes from './admissionRoutes.js';
 
 const router = Router();
 
@@ -22,5 +23,6 @@ router.use('/marks', marksRoutes);
 router.use('/examinations', examinationRoutes);
 router.use('/fees', feeRoutes);
 router.use('/payments', paymentRoutes);
+router.use('/admissions', admissionRoutes);
 
 export default router;

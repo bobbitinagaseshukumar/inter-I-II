@@ -23,6 +23,7 @@ const AttendanceManagementPage = lazy(() => import('../pages/attendance/Attendan
 const MarksManagementPage = lazy(() => import('../pages/marks/MarksManagementPage'));
 const ExaminationManagementPage = lazy(() => import('../pages/examinations/ExaminationManagementPage'));
 const FeeManagementPage = lazy(() => import('../pages/fees/FeeManagementPage'));
+const AdmissionManagementPage = lazy(() => import('../pages/admissions/AdmissionManagementPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
@@ -47,6 +48,7 @@ export const AppRouter = () => {
             <Route path={ROUTES.MARKS} element={<MarksManagementPage />} />
             <Route path={ROUTES.EXAMINATIONS} element={<ExaminationManagementPage />} />
             <Route path={ROUTES.FEES} element={<FeeManagementPage />} />
+            <Route path={ROUTES.ADMISSIONS} element={<AdmissionManagementPage />} />
           </Route>
 
           {/* Public Website Shell Namespace */}

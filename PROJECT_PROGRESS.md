@@ -26,7 +26,7 @@
 | **12** | **Attendance Management System** | **COMPLETED** | Complete Module 02 Student Attendance Management System: 8-table Supabase PostgreSQL schema (`003_attendance_management_schema.sql`), configurable institutional policies, shortage detection engine (Normal/Warning/Critical), real-time faculty attendance entry, daily period-wise overview, student & parent attendance profiles with guardian access control, student leave requests workflow with overlap validation, attendance correction requests with audit logging, late arrivals & early departures tracking, Excel import validator, and 385 passing tests |
 | **13** | **Marks, Examinations & Results** | **COMPLETED** | Complete Module 03 (Marks Entry & Performance) & Module 04 (Examination Management & Operations): 15-table Supabase PostgreSQL schema (`005_examination_management_schema.sql`), timetable scheduling with double-booking collision prevention, automated seating matrix generator (sequential, alternating, randomized), cryptographic SHA-256 QR-verifiable hall tickets, invigilator duty allocation, exam-day attendance & material logging, malpractice incident reporting & disciplinary adjudication, and 535 monorepo passing tests |
 | **14** | **Fees, Razorpay & Payment Management** | **COMPLETED** | Complete Module 05 College Fee Management, Online Payments, Accounting & Receipts: 23-table Supabase PostgreSQL schema (`006_fee_management_schema.sql`), dynamic fee heads & structures, safe decimal arithmetic, automated installment calculation, Razorpay online checkout with HMAC SHA-256 signature verification, idempotent webhook listener, cashier offline payment workflow, printable receipts with QR verification, scholarship & concession approval workflow, refund management, and 609 monorepo passing tests |
-| 15 | Online Admission & New Student Enrollment | NOT STARTED | Application pipeline, verification, onboarding |
+| **15** | **Online Admission & New Student Enrollment** | **COMPLETED** | Complete Module 06 Online Admission, Application & Student Enrollment Engine: 10-table Supabase PostgreSQL schema (`007_admission_management_schema.sql`), public campaign publishing, stream seat matrix, multi-step application wizard, document verification queue, cutoff eligibility engine, merit ranking, offer letter issuance & acceptance, idempotent final enrollment, and 661 monorepo passing tests |
 | 16 | Complaints, Communication & Notifications | NOT STARTED | Grievance escalation, Principal replies |
 | 17 | Announcements, Events, Developments & Reviews | NOT STARTED | Moderated reviews, news publishing |
 | **18** | **Timetable, Homework, Classwork & Zoom** | **COMPLETED** | Complete Module 01 Timetable Management System: 8-table PostgreSQL schema (`002_timetable_management_schema.sql`), server-side conflict detection engine (faculty, room, and section double-booking), temporary faculty substitutions, versioned publications, weekly master grid UI, and 336 passing tests |
@@ -179,4 +179,16 @@
   - Overpayment handling with student prepaid credit balances
   - Cross-module examination fee clearance verification hook
   - Automated test suite: `scripts/test-fee-module.js` (74/74 tests passing, 609 monorepo tests passing)
+
+- [x] **Module 06: Online Admission, Application, Enrollment & Student Onboarding System** (Stage 15)
+  - 10-table Supabase PostgreSQL schema (`007_admission_management_schema.sql`)
+  - Admission campaigns management with public publishing and seat matrix allocations
+  - Multi-step application wizard (Personal, Parent/Guardian, Education, Preferences, Documents)
+  - Cryptographic application references (`APP-YYYYMMDD-XXXX`) and secure tracking
+  - Document upload and verification workspace with MIME and 5MB size guardrails
+  - Configurable stream eligibility engine (MPC 60%, BiPC 60%, MA 50%)
+  - Automated merit rankings and branch allocation
+  - Formal admission offer letters (`OFFER-YYYYMMDD-XXXX`) and acceptance workflow
+  - Idempotent final student enrollment (`ADM-YYYY-XXXX`) creating student profiles, linking parents, and provisioning fee accounts
+  - Automated test suite: `scripts/test-admission-module.js` (52/52 tests passing, 661 monorepo tests passing)
 
