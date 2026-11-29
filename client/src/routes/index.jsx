@@ -14,6 +14,7 @@ const DevelopmentScreen = lazy(() => import('../pages/development/DevelopmentScr
 const DesignSystemPreview = lazy(() => import('../pages/development/DesignSystemPreview'));
 const LayoutPreview = lazy(() => import('../pages/development/LayoutPreview'));
 const ComponentPreviewLab = lazy(() => import('../pages/development/ComponentPreviewLab'));
+const AnalyticsPreviewLab = lazy(() => import('../pages/development/AnalyticsPreviewLab'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
@@ -29,6 +30,7 @@ export const AppRouter = () => {
             <Route path={ROUTES.DESIGN_SYSTEM} element={<DesignSystemPreview />} />
             <Route path={ROUTES.LAYOUT_PREVIEW} element={<LayoutPreview />} />
             <Route path={ROUTES.COMPONENT_LAB} element={<ComponentPreviewLab />} />
+            <Route path={ROUTES.ANALYTICS_LAB} element={<AnalyticsPreviewLab />} />
           </Route>
 
           {/* Public Website Shell Namespace */}

@@ -228,6 +228,11 @@ export const DevelopmentScreen = () => {
                 Component Library Lab
               </Button>
             </Link>
+            <Link to={ROUTES.ANALYTICS_LAB}>
+              <Button size="sm" variant="primary" icon={Activity}>
+                Analytics & Charts Lab
+              </Button>
+            </Link>
             <Link to="/unknown-route-test-404">
               <Button size="sm" variant="secondary">
                 Test 404 Route
