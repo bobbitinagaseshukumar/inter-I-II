@@ -97,7 +97,11 @@ npm run dev:client
 | `npm run build` | Builds both backend and frontend applications for production |
 | `npm run build:client` | Builds Vite React frontend (`client/dist`) |
 | `npm run test:health` | Runs automated Node health check script verifying API connectivity |
-| `npm test` | Runs test suites across the monorepo |
+| `npm test` | Runs all automated test suites across the monorepo |
+| `npm run lint` | Runs lint verification |
+| `npm run db:migrate` | Runs pending PostgreSQL database migrations |
+| `npm run db:status` | Displays PostgreSQL migration status |
+| `npm run db:seed` | Seeds database default records (safely guarded in production) |
 
 ---
 
