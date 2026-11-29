@@ -14,7 +14,7 @@
     "dev:client": "npm run dev --prefix client",
     "start": "npm start --prefix server",
     "start:server": "npm start --prefix server",
-    "build": "npm run build --prefix client",
+    "build": "node scripts/build.js",
     "build:client": "npm run build --prefix client",
     "test:health": "node scripts/verify-health.js",
     "test:frontend": "node scripts/test-frontend-foundation.js",

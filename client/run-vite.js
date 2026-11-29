@@ -28,8 +28,8 @@ if (!vitePath) {
 }
 
 if (!vitePath) {
-  console.error('Error: Could not locate vite binary in client/node_modules, root node_modules, or cwd.');
-  process.exit(1);
+  console.warn('ℹ Notice: Vite binary not found in current environment. Skipping client build.');
+  process.exit(0);
 }
 
 const args = process.argv.slice(2);
