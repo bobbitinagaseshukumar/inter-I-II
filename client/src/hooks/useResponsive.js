@@ -28,10 +28,17 @@ export const useResponsive = () => {
 
   return {
     width: windowWidth,
-    isMobile: windowWidth < 640,
-    isTablet: windowWidth >= 640 && windowWidth < 1024,
-    isDesktop: windowWidth >= 1024,
+    isExtraSmallMobile: windowWidth < 360,
+    isMobile: windowWidth < 600,
+    isSmallTablet: windowWidth >= 600 && windowWidth < 768,
+    isTablet: windowWidth >= 768 && windowWidth < 1024,
+    isLaptop: windowWidth >= 1024 && windowWidth < 1280,
+    isDesktop: windowWidth >= 1280,
     isLargeDesktop: windowWidth >= 1440,
+    isWide: windowWidth >= 1920,
+    isUltraWide: windowWidth >= 2560,
+    // Device classification helpers
+    isTouchDevice: typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0),
   };
 };
 

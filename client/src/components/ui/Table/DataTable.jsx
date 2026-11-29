@@ -90,8 +90,13 @@ export const DataTable = ({
 
   return (
     <div className={`w-full rounded-lg border border-[#E1E7EC] bg-white shadow-xs overflow-hidden ${className}`}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm border-collapse">
+      {/* Scroll indicator banner for mobile devices */}
+      <div className="sm:hidden px-3 py-1 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-2xs text-slate-400 select-none">
+        <span>Scroll horizontally to view all columns</span>
+        <span>→</span>
+      </div>
+      <div className="overflow-x-auto -webkit-overflow-scrolling-touch scrollbar-thin">
+        <table className="w-full min-w-[540px] sm:min-w-full text-left text-sm border-collapse">
           <TableHeader>
             <TableRow>
               {selectable && (

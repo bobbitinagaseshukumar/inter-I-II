@@ -51,42 +51,49 @@ export const Pagination = ({
           onClick={() => onPageChange(currentPage - 1)}
         />
 
-        {startPage > 1 && (
-          <>
-            <Button
-              size="xs"
-              variant={currentPage === 1 ? 'primary' : 'secondary'}
-              onClick={() => onPageChange(1)}
-            >
-              1
-            </Button>
-            {startPage > 2 && <span className="text-xs text-[#8898AA] px-1">...</span>}
-          </>
-        )}
+        <div className="hidden sm:flex items-center gap-1">
+          {startPage > 1 && (
+            <>
+              <Button
+                size="xs"
+                variant={currentPage === 1 ? 'primary' : 'secondary'}
+                onClick={() => onPageChange(1)}
+              >
+                1
+              </Button>
+              {startPage > 2 && <span className="text-xs text-[#8898AA] px-1">...</span>}
+            </>
+          )}
 
-        {pages.map((p) => (
-          <Button
-            key={p}
-            size="xs"
-            variant={p === currentPage ? 'primary' : 'secondary'}
-            onClick={() => onPageChange(p)}
-          >
-            {p}
-          </Button>
-        ))}
-
-        {endPage < totalPages && (
-          <>
-            {endPage < totalPages - 1 && <span className="text-xs text-[#8898AA] px-1">...</span>}
+          {pages.map((p) => (
             <Button
+              key={p}
               size="xs"
-              variant={currentPage === totalPages ? 'primary' : 'secondary'}
-              onClick={() => onPageChange(totalPages)}
+              variant={p === currentPage ? 'primary' : 'secondary'}
+              onClick={() => onPageChange(p)}
             >
-              {totalPages}
+              {p}
             </Button>
-          </>
-        )}
+          ))}
+
+          {endPage < totalPages && (
+            <>
+              {endPage < totalPages - 1 && <span className="text-xs text-[#8898AA] px-1">...</span>}
+              <Button
+                size="xs"
+                variant={currentPage === totalPages ? 'primary' : 'secondary'}
+                onClick={() => onPageChange(totalPages)}
+              >
+                {totalPages}
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* Mobile current page indicator */}
+        <span className="sm:hidden text-xs font-semibold text-[#172B3A] px-2">
+          Page {currentPage} of {totalPages}
+        </span>
 
         <IconButton
           icon={ChevronRight}

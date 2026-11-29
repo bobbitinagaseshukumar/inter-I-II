@@ -18,6 +18,7 @@ import {
   HardDrive,
   Layout,
   Command,
+  Smartphone,
 } from 'lucide-react';
 import { useHealthCheck } from '../../hooks/useHealthCheck';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -237,6 +238,11 @@ export const DevelopmentScreen = () => {
             <Link to={ROUTES.SEARCH_NAV_LAB}>
               <Button size="sm" variant="secondary" icon={Command}>
                 Search & Command Shell
+              </Button>
+            </Link>
+            <Link to={ROUTES.RESPONSIVE_LAB}>
+              <Button size="sm" variant="success" icon={Smartphone}>
+                Responsive Cross-Device Lab
               </Button>
             </Link>
             <Link to="/unknown-route-test-404">

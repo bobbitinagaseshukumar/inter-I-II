@@ -136,11 +136,16 @@ export const zIndex = {
 };
 
 export const breakpoints = {
-  mobile: '320px',
-  tablet: '768px',
-  laptop: '1024px',
-  desktop: '1280px',
-  wide: '1536px',
+  xs: '320px',       // Very small mobile (iPhone SE, Galaxy Fold collapsed)
+  sm: '375px',       // Standard mobile (iPhone 12/13/14 mini, standard Android)
+  md: '600px',       // Large mobile / Phablet / Small Tablet
+  tablet: '768px',   // Standard Tablet (iPad, Galaxy Tab portrait)
+  lg: '900px',       // Large Tablet landscape
+  laptop: '1024px',  // Small Laptop / Netbook / iPad Pro
+  desktop: '1280px', // Standard Desktop monitor
+  xl: '1440px',      // Large Desktop monitor
+  wide: '1920px',    // FHD Wide monitor
+  ultrawide: '2560px', // QHD/4K Ultra-wide displays
 };
 
 export default {

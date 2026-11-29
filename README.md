@@ -59,6 +59,7 @@ Frontend will be running at: `http://localhost:5173`
 - [Component Library Guide](docs/COMPONENT_LIBRARY.md)
 - [Analytics & Chart Components](docs/ANALYTICS_COMPONENTS.md)
 - [Global Search & Navigation Interactions](docs/SEARCH_NAVIGATION_INTERACTIONS.md)
+- [Responsive Design Guidelines](docs/RESPONSIVE_DESIGN_GUIDELINES.md)
 - [Deployment Guide (Vercel & Render)](docs/DEPLOYMENT_GUIDE.md)
 - [Security Hardening Guide](docs/SECURITY_GUIDE.md)
 - [Project Progress & Roadmap](docs/PROJECT_PROGRESS.md)
