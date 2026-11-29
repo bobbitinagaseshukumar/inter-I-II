@@ -7,7 +7,12 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node tests/backend.test.js"
+    "test": "node tests/backend.test.js && node tests/database.test.js",
+    "test:backend": "node tests/backend.test.js",
+    "test:database": "node tests/database.test.js",
+    "db:migrate": "node src/database/migrate.js up",
+    "db:status": "node src/database/migrate.js status",
+    "db:seed": "node src/database/seed.js"
   },
   "keywords": [
     "express",

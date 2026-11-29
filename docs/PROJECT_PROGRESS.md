@@ -3,8 +3,8 @@
 **Master Roadmap Status Overview**
 - Overall Roadmap: 20 Major Stages
 - Current Stage: **STAGE 01 — PROJECT FOUNDATION, ARCHITECTURE & INITIAL SETUP**
-- Current Part: **PART 03 — BACKEND ARCHITECTURE, EXPRESS CONFIGURATION, API STRUCTURE, MIDDLEWARE, LOGGING & SERVER FOUNDATION (COMPLETED)**
-- Next Part: **PART 04 — DATABASE SETUP, SUPABASE MIGRATION & POSTGRESQL CONNECTION VERIFICATION**
+- Current Part: **PART 04 — DATABASE FOUNDATION, SUPABASE POSTGRESQL CONNECTION, DATABASE ARCHITECTURE, MIGRATIONS & SCHEMA MANAGEMENT (COMPLETED)**
+- Next Part: **PART 05 — SECURITY BASELINE, AUTHENTICATION INFRASTRUCTURE & ENVIRONMENT VERIFICATION**
 
 ---
 
@@ -12,7 +12,7 @@
 
 | Stage # | Stage Title | Status | Notes |
 |:---:|---|:---:|---|
-| **01** | **Project Foundation, Architecture & Setup** | **IN PROGRESS** | Parts 01, 02, and 03 completed (monorepo, docs, scripts, routing, api client, error boundaries, express pipeline, request id, logging, security) |
+| **01** | **Project Foundation, Architecture & Setup** | **IN PROGRESS** | Parts 01, 02, 03, and 04 completed (monorepo, docs, scripts, routing, api client, error boundaries, express pipeline, request id, logging, security, database pool, migrations, transactions) |
 | 02 | Design System, UI Components & Global Layout | NOT STARTED | Reusable UI library, responsive design tokens |
 | 03 | Login, Authentication & Account Security | NOT STARTED | Multi-role login portals, password reset, session security |
 | 04 | Public College Homepage | NOT STARTED | Modern landing page, branding, quick action CTAs |
@@ -43,7 +43,7 @@
   - [x] Standard directory structure: `client/`, `server/`, `docs/`, `scripts/`
   - [x] Initial temporary development screen with live API health reporting
   - [x] Backend API health endpoint (`GET /api/v1/health`)
-  - [x] Initial documentation suite in `docs/` (`PROJECT_OVERVIEW.md`, `ARCHITECTURE.md`, `DEVELOPMENT_SETUP.md`, `DEPLOYMENT_GUIDE.md`, etc.)
+  - [x] Initial documentation suite in `docs/`
 
 - [x] **Part 02: Frontend Configuration, Routing Foundation, API Client, Error Handling & Dev Refinement**
   - [x] React application configuration with environment validation (`environment.js`, `appConfig.js`)
@@ -61,24 +61,27 @@
 
 - [x] **Part 03: Backend Architecture, Express Configuration, API Structure, Middleware & Server Foundation**
   - [x] Modular Express architecture: `config/`, `database/`, `middleware/`, `controllers/`, `services/`, `repositories/`, `routes/`, `validators/`, `utils/`, `tests/`
-  - [x] Separation of `app.js` (pipeline definition) and `server.js` (startup, environment validation & graceful shutdown)
+  - [x] Separation of `app.js` and `server.js` with graceful shutdown
   - [x] API versioning under `/api/v1`
   - [x] Standard API Response Envelope (`ApiResponse.js`) with status, message, data, meta, and correlated `requestId`
   - [x] Standard API Error Envelope (`ApiError.js`) with code, details, and safe production hiding of stack traces
-  - [x] `asyncHandler` wrapper for promise rejection safety
   - [x] Request ID middleware (`requestId.js`) generating or validating `X-Request-Id`
-  - [x] Structured logger (`logger.js`) with level filtering, correlation with `requestId`, and recursive blacklisting of sensitive fields (passwords, tokens, secrets, aadhaar)
+  - [x] Structured logger (`logger.js`) with sensitive data redaction
   - [x] Correlated HTTP request logger (`requestLogger.js`) with latency measurement
-  - [x] Security middleware: `securityHeaders.js` (Helmet HSTS, noSniff, frameguard), `cors.js` (origin whitelist & preflight caching)
-  - [x] Rate limiting: `apiLimiter`, `healthLimiter`, `authLimiter` with standard 429 error envelopes and multi-instance documentation
-  - [x] Environment configuration & validation: `validateEnv()` in `env.js`, updated `server/.env.example`
-  - [x] Database abstraction & health: `connection.js`, `health.js` measuring latency and reporting status without crashing when credentials are not yet set
-  - [x] Modular health service: `health.service.js` aggregating system memory, uptime, version, and database state
-  - [x] Graceful shutdown coordinator: handles `SIGTERM` and `SIGINT` with connection draining, timeout guard, and pool cleanup
-  - [x] Backend test suite: `tests/backend.test.js` running 21 automated tests covering health, requestId, security headers, 404, bad JSON body, and root redirect
-  - [x] Monorepo unified test: 44/44 tests passed (`npm test`)
+  - [x] Security middleware: `securityHeaders.js`, `cors.js`, `rateLimiter.js`
+  - [x] Backend test suite: 21 automated tests passing
 
-- [ ] **Part 04: Database Setup, Supabase Migration & PostgreSQL Connection Verification**
-- [ ] **Part 05: Security Baseline & Environment Verification**
+- [x] **Part 04: Database Foundation, Supabase PostgreSQL Connection, Migrations & Schema Management**
+  - [x] PostgreSQL connection pooling singleton (`pool.js`, `connection.js`) with SSL, timeout controls, and idle client error handling
+  - [x] Parameterized query execution module (`query.js`) preventing SQL injection
+  - [x] Safe ACID transaction runner (`transaction.js`) with automatic `BEGIN`, `COMMIT`, `ROLLBACK`, and guaranteed client release
+  - [x] Database health check module (`health.js`) returning `not_configured`, `unavailable`, or `connected` with latency
+  - [x] Database migration runner (`migrate.js`) with `_migrations` tracking table, SHA-256 checksum validation, and transactional execution
+  - [x] Versioned migrations: `000_schema_migrations_table.sql` and `001_initial_schema.sql` (50 relational tables)
+  - [x] Database seeder infrastructure (`seed.js`) with production guardrail
+  - [x] Database test suite (`database.test.js`): 17 automated tests passing
+  - [x] Monorepo unified test: 61/61 tests passing across frontend, backend, and database suites
+
+- [ ] **Part 05: Security Baseline, Authentication Infrastructure & Environment Verification**
 - [ ] **Part 06: Deployment Preparation & Verification (Render & Vercel)**
 - [ ] **Part 07: Stage 01 Final Verification & Quality Gate**

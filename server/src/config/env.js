@@ -19,6 +19,11 @@ export const env = {
   SUPABASE_URL: process.env.SUPABASE_URL || '',
   SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || '',
   SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  DB_POOL_MIN: parseInt(process.env.DB_POOL_MIN, 10) || 1,
+  DB_POOL_MAX: parseInt(process.env.DB_POOL_MAX, 10) || 10,
+  DB_CONNECTION_TIMEOUT: parseInt(process.env.DB_CONNECTION_TIMEOUT, 10) || 10000,
+  DB_IDLE_TIMEOUT: parseInt(process.env.DB_IDLE_TIMEOUT, 10) || 30000,
+  DB_SSL: process.env.DB_SSL ? process.env.DB_SSL === 'true' : true,
 
   // Authentication & Session
   JWT_SECRET: process.env.JWT_SECRET || 'dev_jwt_secret_key_minimum_32_characters_long_2026',
