@@ -250,6 +250,11 @@ export const DevelopmentScreen = () => {
                 Motion & Visual Polish Lab
               </Button>
             </Link>
+            <Link to={ROUTES.TIMETABLE}>
+              <Button size="sm" variant="success" icon={Calendar}>
+                Timetable Management Module
+              </Button>
+            </Link>
             <Link to="/unknown-route-test-404">
               <Button size="sm" variant="secondary">
                 Test 404 Route
