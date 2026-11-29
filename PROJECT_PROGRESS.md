@@ -19,7 +19,7 @@
 | 05 | Public College Information & CMS | NOT STARTED | About, courses, faculty, facilities, dynamic CMS |
 | 06 | Principal Dashboard & Central Admin Control | NOT STARTED | Centralized control panel, analytics, KPIs |
 | **07** | **Student, Parent & Information Management System** | **COMPLETED** | Complete Module 07: 18-table Supabase PostgreSQL schema (`008_student_information_system_schema.sql`), centralized student master profiles, 9-stage lifecycle transitions, family registry, relationship verification & revocation, transfers, annual progression, document management (MIME & 5MB limits), QR ID cards, official certificates, dry-run bulk import & bulk updates, 14-section aggregated profile, and 707 monorepo passing tests |
-| 08 | Branch, Year, Section & Academic Structure | NOT STARTED | Configurable branches (MPC, BiPC, MA, etc.) |
+| **08** | **Academic Structure, Branch, Class, Section & Subject Allocations** | **COMPLETED** | Complete Module 08: 14-entity Supabase PostgreSQL schema (`009_academic_structure_management_schema.sql`), hierarchical organizational tree explorer, academic year cycle activations & overlap guards, course & branch master (MPC, BiPC, MA, CEC), study years, sections with capacity enforcement, subject master with theory/practical categories, branch-specific curricula, class allocations, faculty workload guardrails (24 periods cap), primary class teachers, classrooms, and 743 monorepo passing tests |
 | 09 | Student Dashboard | NOT STARTED | Academic view, attendance, marks, fees |
 | 10 | Parent Dashboard | NOT STARTED | Multi-child switcher, performance graphs |
 | 11 | Faculty Dashboard & Management | NOT STARTED | Class assignments, student academic workflows |
@@ -30,7 +30,7 @@
 | 16 | Complaints, Communication & Notifications | NOT STARTED | Grievance escalation, Principal replies |
 | 17 | Announcements, Events, Developments & Reviews | NOT STARTED | Moderated reviews, news publishing |
 | **18** | **Timetable, Homework, Classwork & Zoom** | **COMPLETED** | Complete Module 01 Timetable Management System: 8-table PostgreSQL schema (`002_timetable_management_schema.sql`), server-side conflict detection engine (faculty, room, and section double-booking), temporary faculty substitutions, versioned publications, weekly master grid UI, and 336 passing tests |
-| 19 | Labs, Excel Management, Reports & Analytics | NOT STARTED | Lab in-charges, Excel import/export |
+| **19** | **Library Management, Book Catalogue, Circulation & Digital Services** | **COMPLETED** | Complete Module 12 College Library Management System: 24-table Supabase PostgreSQL schema (`010_library_management_schema.sql`), physical book catalogue, unique accession numbers & barcode/QR tracking, library memberships, configurable circulation policies, issue/return circulation desk, renewals with waitlist priority guard, book reservations, overdue fine accounting, waiver approval workflow, damage/loss incident management, acquisitions & receiving, periodicals, digital e-library, inventory audits, student/faculty self-service portals, and 829 monorepo passing tests |
 | 20 | Testing, Security, Performance & Deployment | NOT STARTED | E2E verification, performance tuning, live release |
 
 ---

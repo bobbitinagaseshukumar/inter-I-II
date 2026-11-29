@@ -26,6 +26,7 @@ import {
   FileCheck2,
   CreditCard,
   Users,
+  BookMarked,
 } from 'lucide-react';
 import { useHealthCheck } from '../../hooks/useHealthCheck';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -290,6 +291,16 @@ export const DevelopmentScreen = () => {
             <Link to={ROUTES.STUDENTS}>
               <Button size="sm" variant="success" icon={Users}>
                 Student, Parent & Information System
+              </Button>
+            </Link>
+            <Link to={ROUTES.ACADEMICS}>
+              <Button size="sm" variant="success" icon={Layers}>
+                Academic Structure & Allocations Module
+              </Button>
+            </Link>
+            <Link to={ROUTES.LIBRARY}>
+              <Button size="sm" variant="success" icon={BookMarked}>
+                College Library & E-Resource Module
               </Button>
             </Link>
             <Link to="/unknown-route-test-404">

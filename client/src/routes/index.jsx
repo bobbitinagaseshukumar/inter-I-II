@@ -10,6 +10,7 @@ import AuthLayout from '../layouts/AuthLayout';
 import MinimalLayout from '../layouts/MinimalLayout';
 
 // Lazy-loaded views
+const HomePage = lazy(() => import('../pages/public/HomePage'));
 const DevelopmentScreen = lazy(() => import('../pages/development/DevelopmentScreen'));
 const DesignSystemPreview = lazy(() => import('../pages/development/DesignSystemPreview'));
 const LayoutPreview = lazy(() => import('../pages/development/LayoutPreview'));
@@ -25,6 +26,8 @@ const ExaminationManagementPage = lazy(() => import('../pages/examinations/Exami
 const FeeManagementPage = lazy(() => import('../pages/fees/FeeManagementPage'));
 const AdmissionManagementPage = lazy(() => import('../pages/admissions/AdmissionManagementPage'));
 const StudentManagementPage = lazy(() => import('../pages/students/StudentManagementPage'));
+const AcademicManagementPage = lazy(() => import('../pages/academics/AcademicManagementPage'));
+const LibraryManagementPage = lazy(() => import('../pages/library/LibraryManagementPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
@@ -33,9 +36,18 @@ export const AppRouter = () => {
     <RouteErrorBoundary>
       <Suspense fallback={<FullPageLoader message="Initializing frontend route components..." />}>
         <Routes>
-          {/* Development Dashboard (Default in Stage 01 & Stage 02 previews) */}
+          {/* Public College Website Shell (Root '/' and official public pages) */}
+          <Route element={<PublicLayout />}>
+            <Route path={ROUTES.ROOT} element={<HomePage />} />
+            <Route path="/home" element={<HomePage />} />
+            <Route path="/about" element={<HomePage />} />
+            <Route path="/branches" element={<HomePage />} />
+            <Route path="/facilities" element={<HomePage />} />
+            <Route path="/contact" element={<HomePage />} />
+          </Route>
+
+          {/* Development Dashboard (Developer Diagnostics & Lab Previews) */}
           <Route element={<DevelopmentLayout />}>
-            <Route path={ROUTES.ROOT} element={<DevelopmentScreen />} />
             <Route path={ROUTES.DEVELOPMENT} element={<DevelopmentScreen />} />
             <Route path={ROUTES.DESIGN_SYSTEM} element={<DesignSystemPreview />} />
             <Route path={ROUTES.LAYOUT_PREVIEW} element={<LayoutPreview />} />
@@ -51,15 +63,12 @@ export const AppRouter = () => {
             <Route path={ROUTES.FEES} element={<FeeManagementPage />} />
             <Route path={ROUTES.ADMISSIONS} element={<AdmissionManagementPage />} />
             <Route path={ROUTES.STUDENTS} element={<StudentManagementPage />} />
-          </Route>
-
-          {/* Public Website Shell Namespace */}
-          <Route element={<PublicLayout />}>
-            <Route path="/home" element={<LayoutPreview />} />
-            <Route path="/about" element={<LayoutPreview />} />
-            <Route path="/branches" element={<LayoutPreview />} />
-            <Route path="/facilities" element={<LayoutPreview />} />
-            <Route path="/contact" element={<LayoutPreview />} />
+            <Route path={ROUTES.ACADEMICS} element={<AcademicManagementPage />} />
+            <Route path={ROUTES.LIBRARY} element={<LibraryManagementPage />} />
+            <Route path={ROUTES.ADMIN_LIBRARY} element={<LibraryManagementPage />} />
+            <Route path="/student/library" element={<LibraryManagementPage />} />
+            <Route path="/faculty/library" element={<LibraryManagementPage />} />
+            <Route path="/admin/library/*" element={<LibraryManagementPage />} />
           </Route>
 
           {/* Authenticated Dashboard Shell Namespace */}
@@ -82,6 +91,11 @@ export const AppRouter = () => {
           <Route element={<DashboardLayout role="parent" />}>
             <Route path="/dashboard/parent" element={<LayoutPreview />} />
             <Route path="/dashboard/parent/*" element={<LayoutPreview />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="librarian" />}>
+            <Route path="/dashboard/librarian" element={<LibraryManagementPage />} />
+            <Route path="/dashboard/librarian/*" element={<LibraryManagementPage />} />
           </Route>
 
           {/* Authentication Namespace */}

@@ -45,7 +45,8 @@ export const runSeeds = async (force = false) => {
       ('student', 'Student', 'Personal academic portal, attendance, marks, and fee payment'),
       ('parent', 'Parent / Guardian', 'Monitor linked children progress, attendance, and fees'),
       ('accountant', 'College Accountant', 'Fee accounts, installment collection, and financial reconciliation'),
-      ('admission_staff', 'Admission Desk', 'Document scrutiny, admission applications review')
+      ('admission_staff', 'Admission Desk', 'Document scrutiny, admission applications review'),
+      ('librarian', 'Chief Librarian', 'Library cataloguing, issue/return circulation, inventory audits and digital resources')
       ON CONFLICT (name) DO NOTHING;
     `);
 

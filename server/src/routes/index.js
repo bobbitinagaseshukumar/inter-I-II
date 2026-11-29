@@ -11,6 +11,8 @@ import feeRoutes from './feeRoutes.js';
 import paymentRoutes from './paymentRoutes.js';
 import admissionRoutes from './admissionRoutes.js';
 import studentRoutes from './studentRoutes.js';
+import academicRoutes from './academicRoutes.js';
+import libraryRoutes from './libraryRoutes.js';
 
 const router = Router();
 
@@ -27,5 +29,7 @@ router.use('/payments', paymentRoutes);
 router.use('/admissions', admissionRoutes);
 router.use('/students', studentRoutes);
 router.use('/guardians', studentRoutes);
+router.use('/academics', academicRoutes);
+router.use('/library', libraryRoutes);
 
 export default router;

@@ -25,6 +25,8 @@ import {
   UserCheck,
   HelpCircle,
   FolderOpen,
+  BookMarked,
+  Bookmark,
 } from 'lucide-react';
 
 /**
@@ -178,6 +180,7 @@ export const dashboardNavigations = {
       items: [
         { label: 'Homework Assignments', path: '/dashboard/faculty/homework', icon: FileText },
         { label: 'Study Resources', path: '/dashboard/faculty/materials', icon: FolderOpen },
+        { label: 'Library & E-Resources', path: '/library', icon: BookMarked },
       ],
     },
   ],
@@ -196,6 +199,7 @@ export const dashboardNavigations = {
     {
       group: 'Services & Fees',
       items: [
+        { label: 'Library Self-Service', path: '/library', icon: BookMarked },
         { label: 'Fee Dues & Receipts', path: '/dashboard/student/fees', icon: CreditCard },
         { label: 'Study Materials', path: '/dashboard/student/materials', icon: BookOpen },
         { label: 'File Grievance', path: '/dashboard/student/complaints', icon: MessageSquare },
@@ -246,6 +250,28 @@ export const dashboardNavigations = {
         { label: 'New Applications', path: '/dashboard/admissions/applications', icon: FileText, badge: 'Review' },
         { label: 'Document Verification', path: '/dashboard/admissions/documents', icon: FileCheck },
         { label: 'Provisional Enrollments', path: '/dashboard/admissions/enrollment', icon: UserCheck },
+      ],
+    },
+  ],
+
+  // 9. Chief Librarian
+  librarian: [
+    {
+      group: 'Library Command',
+      items: [
+        { label: 'Library Dashboard', path: '/library', icon: Home },
+        { label: 'Circulation Desk (Issue/Return)', path: '/library', icon: BookMarked },
+        { label: 'Book Catalogue & Copies', path: '/library', icon: BookOpen },
+        { label: 'Library Members', path: '/library', icon: Users },
+      ],
+    },
+    {
+      group: 'Services & Operations',
+      items: [
+        { label: 'Reservations & Waitlist', path: '/library', icon: Clock },
+        { label: 'Overdue & Fines Center', path: '/library', icon: DollarSign },
+        { label: 'Acquisitions & Periodicals', path: '/library', icon: FileText },
+        { label: 'Digital Library & Audits', path: '/library', icon: Shield },
       ],
     },
   ],

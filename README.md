@@ -68,7 +68,10 @@ Frontend will be running at: `http://localhost:5173`
 - [Module 05: College Fee Management, Online Payments & Receipts](docs/MODULE_05_FEE_MANAGEMENT.md)
 - [Module 06: Online Admission, Application & Student Enrollment System](docs/MODULE_06_ONLINE_ADMISSION.md)
 - [Module 07: Student, Parent & Guardian Information Management System](docs/MODULE_07_STUDENT_PARENT_MANAGEMENT.md)
+- [Module 08: Academic Structure, Branch, Class, Section, Subject & Faculty Allocations](docs/MODULE_08_ACADEMIC_STRUCTURE.md)
 - [Deployment Guide (Vercel & Render)](docs/DEPLOYMENT_GUIDE.md)
 - [Security Hardening Guide](docs/SECURITY_GUIDE.md)
 - [Project Progress & Roadmap](docs/PROJECT_PROGRESS.md)
 - [Known Issues Log](docs/KNOWN_ISSUES.md)
+
+# inter-I-II

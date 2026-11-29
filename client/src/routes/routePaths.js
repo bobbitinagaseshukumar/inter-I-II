@@ -21,6 +21,9 @@ export const ROUTES = {
   FEES: '/fees',
   ADMISSIONS: '/admissions',
   STUDENTS: '/students',
+  ACADEMICS: '/academics',
+  LIBRARY: '/library',
+  ADMIN_LIBRARY: '/admin/library',
 
   // Public College Information
   HOME: '/home',
@@ -42,6 +45,7 @@ export const ROUTES = {
     MARKS: '/student/marks',
     FEES: '/student/fees',
     TIMETABLE: '/student/timetable',
+    LIBRARY: '/student/library',
   },
   PARENT: {
     ROOT: '/parent',
@@ -56,6 +60,13 @@ export const ROUTES = {
     ATTENDANCE: '/faculty/attendance',
     MARKS: '/faculty/marks',
     TIMETABLE: '/faculty/timetable',
+    LIBRARY: '/faculty/library',
+  },
+  LIBRARIAN: {
+    ROOT: '/librarian',
+    DASHBOARD: '/librarian/dashboard',
+    CIRCULATION: '/librarian/circulation',
+    CATALOGUE: '/librarian/catalogue',
   },
   PRINCIPAL: {
     ROOT: '/principal',
