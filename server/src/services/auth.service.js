@@ -63,6 +63,16 @@ const DEV_MOCK_ACCOUNTS = {
     isActive: true,
     isEmailVerified: true,
   },
+  'accountant@collegeportal.edu': {
+    id: 'f8d1e2a3-0000-4000-a000-000000000006',
+    email: 'accountant@collegeportal.edu',
+    name: 'Sri R. Ramanathan (Accountant)',
+    role: 'accountant',
+    roleId: 60,
+    passwordHash: bcrypt.hashSync('College@2026A', 10),
+    isActive: true,
+    isEmailVerified: true,
+  },
 };
 
 const hashToken = (token) => {
@@ -188,6 +198,7 @@ export class AuthService {
     const isFacultyPortal = targetRole === 'faculty';
     const isStudentPortal = targetRole === 'student';
     const isParentPortal = targetRole === 'parent';
+    const isAccountantPortal = targetRole === 'accountant';
 
     let isAuthorizedForPortal = false;
     if (isChairmanPortal && (user.role === 'chairman' || user.role === 'super_admin')) {
@@ -199,6 +210,8 @@ export class AuthService {
     } else if (isStudentPortal && user.role === 'student') {
       isAuthorizedForPortal = true;
     } else if (isParentPortal && user.role === 'parent') {
+      isAuthorizedForPortal = true;
+    } else if (isAccountantPortal && (user.role === 'accountant' || user.role === 'chairman' || user.role === 'super_admin')) {
       isAuthorizedForPortal = true;
     }
 
