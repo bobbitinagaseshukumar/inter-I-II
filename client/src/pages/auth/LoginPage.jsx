@@ -25,135 +25,131 @@ import {
   Building2,
   Check,
   ShieldCheck,
-  FileText,
   CalendarCheck2,
+  FileText,
   ExternalLink,
+  School,
+  Sparkle,
 } from 'lucide-react';
 import { validatePassword, calculatePasswordStrength } from '../../utils/passwordPolicy';
 import apiClient from '../../api/client';
 
 /**
- * Institutional Portal Roles Configuration (6 Dedicated Access Roles)
+ * 6 Institutional Access Roles Configuration
  */
 const ROLE_CONFIGS = {
   student: {
     id: 'student',
     title: 'Student',
-    portalName: 'Student Academic Portal',
+    accessTitle: 'STUDENT ACCESS',
     badge: 'STU Portal',
     icon: GraduationCap,
-    accentColor: '#2563EB',
-    colorClass: 'text-blue-600',
-    bgTintClass: 'bg-blue-50/80',
-    borderClass: 'border-blue-500 shadow-blue-500/10 ring-2 ring-blue-500/20 bg-blue-50/50',
-    gradient: 'from-blue-600 to-indigo-600',
-    buttonGradient: 'from-blue-600 via-blue-700 to-indigo-700 hover:from-blue-700 hover:to-indigo-800',
+    accentGlow: 'rgba(59, 130, 246, 0.45)',
+    textColor: 'text-blue-400',
+    borderColor: 'border-blue-500',
+    activeBg: 'bg-gradient-to-br from-blue-600/35 to-indigo-600/20 border-blue-400 ring-2 ring-blue-500/40 shadow-[0_0_25px_rgba(59,130,246,0.35)]',
+    buttonGradient: 'from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:via-indigo-500 hover:to-blue-600 shadow-[0_10px_35px_rgba(37,99,235,0.45)]',
     identifierLabel: 'Student Roll Number or Registered Email',
     identifierPlaceholder: 'e.g. STU-2026-001 or student@collegeportal.edu',
-    buttonText: 'Sign In to Student Portal',
+    buttonLabel: 'AUTHENTICATE & ENTER STUDENT ACCESS',
     quickEmail: 'student@collegeportal.edu',
     quickPass: 'College@2026A',
-    description: 'Attendance records, published answer sheets, timetable & assignments',
+    description: 'Attendance records, evaluated answer sheets, timetable & coursework',
     mfaRequired: false,
   },
   faculty: {
     id: 'faculty',
     title: 'Faculty',
-    portalName: 'Faculty & Departmental Gateway',
+    accessTitle: 'FACULTY ACCESS',
     badge: 'Faculty Hub',
     icon: BookOpen,
-    accentColor: '#059669',
-    colorClass: 'text-emerald-600',
-    bgTintClass: 'bg-emerald-50/80',
-    borderClass: 'border-emerald-500 shadow-emerald-500/10 ring-2 ring-emerald-500/20 bg-emerald-50/50',
-    gradient: 'from-emerald-600 to-teal-700',
-    buttonGradient: 'from-emerald-600 via-emerald-700 to-teal-700 hover:from-emerald-700 hover:to-teal-800',
+    accentGlow: 'rgba(16, 185, 129, 0.45)',
+    textColor: 'text-emerald-400',
+    borderColor: 'border-emerald-500',
+    activeBg: 'bg-gradient-to-br from-emerald-600/35 to-teal-600/20 border-emerald-400 ring-2 ring-emerald-500/40 shadow-[0_0_25px_rgba(16,185,129,0.35)]',
+    buttonGradient: 'from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:via-teal-500 hover:to-emerald-600 shadow-[0_10px_35px_rgba(16,185,129,0.45)]',
     identifierLabel: 'Faculty Employee Code or Official Email',
     identifierPlaceholder: 'e.g. FAC-1042 or faculty@collegeportal.edu',
-    buttonText: 'Sign In to Faculty Portal',
+    buttonLabel: 'AUTHENTICATE & ENTER FACULTY ACCESS',
     quickEmail: 'faculty@collegeportal.edu',
     quickPass: 'College@2026A',
-    description: 'Lecture periods, student evaluations, syllabus & homework assignments',
+    description: 'Classroom periods, lab blocks, grade books & homework evaluation',
     mfaRequired: false,
   },
   principal: {
     id: 'principal',
     title: 'Principal',
-    portalName: 'Principal Executive Office',
+    accessTitle: 'PRINCIPAL ACCESS',
     badge: 'Executive',
     icon: Award,
-    accentColor: '#4F46E5',
-    colorClass: 'text-indigo-600',
-    bgTintClass: 'bg-indigo-50/80',
-    borderClass: 'border-indigo-500 shadow-indigo-500/10 ring-2 ring-indigo-500/20 bg-indigo-50/50',
-    gradient: 'from-indigo-600 to-purple-700',
-    buttonGradient: 'from-indigo-600 via-indigo-700 to-purple-700 hover:from-indigo-700 hover:to-purple-800',
+    accentGlow: 'rgba(99, 102, 241, 0.45)',
+    textColor: 'text-indigo-400',
+    borderColor: 'border-indigo-500',
+    activeBg: 'bg-gradient-to-br from-indigo-600/35 to-purple-600/20 border-indigo-400 ring-2 ring-indigo-500/40 shadow-[0_0_25px_rgba(99,102,241,0.35)]',
+    buttonGradient: 'from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:via-purple-500 hover:to-indigo-600 shadow-[0_10px_35px_rgba(99,102,241,0.45)]',
     identifierLabel: 'Principal Official Email ID',
     identifierPlaceholder: 'principal@collegeportal.edu',
-    buttonText: 'Sign In to Principal Portal',
+    buttonLabel: 'AUTHENTICATE & ENTER PRINCIPAL ACCESS',
     quickEmail: 'principal@collegeportal.edu',
     quickPass: 'College@2026A',
-    description: 'College administration, faculty governance, admissions & academic approvals',
+    description: 'Executive college administration, admissions approval & faculty oversight',
     mfaRequired: true,
   },
   chairman: {
     id: 'chairman',
     title: 'Chairman',
-    portalName: 'Chairman & Super-Admin Console',
+    accessTitle: 'CHAIRMAN ACCESS',
     badge: 'Super-Admin',
     icon: Shield,
-    accentColor: '#D97706',
-    colorClass: 'text-amber-600',
-    bgTintClass: 'bg-amber-50/80',
-    borderClass: 'border-amber-500 shadow-amber-500/10 ring-2 ring-amber-500/20 bg-amber-50/50',
-    gradient: 'from-amber-600 to-orange-700',
-    buttonGradient: 'from-amber-600 via-amber-700 to-orange-700 hover:from-amber-700 hover:to-orange-800',
+    accentGlow: 'rgba(245, 158, 11, 0.45)',
+    textColor: 'text-amber-400',
+    borderColor: 'border-amber-500',
+    activeBg: 'bg-gradient-to-br from-amber-600/35 to-orange-600/20 border-amber-400 ring-2 ring-amber-500/40 shadow-[0_0_25px_rgba(245,158,11,0.35)]',
+    buttonGradient: 'from-amber-600 via-orange-600 to-amber-700 hover:from-amber-500 hover:via-orange-500 hover:to-amber-600 shadow-[0_10px_35px_rgba(245,158,11,0.45)]',
     identifierLabel: 'Chairman Institutional Master Email',
     identifierPlaceholder: 'chairman@collegeportal.edu',
-    buttonText: 'Sign In to Chairman Portal',
+    buttonLabel: 'AUTHENTICATE & ENTER CHAIRMAN ACCESS',
     quickEmail: 'chairman@collegeportal.edu',
     quickPass: 'College@2026A',
-    description: 'Supreme governance, institutional finance, campus infrastructure & audit logs',
+    description: 'Supreme governance council, institutional financial ledgers & system audits',
     mfaRequired: true,
   },
   parent: {
     id: 'parent',
     title: 'Parent',
-    portalName: 'Parent & Guardian Monitor',
+    accessTitle: 'PARENT ACCESS',
     badge: 'Guardian',
     icon: Users,
-    accentColor: '#9333EA',
-    colorClass: 'text-purple-600',
-    bgTintClass: 'bg-purple-50/80',
-    borderClass: 'border-purple-500 shadow-purple-500/10 ring-2 ring-purple-500/20 bg-purple-50/50',
-    gradient: 'from-purple-600 to-pink-600',
-    buttonGradient: 'from-purple-600 via-purple-700 to-pink-700 hover:from-purple-700 hover:to-pink-800',
+    accentGlow: 'rgba(168, 85, 247, 0.45)',
+    textColor: 'text-purple-400',
+    borderColor: 'border-purple-500',
+    activeBg: 'bg-gradient-to-br from-purple-600/35 to-pink-600/20 border-purple-400 ring-2 ring-purple-500/40 shadow-[0_0_25px_rgba(168,85,247,0.35)]',
+    buttonGradient: 'from-purple-600 via-pink-600 to-purple-700 hover:from-purple-500 hover:via-pink-500 hover:to-purple-600 shadow-[0_10px_35px_rgba(168,85,247,0.45)]',
     identifierLabel: 'Registered Parent Email or Mobile Number',
     identifierPlaceholder: 'e.g. parent@collegeportal.edu or +91 98765 43210',
-    buttonText: 'Sign In to Parent Portal',
+    buttonLabel: 'AUTHENTICATE & ENTER PARENT ACCESS',
     quickEmail: 'parent@collegeportal.edu',
     quickPass: 'College@2026A',
-    description: 'Ward attendance tracking, fee receipts, online payment proofs & progress',
+    description: 'Child attendance monitor, fee payment receipts, UTR submissions & marks',
     mfaRequired: false,
   },
   accountant: {
     id: 'accountant',
     title: 'Accountant',
-    portalName: 'Finance & Accounts Department',
+    accessTitle: 'ACCOUNTANT ACCESS',
     badge: 'Fee Accounts',
     icon: CircleDollarSign,
-    accentColor: '#0D9488',
-    colorClass: 'text-teal-600',
-    bgTintClass: 'bg-teal-50/80',
-    borderClass: 'border-teal-500 shadow-teal-500/10 ring-2 ring-teal-500/20 bg-teal-50/50',
-    gradient: 'from-teal-600 to-cyan-700',
-    buttonGradient: 'from-teal-600 via-teal-700 to-cyan-700 hover:from-teal-700 hover:to-cyan-800',
-    identifierLabel: 'Accounts Staff Email or Counter ID',
+    accentGlow: 'rgba(20, 184, 166, 0.45)',
+    textColor: 'text-teal-400',
+    borderColor: 'border-teal-500',
+    activeBg: 'bg-gradient-to-br from-teal-600/35 to-cyan-600/20 border-teal-400 ring-2 ring-teal-500/40 shadow-[0_0_25px_rgba(20,184,166,0.35)]',
+    buttonGradient: 'from-teal-600 via-cyan-600 to-teal-700 hover:from-teal-500 hover:via-cyan-500 hover:to-teal-600 shadow-[0_10px_35px_rgba(20,184,166,0.45)]',
+    identifierLabel: 'Official Accountant Email or Counter ID',
     identifierPlaceholder: 'accountant@collegeportal.edu',
-    buttonText: 'Sign In to Accountant Portal',
+    buttonLabel: 'AUTHENTICATE & ENTER ACCOUNTANT ACCESS',
     quickEmail: 'accountant@collegeportal.edu',
     quickPass: 'College@2026A',
-    description: 'Fee collection counter, cash register, UTR verification & receipts',
+    description: 'Daily cash registers, installment tracking, bank reconciliations & ledgers',
     mfaRequired: false,
   },
 };
@@ -191,7 +187,7 @@ export const LoginPage = () => {
   const passwordRules = validatePassword(password);
   const passwordStrength = calculatePasswordStrength(password);
 
-  const { login, user } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   // Redirect if session is already active
@@ -201,7 +197,7 @@ export const LoginPage = () => {
     }
   }, [user]);
 
-  // Synchronize credentials on role selection
+  // Synchronize credentials when role is selected
   const handleRoleSelect = (roleKey) => {
     setSelectedRole(roleKey);
     setError('');
@@ -245,7 +241,7 @@ export const LoginPage = () => {
     setError('');
 
     if (!email || !password) {
-      setError('Please provide both your registered identifier and password.');
+      setError('Please provide both your registered identifier and account password.');
       return;
     }
 
@@ -276,9 +272,9 @@ export const LoginPage = () => {
         const { user: loggedInUser, accessToken } = response.data;
         localStorage.setItem('user', JSON.stringify(loggedInUser));
         localStorage.setItem('accessToken', accessToken);
-        window.location.reload(); // Refresh session state into AuthProvider
+        window.location.reload();
       } else {
-        setError(response.message || 'Invalid credentials or unauthorized for this portal.');
+        setError(response.message || 'Invalid credentials or unauthorized access for this portal.');
       }
     } catch (err) {
       setError(err.message || 'Authentication failed. Please verify credentials.');
@@ -322,554 +318,542 @@ export const LoginPage = () => {
   const RoleIcon = currentRole.icon;
 
   return (
-    <div className="min-h-screen w-full bg-[#050C1F] text-[#0F172A] flex flex-col lg:flex-row antialiased selection:bg-blue-600 selection:text-white">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#020617] text-slate-100 flex flex-col justify-between antialiased selection:bg-blue-600 selection:text-white">
       {/* =========================================================================
-          LEFT SECTION — MAJESTIC COLLEGE BRANDING & VISUAL EXPERIENCE (~56% Desktop)
+          FULL-SCREEN CINEMATIC VISUAL BACKDROP (Covers 100% of the screen)
           ========================================================================= */}
-      <section className="relative w-full lg:w-[56%] min-h-[460px] lg:min-h-screen flex flex-col justify-between p-6 sm:p-10 lg:p-14 overflow-hidden bg-[#050C1F]">
-        {/* Cinematic Backdrop Image with Deep Navy Gradient Treatment */}
-        <div className="absolute inset-0 z-0">
-          <img
-            src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1600&auto=format&fit=crop&q=85"
-            alt="Apex College Campus Architecture"
-            className="w-full h-full object-cover object-center transform scale-105 filter brightness-[0.45] contrast-[1.15]"
-          />
-          {/* Multi-layered Deep Navy & Royal Midnight Blue Overlays */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#040816] via-[#08122C]/90 to-[#040816]/95" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#040816]/95 via-[#091535]/85 to-transparent" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(37,99,235,0.22)_0%,transparent_65%)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,rgba(79,70,229,0.18)_0%,transparent_60%)]" />
-          
-          {/* Subtle Geometric Academic Dot Pattern */}
-          <div
-            className="absolute inset-0 opacity-[0.07] pointer-events-none"
-            style={{
-              backgroundImage: 'radial-gradient(#FFFFFF 1px, transparent 1px)',
-              backgroundSize: '24px 24px',
-            }}
-          />
-        </div>
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        {/* World-class architectural campus photograph */}
+        <img
+          src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=2000&auto=format&fit=crop&q=90"
+          alt="Majestic Apex College Campus Architecture"
+          className="w-full h-full object-cover object-center filter brightness-[0.38] contrast-[1.25] saturate-[0.9]"
+        />
 
-        {/* Top Header — Institutional Identity & Crest */}
-        <div className="relative z-10 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3.5 group">
-            {/* Custom Institutional Emblem Medallion */}
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900 border border-blue-400/40 shadow-lg shadow-blue-900/40 flex items-center justify-center text-white transition-transform group-hover:scale-105">
-              <GraduationCap className="w-7 h-7 text-white drop-shadow-sm" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-lg sm:text-xl text-white tracking-tight block">
-                  Apex College
-                </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 uppercase tracking-wider">
-                  Est. 2004
-                </span>
-              </div>
-              <span className="text-xs font-medium text-slate-300 tracking-wide block">
-                Intermediate & Degree Campus • Code: 24018
+        {/* Sophisticated Deep Midnight Navy & Royal Sapphire Atmospheric Gradient Overlays */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#020617]/98 via-[#040D26]/90 to-[#020617]/95" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-transparent to-[#020617]/80" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_25%_25%,rgba(37,99,235,0.28)_0%,transparent_65%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_75%,rgba(79,70,229,0.22)_0%,transparent_60%)]" />
+
+        {/* Fine Texture & Geometric Academic Grid */}
+        <div
+          className="absolute inset-0 opacity-[0.08]"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+      </div>
+
+      {/* =========================================================================
+          TOP NAV BAR — Institutional Crest & Quick Navigation
+          ========================================================================= */}
+      <header className="relative z-20 w-full px-6 sm:px-12 py-5 flex items-center justify-between border-b border-white/[0.08] backdrop-blur-md bg-[#020617]/40">
+        <Link to="/" className="flex items-center gap-3.5 group">
+          {/* Custom Institutional Emblem Medallion */}
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-blue-900 border border-blue-400/50 shadow-[0_0_20px_rgba(37,99,235,0.4)] flex items-center justify-center text-white transition-transform group-hover:scale-105">
+            <School className="w-6 h-6 text-white drop-shadow-sm" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-base sm:text-lg text-white tracking-tight">
+                Apex Intermediate & Degree College
+              </span>
+              <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 uppercase tracking-widest">
+                Code: 24018
               </span>
             </div>
-          </Link>
+            <span className="text-[11px] font-medium text-slate-400 block tracking-wide">
+              Official Institutional Cloud Portal • Est. 2004
+            </span>
+          </div>
+        </Link>
 
-          <Link
-            to="/"
-            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white bg-white/10 hover:bg-white/15 backdrop-blur-md px-3.5 py-1.5 rounded-lg border border-white/15 transition-all shadow-sm"
-          >
-            <span>Campus Website</span>
-            <ExternalLink className="w-3.5 h-3.5 text-blue-300" />
-          </Link>
-        </div>
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 px-4 py-2 rounded-xl backdrop-blur-md transition-all shadow-sm"
+        >
+          <span>Return to Homepage</span>
+          <ArrowRight className="w-3.5 h-3.5 text-blue-400" />
+        </Link>
+      </header>
 
-        {/* Centerpiece — Institutional Philosophy & Academic Grandeur */}
-        <div className="relative z-10 my-auto py-8 lg:py-12 max-w-2xl">
-          {/* Accreditation & Regulatory Pill */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-950/70 border border-blue-500/30 backdrop-blur-md text-blue-200 text-xs font-semibold tracking-wide mb-6 shadow-inner">
-            <ShieldCheck className="w-4 h-4 text-blue-400" />
+      {/* =========================================================================
+          MAIN EDITORIAL CONTENT AREA — Asymmetrical Cinematic Composition
+          ========================================================================= */}
+      <main className="relative z-10 flex-1 flex flex-col lg:flex-row items-center justify-between px-6 sm:px-12 lg:px-16 py-8 lg:py-12 gap-10 max-w-7xl mx-auto w-full">
+        {/* =======================================================================
+            LEFT COLUMN: LARGE EDITORIAL COLLEGE BRANDING (~55% Space)
+            ======================================================================= */}
+        <section className="w-full lg:w-[54%] flex flex-col justify-center text-left py-4 lg:py-8">
+          {/* Regulatory Accreditation Pill */}
+          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-blue-950/80 border border-blue-400/30 backdrop-blur-lg text-blue-200 text-xs font-semibold tracking-wide w-fit mb-6 shadow-inner">
+            <ShieldCheck className="w-4 h-4 text-cyan-400" />
             <span>Recognized by BIEAP & Affiliated to State University</span>
           </div>
 
-          {/* Hero Typography */}
-          <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-black text-white tracking-tight leading-[1.12]">
-            LEARN. GROW. <br />
-            <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-300 bg-clip-text text-transparent">
-              BUILD YOUR FUTURE.
+          {/* Majestic Large Typography */}
+          <h1 className="text-4xl sm:text-6xl lg:text-[68px] font-black text-white tracking-tight leading-[1.05] font-['Playfair_Display',serif]">
+            THE FUTURE <br />
+            <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-300 bg-clip-text text-transparent italic font-sans font-black">
+              STARTS HERE.
             </span>
           </h1>
 
-          <p className="mt-5 text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl font-normal">
-            A unified, intelligent digital campus connecting students, faculty, parents,
-            and college administration with institutional security, automated scheduling,
-            and academic excellence.
+          <p className="mt-6 text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl font-normal">
+            A modern digital campus connecting students, faculty, parents and college administration
+            with unified intelligence, automated timetables, verified digital answer sheets, and role-segregated security.
           </p>
 
-          {/* 3 Floating Glassmorphic Institutional Pillars */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-8 pt-2">
-            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/10 backdrop-blur-md hover:border-blue-500/30 transition-colors">
-              <div className="w-8 h-8 rounded-lg bg-blue-600/20 text-blue-400 flex items-center justify-center mb-2.5">
-                <CalendarCheck2 className="w-4 h-4" />
+          {/* 3 Translucent Academic Pillars */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-10">
+            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-xl hover:border-blue-500/40 hover:bg-white/[0.07] transition-all">
+              <div className="w-9 h-9 rounded-xl bg-blue-600/30 text-blue-400 flex items-center justify-center mb-3 border border-blue-500/30">
+                <CalendarCheck2 className="w-5 h-5" />
               </div>
-              <h4 className="text-xs font-bold text-white tracking-tight">Autonomous Scheduling</h4>
-              <p className="text-[11px] text-slate-400 mt-1 leading-snug">
-                Zero conflict timetables with smart laboratory allocations.
+              <h4 className="text-sm font-bold text-white tracking-tight">Smart Timetables</h4>
+              <p className="text-xs text-slate-400 mt-1.5 leading-snug">
+                Constraint-satisfaction scheduling with zero faculty double-bookings.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/10 backdrop-blur-md hover:border-emerald-500/30 transition-colors">
-              <div className="w-8 h-8 rounded-lg bg-emerald-600/20 text-emerald-400 flex items-center justify-center mb-2.5">
-                <FileText className="w-4 h-4" />
+            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-xl hover:border-emerald-500/40 hover:bg-white/[0.07] transition-all">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600/30 text-emerald-400 flex items-center justify-center mb-3 border border-emerald-500/30">
+                <FileText className="w-5 h-5" />
               </div>
-              <h4 className="text-xs font-bold text-white tracking-tight">Academic Documents</h4>
-              <p className="text-[11px] text-slate-400 mt-1 leading-snug">
-                Verified digital answer sheets and scheduled question papers.
+              <h4 className="text-sm font-bold text-white tracking-tight">Academic Vault</h4>
+              <p className="text-xs text-slate-400 mt-1.5 leading-snug">
+                Evaluated answer sheets and scheduled release-gated question papers.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/10 backdrop-blur-md hover:border-amber-500/30 transition-colors">
-              <div className="w-8 h-8 rounded-lg bg-amber-600/20 text-amber-400 flex items-center justify-center mb-2.5">
-                <Shield className="w-4 h-4" />
+            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-xl hover:border-amber-500/40 hover:bg-white/[0.07] transition-all">
+              <div className="w-9 h-9 rounded-xl bg-amber-600/30 text-amber-400 flex items-center justify-center mb-3 border border-amber-500/30">
+                <Shield className="w-5 h-5" />
               </div>
-              <h4 className="text-xs font-bold text-white tracking-tight">Privileged Governance</h4>
-              <p className="text-[11px] text-slate-400 mt-1 leading-snug">
-                Super-Admin MFA security & accountant fee reconciliation.
+              <h4 className="text-sm font-bold text-white tracking-tight">Super-Admin MFA</h4>
+              <p className="text-xs text-slate-400 mt-1.5 leading-snug">
+                Multi-factor security for Chairman & Principal with Brevo email OTP.
               </p>
             </div>
           </div>
-        </div>
 
-        {/* Bottom Strip — Security & Institutional Accreditations */}
-        <div className="relative z-10 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5 text-slate-300 font-medium">
+          {/* Quick Metrics Trust Bar */}
+          <div className="flex flex-wrap items-center gap-6 mt-8 pt-6 border-t border-white/[0.08] text-xs text-slate-400">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span className="text-slate-300 font-semibold">100% Digital Academic Infrastructure</span>
+            </div>
+            <span>•</span>
+            <div className="flex items-center gap-1.5 text-slate-300">
               <Building2 className="w-4 h-4 text-blue-400" />
-              <span>Permanent Affiliation Code: 24018</span>
-            </span>
-            <span className="hidden sm:inline text-slate-600">•</span>
-            <span className="hidden sm:inline text-slate-300">NAAC A-Grade Equivalent</span>
+              <span>Affiliated College Code: 24018</span>
+            </div>
+            <span>•</span>
+            <div className="text-slate-300">
+              <span>98.4% Board Distinction Rate</span>
+            </div>
           </div>
+        </section>
 
-          <div className="flex items-center gap-2 text-slate-400 text-[11px]">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>256-Bit Cryptographic TLS Gateway</span>
+        {/* =======================================================================
+            RIGHT COLUMN: LUXURY TRANSLUCENT DARK AUTHENTICATION PANEL (480–540px)
+            ======================================================================= */}
+        <section className="w-full lg:w-[46%] max-w-[540px]">
+          <div className="relative rounded-3xl bg-[#03091E]/80 backdrop-blur-2xl border border-white/[0.12] shadow-[0_25px_70px_rgba(0,0,0,0.7)] p-6 sm:p-9 text-slate-100 overflow-hidden">
+            {/* Ambient Top Glow Bar */}
+            <div
+              className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-400"
+              style={{ boxShadow: `0 0 20px ${currentRole.accentGlow}` }}
+            />
+
+            {/* Portal Header & Dynamic Role Badge */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-cyan-400 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30">
+                  <Sparkle className="w-3 h-3 text-cyan-400 animate-spin" />
+                  {currentRole.accessTitle}
+                </span>
+
+                {currentRole.mfaRequired && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                    <ShieldAlert className="w-3 h-3 text-amber-400" />
+                    MFA Protected
+                  </span>
+                )}
+              </div>
+
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                Institutional Portal Login
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-400 mt-1">
+                {currentRole.description}
+              </p>
+            </div>
+
+            {/* 6-ROLE SELECTOR — 2-Column Responsive Card Grid (3 rows x 2 columns) */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-2.5">
+                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  Select Institutional Access
+                </label>
+                <span className="text-[11px] font-semibold text-blue-400">
+                  6 Roles Active
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {ROLE_LIST.map((item) => {
+                  const ItemIcon = item.icon;
+                  const isSelected = selectedRole === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleRoleSelect(item.id)}
+                      className={`
+                        relative flex items-center gap-3 p-3 rounded-2xl border text-left transition-all duration-150 group
+                        ${
+                          isSelected
+                            ? `${item.activeBg} text-white`
+                            : 'bg-white/[0.03] border-white/[0.08] hover:bg-white/[0.07] hover:border-white/20 text-slate-300'
+                        }
+                      `}
+                    >
+                      {/* Role Icon */}
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
+                          isSelected
+                            ? 'bg-white/20 text-white shadow-sm'
+                            : 'bg-white/[0.06] text-slate-400 group-hover:text-white'
+                        }`}
+                      >
+                        <ItemIcon className="w-5 h-5" />
+                      </div>
+
+                      {/* Role Name & Micro Badge */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-xs sm:text-sm tracking-tight text-white block truncate">
+                            {item.title}
+                          </span>
+                          {isSelected && (
+                            <span className="w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-[9px] shadow-sm flex-shrink-0 ml-1">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-medium block truncate">
+                          {item.badge}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Error Message */}
+            {error && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-red-950/80 border border-red-500/40 text-red-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-150">
+                <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
+                <span className="leading-relaxed">{error}</span>
+              </div>
+            )}
+
+            {/* Login Form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Identifier Input */}
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5 tracking-tight">
+                  {currentRole.identifierLabel} <span className="text-red-400">*</span>
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <input
+                    type="text"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    placeholder={currentRole.identifierPlaceholder}
+                    className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-white/[0.06] border border-white/[0.14] text-white placeholder-slate-500 text-sm font-medium focus:outline-none focus:border-blue-400 focus:bg-white/[0.09] focus:ring-4 focus:ring-blue-500/25 transition-all"
+                  />
+                </div>
+              </div>
+
+              {/* Password Input */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-300 tracking-tight">
+                    Account Password <span className="text-red-400">*</span>
+                  </label>
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onFocus={() => setShowPolicyHelper(true)}
+                    required
+                    placeholder="Enter authorized password"
+                    className="w-full pl-11 pr-12 py-3.5 rounded-xl bg-white/[0.06] border border-white/[0.14] text-white placeholder-slate-500 text-sm font-medium focus:outline-none focus:border-blue-400 focus:bg-white/[0.09] focus:ring-4 focus:ring-blue-500/25 transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-white focus:outline-none"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {/* Password Policy & Strength Guide */}
+                {showPolicyHelper && password && (
+                  <div className="mt-2.5 p-3 rounded-xl bg-slate-900/90 border border-white/10 text-[11px] space-y-1.5 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between font-semibold text-slate-400">
+                      <span>Password Security Strength:</span>
+                      <span
+                        className={`font-bold ${
+                          passwordStrength.color === 'emerald'
+                            ? 'text-emerald-400'
+                            : passwordStrength.color === 'blue'
+                            ? 'text-blue-400'
+                            : passwordStrength.color === 'amber'
+                            ? 'text-amber-400'
+                            : 'text-red-400'
+                        }`}
+                      >
+                        {passwordStrength.label}
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          passwordStrength.score >= 4
+                            ? 'w-full bg-emerald-500'
+                            : passwordStrength.score === 3
+                            ? 'w-3/4 bg-blue-500'
+                            : passwordStrength.score === 2
+                            ? 'w-1/2 bg-amber-500'
+                            : 'w-1/4 bg-red-500'
+                        }`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-slate-400 pt-0.5 text-[10px]">
+                      <span className={`flex items-center gap-1 ${passwordRules.minLength ? 'text-emerald-400 font-semibold' : ''}`}>
+                        {passwordRules.minLength ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-600" />}
+                        Min 8 characters
+                      </span>
+                      <span className={`flex items-center gap-1 ${passwordRules.uppercase ? 'text-emerald-400 font-semibold' : ''}`}>
+                        {passwordRules.uppercase ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-600" />}
+                        Uppercase (A-Z)
+                      </span>
+                      <span className={`flex items-center gap-1 ${passwordRules.lowercase ? 'text-emerald-400 font-semibold' : ''}`}>
+                        {passwordRules.lowercase ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-600" />}
+                        Lowercase (a-z)
+                      </span>
+                      <span className={`flex items-center gap-1 ${passwordRules.number ? 'text-emerald-400 font-semibold' : ''}`}>
+                        {passwordRules.number ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-600" />}
+                        Number (0-9)
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Remember Device & Security Strip */}
+              <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 rounded text-blue-600 bg-slate-900 border-white/20 focus:ring-blue-500 focus:ring-offset-slate-900"
+                  />
+                  <span className="font-medium text-slate-300">Remember this device</span>
+                </label>
+
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>256-bit SSL</span>
+                </span>
+              </div>
+
+              {/* Sign In Button */}
+              <button
+                type="submit"
+                disabled={loading}
+                className={`
+                  w-full py-4 px-6 rounded-xl font-black text-sm text-white tracking-wider uppercase
+                  transition-all duration-200 flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed
+                  bg-gradient-to-r ${currentRole.buttonGradient} active:scale-[0.98]
+                `}
+              >
+                {loading ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin text-white" />
+                    <span>Verifying Authorized Access...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{currentRole.buttonLabel}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* Quick Demo Credentials Assistant (1-Click Fill Drawer) */}
+            <div className="mt-6 pt-4 border-t border-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => setDemoDrawerOpen(!demoDrawerOpen)}
+                className="w-full flex items-center justify-between py-1 text-xs font-bold text-slate-400 hover:text-blue-300 transition-colors"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Quick Evaluation Credentials (1-Click Fill)</span>
+                </span>
+                {demoDrawerOpen ? (
+                  <ChevronUp className="w-4 h-4 text-slate-400" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                )}
+              </button>
+
+              {demoDrawerOpen && (
+                <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs animate-in fade-in duration-150">
+                  {ROLE_LIST.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleRoleSelect(item.id)}
+                      className={`
+                        text-left p-2.5 rounded-xl border transition-all
+                        ${
+                          selectedRole === item.id
+                            ? 'border-blue-400 bg-blue-600/30 text-white shadow-sm'
+                            : 'border-white/[0.08] hover:border-white/20 bg-white/[0.03] text-slate-300'
+                        }
+                      `}
+                    >
+                      <div className="font-bold capitalize flex items-center justify-between text-[11px] text-white">
+                        <span>{item.title}</span>
+                        <span className="text-[9px] font-mono text-slate-400">College@2026A</span>
+                      </div>
+                      <div className="text-slate-400 text-[10px] truncate mt-0.5 font-mono">
+                        {item.quickEmail}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Support Information */}
+            <div className="pt-5 mt-5 border-t border-white/[0.08] text-center text-xs text-slate-400 space-y-1">
+              <p className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
+                <span>Admissions & IT Helpdesk:</span>
+                <a href="tel:+919876543210" className="text-blue-400 hover:underline font-bold flex items-center gap-1">
+                  <Phone className="w-3 h-3" />
+                  <span>+91 98765-43210</span>
+                </a>
+              </p>
+              <p className="text-[10px] text-slate-500">
+                Apex Intermediate & Degree College • College Code: 24018
+              </p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       {/* =========================================================================
-          RIGHT SECTION — PREMIUM AUTHENTICATION EXPERIENCE (~44% Desktop)
+          PAGE FOOTER — Accreditation & Security Seal
           ========================================================================= */}
-      <section className="relative w-full lg:w-[44%] min-h-screen bg-white flex flex-col justify-between p-6 sm:p-10 lg:p-12 shadow-2xl z-10 border-t lg:border-t-0 lg:border-l border-slate-200">
-        {/* Top Utility Bar */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Institutional Portal Gateway
-            </span>
-          </div>
+      <footer className="relative z-20 w-full py-4 px-6 text-center text-xs text-slate-500 border-t border-white/[0.06] backdrop-blur-md bg-[#020617]/50">
+        © {new Date().getFullYear()} Apex College Management System. All institutional rights reserved.
+      </footer>
 
-          <Link
-            to="/"
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors"
-          >
-            <span>Return to Homepage</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {/* Main Authentication Card Content */}
-        <div className="my-auto py-6 max-w-lg w-full mx-auto">
-          {/* Header Typography */}
-          <div className="mb-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div
-                className={`w-10 h-10 rounded-xl ${currentRole.bgTintClass} ${currentRole.colorClass} flex items-center justify-center shadow-xs transition-colors`}
-              >
-                <RoleIcon className="w-5 h-5" />
+      {/* =========================================================================
+          PRIVILEGED MFA SECURITY CODE MODAL (For Chairman & Principal)
+          ========================================================================= */}
+      {mfaModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-3xl bg-[#03091E]/95 border border-white/20 shadow-[0_25px_70px_rgba(0,0,0,0.85)] p-6 sm:p-8 animate-in zoom-in-95 duration-150 text-white">
+            <div className="text-center mb-6">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 mb-3 border border-amber-400/40 shadow-lg shadow-amber-500/10">
+                <ShieldAlert className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Apex Education Cloud
-                </span>
-                <span className="text-xs font-bold text-slate-700">
-                  {currentRole.badge}
-                </span>
+              <h3 className="text-xl font-black text-white tracking-tight">
+                Privileged Security Verification
+              </h3>
+              <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                A 6-digit cryptographic security code has been dispatched to your official registered email:
+                <br />
+                <strong className="text-amber-300 font-semibold">{maskedEmail}</strong>
+              </p>
+            </div>
+
+            {mfaError && (
+              <div className="mb-4 p-3 rounded-xl bg-red-950/80 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+                <span>{mfaError}</span>
               </div>
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight">
-              {currentRole.portalName}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Select your role and provide your authorized institutional credentials.
-            </p>
-          </div>
-
-          {/* 6-Role Selector Grid (2 rows x 3 columns on desktop, 3x2 on mobile) */}
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                Select Access Role
-              </label>
-              <span className="text-[11px] font-semibold text-blue-600">
-                6 Roles Configured
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {ROLE_LIST.map((item) => {
-                const ItemIcon = item.icon;
-                const isSelected = selectedRole === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleRoleSelect(item.id)}
-                    className={`
-                      relative flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-xl border text-center transition-all duration-150
-                      ${
-                        isSelected
-                          ? `${item.borderClass} font-bold text-slate-900 shadow-sm`
-                          : 'border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/80 bg-white text-slate-600'
-                      }
-                    `}
-                  >
-                    {isSelected && (
-                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[9px] shadow-xs">
-                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                      </span>
-                    )}
-                    <div
-                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg mb-1.5 flex items-center justify-center transition-colors ${
-                        isSelected ? item.bgTintClass : 'bg-slate-100 text-slate-400'
-                      }`}
-                    >
-                      <ItemIcon className={`w-4 h-4 ${isSelected ? item.colorClass : 'text-slate-500'}`} />
-                    </div>
-                    <span className="text-xs font-semibold tracking-tight block">
-                      {item.title}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-normal truncate max-w-full">
-                      {item.badge}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Dynamic Role Status Bar */}
-          <div className="mb-5 p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 truncate">
-              <RoleIcon className={`w-4 h-4 flex-shrink-0 ${currentRole.colorClass}`} />
-              <span className="text-slate-600 truncate">
-                Authenticating as <strong className="text-slate-900 font-semibold">{currentRole.title}</strong>
-              </span>
-            </div>
-
-            {currentRole.mfaRequired && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 flex-shrink-0">
-                <ShieldAlert className="w-3 h-3 text-amber-600" />
-                MFA Enforced
-              </span>
             )}
-          </div>
 
-          {/* Error Banner */}
-          {error && (
-            <div className="mb-5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
-              <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-              <div className="flex-1 leading-relaxed">{error}</div>
-            </div>
-          )}
-
-          {/* Authentication Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Identifier Input */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 tracking-tight">
-                {currentRole.identifierLabel} <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Mail className="w-4 h-4" />
-                </div>
+            <form onSubmit={handleMfaSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2 text-center">
+                  Enter 6-Digit Passcode
+                </label>
                 <input
                   type="text"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="000000"
+                  autoFocus
                   required
-                  placeholder={currentRole.identifierPlaceholder}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 bg-slate-50/50 hover:bg-white text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-medium"
+                  className="w-full text-center text-3xl font-black tracking-widest py-3.5 rounded-2xl border border-white/20 bg-white/[0.06] text-white focus:outline-none focus:bg-white/[0.1] focus:ring-4 focus:ring-amber-400/30 focus:border-amber-400"
                 />
-              </div>
-            </div>
-
-            {/* Password Input */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-slate-700 tracking-tight">
-                  Account Password <span className="text-red-500">*</span>
-                </label>
-                <Link
-                  to="/forgot-password"
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onFocus={() => setShowPolicyHelper(true)}
-                  required
-                  placeholder="Enter authorized password"
-                  className="w-full pl-10 pr-11 py-3 rounded-xl border border-slate-300 bg-slate-50/50 hover:bg-white text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-100 transition-all font-medium"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none"
-                  aria-label="Toggle password visibility"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-
-              {/* Password Policy & Strength Live Helper */}
-              {showPolicyHelper && password && (
-                <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] space-y-1.5 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between font-semibold text-slate-600">
-                    <span>Password Security Strength:</span>
-                    <span
-                      className={`font-bold ${
-                        passwordStrength.color === 'emerald'
-                          ? 'text-emerald-600'
-                          : passwordStrength.color === 'blue'
-                          ? 'text-blue-600'
-                          : passwordStrength.color === 'amber'
-                          ? 'text-amber-600'
-                          : 'text-red-500'
-                      }`}
-                    >
-                      {passwordStrength.label}
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-300 ${
-                        passwordStrength.score >= 4
-                          ? 'w-full bg-emerald-500'
-                          : passwordStrength.score === 3
-                          ? 'w-3/4 bg-blue-500'
-                          : passwordStrength.score === 2
-                          ? 'w-1/2 bg-amber-500'
-                          : 'w-1/4 bg-red-500'
-                      }`}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-slate-500 pt-0.5 text-[10px]">
-                    <span className={`flex items-center gap-1 ${passwordRules.minLength ? 'text-emerald-600 font-semibold' : ''}`}>
-                      {passwordRules.minLength ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-300" />}
-                      Min 8 characters
-                    </span>
-                    <span className={`flex items-center gap-1 ${passwordRules.uppercase ? 'text-emerald-600 font-semibold' : ''}`}>
-                      {passwordRules.uppercase ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-300" />}
-                      Uppercase (A-Z)
-                    </span>
-                    <span className={`flex items-center gap-1 ${passwordRules.lowercase ? 'text-emerald-600 font-semibold' : ''}`}>
-                      {passwordRules.lowercase ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-300" />}
-                      Lowercase (a-z)
-                    </span>
-                    <span className={`flex items-center gap-1 ${passwordRules.number ? 'text-emerald-600 font-semibold' : ''}`}>
-                      {passwordRules.number ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3 text-slate-300" />}
-                      Number (0-9)
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Remember Me & Security Lock Strip */}
-            <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
-                />
-                <span className="font-medium text-slate-600">Remember this device</span>
-              </label>
-
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
-                <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                <span>256-bit SSL</span>
-              </span>
-            </div>
-
-            {/* Submit Action Button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className={`
-                w-full py-3.5 px-6 rounded-xl font-bold text-sm text-white shadow-md transition-all duration-150
-                flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed
-                bg-gradient-to-r ${currentRole.buttonGradient} active:scale-[0.99]
-              `}
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Verifying Authorized Credentials...</span>
-                </>
-              ) : (
-                <>
-                  <span>{currentRole.buttonText}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
-
-          {/* Quick Demo Credentials Assistant (1-Click Evaluation Drawer) */}
-          <div className="mt-6 pt-4 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={() => setDemoDrawerOpen(!demoDrawerOpen)}
-              className="w-full flex items-center justify-between py-1 text-xs font-bold text-slate-600 hover:text-blue-600 transition-colors"
-            >
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Quick Evaluation Demo Logins (1-Click Fill)</span>
-              </span>
-              {demoDrawerOpen ? (
-                <ChevronUp className="w-4 h-4 text-slate-400" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-slate-400" />
-              )}
-            </button>
-
-            {demoDrawerOpen && (
-              <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs animate-in fade-in duration-150">
-                {ROLE_LIST.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleRoleSelect(item.id)}
-                    className={`
-                      text-left p-2.5 rounded-xl border transition-all
-                      ${
-                        selectedRole === item.id
-                          ? 'border-blue-400 bg-blue-50/70 shadow-xs'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }
-                    `}
-                  >
-                    <div className="font-bold text-slate-900 capitalize flex items-center justify-between text-[11px]">
-                      <span>{item.title}</span>
-                      <span className="text-[10px] font-mono text-slate-400">College@2026A</span>
-                    </div>
-                    <div className="text-slate-500 text-[10px] truncate mt-0.5 font-mono">
-                      {item.quickEmail}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Footer Support Information */}
-        <div className="pt-4 border-t border-slate-100 text-center text-xs text-slate-400 space-y-1">
-          <p className="font-medium text-slate-500">
-            Apex Intermediate & Degree College • College Code: 24018
-          </p>
-          <p className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
-            <span>Admissions & IT Helpdesk:</span>
-            <a href="tel:+919876543210" className="text-blue-600 hover:underline font-semibold flex items-center gap-1">
-              <Phone className="w-3 h-3" />
-              <span>+91 98765-43210</span>
-            </a>
-          </p>
-          <p className="text-[10px] text-slate-400 pt-1">
-            © {new Date().getFullYear()} Apex College Management System. All institutional rights reserved.
-          </p>
-        </div>
-
-        {/* =========================================================================
-            MFA PRIVILEGED SECURITY CODE MODAL (For Chairman & Principal Super-Admins)
-            ========================================================================= */}
-        {mfaModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 sm:p-8 animate-in zoom-in-95 duration-150">
-              <div className="text-center mb-6">
-                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-amber-50 text-amber-600 mb-3 border border-amber-200 shadow-xs">
-                  <ShieldAlert className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                  Privileged Security Verification
-                </h3>
-                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                  A 6-digit cryptographic security code has been dispatched to your official registered email:
-                  <br />
-                  <strong className="text-slate-800 font-semibold">{maskedEmail}</strong>
+                <p className="text-[11px] text-center text-slate-400 mt-2">
+                  (In testing environments, enter code <strong className="text-amber-300">123456</strong> or inspect Brevo email)
                 </p>
               </div>
 
-              {mfaError && (
-                <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
-                  <span>{mfaError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleMfaSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 text-center">
-                    Enter 6-Digit Passcode
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={mfaCode}
-                    onChange={(e) => setMfaCode(e.target.value.replace(/[^0-9]/g, ''))}
-                    placeholder="000000"
-                    autoFocus
-                    required
-                    className="w-full text-center text-2xl font-black tracking-widest py-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 focus:outline-none focus:bg-white focus:ring-4 focus:ring-amber-200 focus:border-amber-500"
-                  />
-                  <p className="text-[11px] text-center text-slate-400 mt-2">
-                    (In testing environments, enter code <strong className="text-slate-700">123456</strong> or inspect Brevo email)
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setMfaModalOpen(false)}
-                    className="flex-1 py-3 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={mfaLoading || mfaCode.length !== 6}
-                    className="flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold text-xs shadow-md transition-all disabled:opacity-60"
-                  >
-                    {mfaLoading ? 'Verifying Passcode...' : 'Confirm & Proceed'}
-                  </button>
-                </div>
-              </form>
-            </div>
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setMfaModalOpen(false)}
+                  className="flex-1 py-3.5 rounded-xl border border-white/20 text-slate-300 font-bold text-xs hover:bg-white/10 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={mfaLoading || mfaCode.length !== 6}
+                  className="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 hover:from-amber-500 hover:to-orange-600 text-white font-extrabold text-xs shadow-lg shadow-amber-600/30 transition-all disabled:opacity-60"
+                >
+                  {mfaLoading ? 'Verifying Passcode...' : 'Confirm & Proceed'}
+                </button>
+              </div>
+            </form>
           </div>
-        )}
-      </section>
+        </div>
+      )}
     </div>
   );
 };

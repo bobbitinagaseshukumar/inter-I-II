@@ -133,9 +133,11 @@ export const AppRouter = () => {
             <Route path="/dashboard/librarian/*" element={<LibraryManagementPage />} />
           </Route>
 
-          {/* Authentication Namespace */}
+          {/* Dedicated Full-Screen Immersive Authentication */}
+          <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+
+          {/* Ancillary Authentication Flows */}
           <Route element={<AuthLayout />}>
-            <Route path={ROUTES.LOGIN} element={<LoginPage />} />
             <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
             <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
             <Route path={ROUTES.VERIFY_EMAIL} element={<VerifyEmailPage />} />
