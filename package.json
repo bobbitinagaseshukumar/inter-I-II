@@ -43,6 +43,11 @@
   "devDependencies": {
     "concurrently": "^9.1.2"
   },
+  "optionalDependencies": {
+    "@rollup/rollup-linux-x64-gnu": "4.68.9",
+    "@rollup/rollup-linux-x64-musl": "4.68.9",
+    "@esbuild/linux-x64": "0.25.12"
+  },
   "keywords": [
     "college-management",
     "student-portal",

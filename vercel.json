@@ -1,6 +1,7 @@
 {
   "version": 2,
-  "buildCommand": "cd client && npm install && npm run build",
+  "installCommand": "npm install --include=optional",
+  "buildCommand": "cd client && npm install --include=optional && npm run build",
   "outputDirectory": "client/dist",
   "rewrites": [
     {
