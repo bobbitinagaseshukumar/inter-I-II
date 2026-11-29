@@ -28,7 +28,11 @@ const AdmissionManagementPage = lazy(() => import('../pages/admissions/Admission
 const StudentManagementPage = lazy(() => import('../pages/students/StudentManagementPage'));
 const AcademicManagementPage = lazy(() => import('../pages/academics/AcademicManagementPage'));
 const LibraryManagementPage = lazy(() => import('../pages/library/LibraryManagementPage'));
+const SuperAdminDashboard = lazy(() => import('../pages/superadmin/SuperAdminDashboard'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
+const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('../pages/auth/VerifyEmailPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -71,11 +75,19 @@ export const AppRouter = () => {
             <Route path="/admin/library/*" element={<LibraryManagementPage />} />
           </Route>
 
-          {/* Authenticated Dashboard Shell Namespace */}
+          {/* Chairman / Super Admin Command Center */}
+          <Route element={<DashboardLayout role="chairman" />}>
+            <Route path="/dashboard/chairman" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard/super-admin" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard/chairman/*" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard/super-admin/*" element={<SuperAdminDashboard />} />
+          </Route>
+
+          {/* Principal Command Center */}
           <Route element={<DashboardLayout role="principal" />}>
-            <Route path="/dashboard" element={<LayoutPreview />} />
-            <Route path="/dashboard/principal" element={<LayoutPreview />} />
-            <Route path="/dashboard/principal/*" element={<LayoutPreview />} />
+            <Route path="/dashboard" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard/principal" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard/principal/*" element={<SuperAdminDashboard />} />
           </Route>
 
           <Route element={<DashboardLayout role="student" />}>
@@ -101,6 +113,9 @@ export const AppRouter = () => {
           {/* Authentication Namespace */}
           <Route element={<AuthLayout />}>
             <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+            <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
+            <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
+            <Route path={ROUTES.VERIFY_EMAIL} element={<VerifyEmailPage />} />
           </Route>
 
           {/* Standalone / Minimal Layout Namespace */}

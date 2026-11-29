@@ -1,201 +1,233 @@
-import jwt from 'jsonwebtoken';
-import bcrypt from 'bcryptjs';
+import { AuthService } from '../services/auth.service.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { ApiError } from '../utils/apiError.js';
-import { env } from '../config/env.js';
 import { db } from '../database/index.js';
-import { ROLES } from '../config/roles.js';
-
-// Development mock accounts for seamless testing when remote db pool is not yet connected
-const DEV_ACCOUNTS = {
-  'principal@collegeportal.edu': {
-    id: 'f8d1e2a3-0000-4000-a000-000000000001',
-    email: 'principal@collegeportal.edu',
-    name: 'Dr. Anand Sharma',
-    role: ROLES.PRINCIPAL,
-    roleId: 2,
-    passwordHash: bcrypt.hashSync('Principal@2026', 10),
-  },
-  'student@collegeportal.edu': {
-    id: 'f8d1e2a3-0000-4000-a000-000000000002',
-    email: 'student@collegeportal.edu',
-    name: 'Rahul Varma',
-    role: ROLES.STUDENT,
-    roleId: 5,
-    branch: 'MPC',
-    year: '1st Year',
-    passwordHash: bcrypt.hashSync('Student@2026', 10),
-  },
-  'parent@collegeportal.edu': {
-    id: 'f8d1e2a3-0000-4000-a000-000000000003',
-    email: 'parent@collegeportal.edu',
-    name: 'Suresh Varma',
-    role: ROLES.PARENT,
-    roleId: 6,
-    passwordHash: bcrypt.hashSync('Parent@2026', 10),
-  },
-  'faculty@collegeportal.edu': {
-    id: 'f8d1e2a3-0000-4000-a000-000000000004',
-    email: 'faculty@collegeportal.edu',
-    name: 'Prof. Meenakshi Rao',
-    role: ROLES.FACULTY,
-    roleId: 4,
-    department: 'Department of Sciences',
-    passwordHash: bcrypt.hashSync('Faculty@2026', 10),
-  },
-  'accountant@collegeportal.edu': {
-    id: 'f8d1e2a3-0000-4000-a000-000000000005',
-    email: 'accountant@collegeportal.edu',
-    name: 'K. Ramachandran',
-    role: ROLES.ACCOUNTANT,
-    roleId: 7,
-    passwordHash: bcrypt.hashSync('Accountant@2026', 10),
-  },
-  'admission@collegeportal.edu': {
-    id: 'f8d1e2a3-0000-4000-a000-000000000006',
-    email: 'admission@collegeportal.edu',
-    name: 'P. Sudhakar',
-    role: ROLES.ADMISSION_STAFF,
-    roleId: 8,
-    passwordHash: bcrypt.hashSync('Admission@2026', 10),
-  },
-  'admin@collegeportal.edu': {
-    id: 'f8d1e2a3-0000-4000-a000-000000000007',
-    email: 'admin@collegeportal.edu',
-    name: 'System Super Admin',
-    role: ROLES.SUPER_ADMIN,
-    roleId: 1,
-    passwordHash: bcrypt.hashSync('Admin@2026', 10),
-  },
-};
-
-const generateTokens = (user) => {
-  const payload = {
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    roleId: user.roleId,
-  };
-
-  const accessToken = jwt.sign(payload, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN,
-  });
-
-  const refreshToken = jwt.sign(payload, env.JWT_REFRESH_SECRET, {
-    expiresIn: env.JWT_REFRESH_EXPIRES_IN,
-  });
-
-  return { accessToken, refreshToken };
-};
 
 export const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, role } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
 
-    if (!email || !password) {
-      throw ApiError.badRequest('Email and password are required');
+    const result = await AuthService.login({
+      identifier: email,
+      password,
+      role,
+      ipAddress,
+      userAgent,
+    });
+
+    if (result.requireMfa) {
+      return res.status(200).json(
+        new ApiResponse(200, result, 'Multi-factor authentication required. Security code sent to registered email.')
+      );
     }
 
-    let user = null;
+    if (result.mustResetPassword) {
+      return res.status(200).json(
+        new ApiResponse(200, result, 'Password reset is required for this account.')
+      );
+    }
 
-    // Check PostgreSQL database if configured
+    return res.status(200).json(
+      new ApiResponse(200, result, 'Authentication successful.')
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const verifyMfa = async (req, res, next) => {
+  try {
+    const { mfaToken, otp } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
+
+    const result = await AuthService.verifyMfa({
+      mfaToken,
+      otp,
+      ipAddress,
+      userAgent,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(200, result, 'MFA code verified successfully.')
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
+
+    const result = await AuthService.forgotPassword({
+      identifier: email,
+      ipAddress,
+      userAgent,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(200, result, result.message)
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { token, newPassword, confirmPassword } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
+
+    const result = await AuthService.resetPassword({
+      token,
+      newPassword,
+      confirmPassword,
+      ipAddress,
+      userAgent,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(200, result, result.message)
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const changePassword = async (req, res, next) => {
+  try {
+    const userId = req.user?.userId;
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
+
+    const result = await AuthService.changePassword({
+      userId,
+      currentPassword,
+      newPassword,
+      confirmPassword,
+      ipAddress,
+      userAgent,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(200, result, result.message)
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const verifyEmail = async (req, res, next) => {
+  try {
+    const { token } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
+
+    const result = await AuthService.verifyEmail({
+      token,
+      ipAddress,
+      userAgent,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(200, result, result.message)
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resendVerification = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    const ipAddress = req.ip || req.headers['x-forwarded-for'];
+    const userAgent = req.headers['user-agent'];
+
+    const result = await AuthService.resendVerification({
+      identifier: email,
+      ipAddress,
+      userAgent,
+    });
+
+    return res.status(200).json(
+      new ApiResponse(200, result, result.message)
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const logout = async (req, res) => {
+  const userId = req.user?.userId;
+  if (db.pool && userId) {
+    try {
+      await db.query(`UPDATE user_tokens SET is_revoked = TRUE WHERE user_id = $1`, [userId]);
+    } catch {}
+  }
+  return res.status(200).json(
+    new ApiResponse(200, null, 'Logged out successfully.')
+  );
+};
+
+export const getMe = async (req, res, next) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      throw ApiError.unauthorized('Not authenticated.');
+    }
+
+    let fullUser = { ...user };
     if (db.pool) {
       try {
         const query = `
-          SELECT u.id, u.email, u.password_hash, u.is_active, r.name as role, r.id as role_id,
+          SELECT u.id, u.email, u.student_id, u.faculty_id, u.is_active, u.is_email_verified,
+                 r.name as role,
                  COALESCE(sp.first_name || ' ' || sp.last_name, fp.first_name || ' ' || fp.last_name, ap.first_name || ' ' || ap.last_name, u.email) as name
           FROM users u
           JOIN roles r ON u.role_id = r.id
           LEFT JOIN student_profiles sp ON u.id = sp.user_id
           LEFT JOIN faculty_profiles fp ON u.id = fp.user_id
           LEFT JOIN admin_profiles ap ON u.id = ap.user_id
-          WHERE u.email = $1 AND u.is_deleted = FALSE
+          WHERE u.id = $1
         `;
-        const result = await db.query(query, [email.toLowerCase().trim()]);
+        const result = await db.query(query, [user.userId]);
         if (result.rows.length > 0) {
-          const row = result.rows[0];
-          const isMatch = await bcrypt.compare(password, row.password_hash);
-          if (isMatch) {
-            user = {
-              id: row.id,
-              email: row.email,
-              name: row.name,
-              role: row.role,
-              roleId: row.role_id,
-            };
-          }
+          fullUser = {
+            userId: result.rows[0].id,
+            email: result.rows[0].email,
+            name: result.rows[0].name,
+            role: result.rows[0].role,
+            studentId: result.rows[0].student_id,
+            facultyId: result.rows[0].faculty_id,
+            isEmailVerified: result.rows[0].is_email_verified,
+          };
         }
-      } catch (dbErr) {
-        // Fall back to dev accounts if db query encounters connection error
-      }
+      } catch {}
     }
 
-    // Fallback to dev accounts in development
-    if (!user && DEV_ACCOUNTS[email.toLowerCase().trim()]) {
-      const devUser = DEV_ACCOUNTS[email.toLowerCase().trim()];
-      const isMatch = await bcrypt.compare(password, devUser.passwordHash);
-      if (isMatch) {
-        user = {
-          id: devUser.id,
-          email: devUser.email,
-          name: devUser.name,
-          role: devUser.role,
-          roleId: devUser.roleId,
-          ...(devUser.branch && { branch: devUser.branch }),
-          ...(devUser.year && { year: devUser.year }),
-        };
-      }
-    }
-
-    if (!user) {
-      throw ApiError.unauthorized('Invalid email or password');
-    }
-
-    const { accessToken, refreshToken } = generateTokens(user);
-
-    // Set secure HTTP-only cookie
-    res.cookie('accessToken', accessToken, {
-      httpOnly: true,
-      secure: env.isProduction,
-      sameSite: env.isProduction ? 'strict' : 'lax',
-      maxAge: 24 * 60 * 60 * 1000, // 1 day
-    });
-
-    return ApiResponse.success(
-      res,
-      {
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          branch: user.branch,
-          year: user.year,
-        },
-        accessToken,
-        refreshToken,
-      },
-      'Login successful'
+    return res.status(200).json(
+      new ApiResponse(200, { user: fullUser }, 'User profile retrieved successfully.')
     );
-  } catch (error) {
-    next(error);
+  } catch (err) {
+    next(err);
   }
 };
 
-export const logout = async (req, res, next) => {
-  try {
-    res.clearCookie('accessToken');
-    return ApiResponse.success(res, null, 'Logged out successfully');
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const getMe = async (req, res, next) => {
-  try {
-    return ApiResponse.success(res, { user: req.user }, 'Current user profile retrieved');
-  } catch (error) {
-    next(error);
-  }
+export default {
+  login,
+  verifyMfa,
+  forgotPassword,
+  resetPassword,
+  changePassword,
+  verifyEmail,
+  resendVerification,
+  logout,
+  getMe,
 };

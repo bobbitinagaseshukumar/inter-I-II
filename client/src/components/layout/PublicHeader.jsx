@@ -315,7 +315,7 @@ export const PublicHeader = () => {
                   leftIcon={LogIn}
                   className="hidden md:inline-flex text-xs font-medium text-[#171717] hover:bg-[#F7F8FA] border border-[#E8EAED]"
                 >
-                  Student Login
+                  Portal Login
                 </Button>
               </Link>
 
@@ -494,7 +494,7 @@ export const PublicHeader = () => {
             <div className="p-4 border-t border-[#E8EAED] space-y-2 bg-[#F7F8FA]">
               <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block w-full">
                 <Button variant="secondary" size="md" fullWidth leftIcon={LogIn} className="text-xs font-medium border-[#E8EAED] bg-white">
-                  Student Login
+                  Portal Login (5 Portals)
                 </Button>
               </Link>
               <Link to="/admissions" onClick={() => setMobileMenuOpen(false)} className="block w-full">

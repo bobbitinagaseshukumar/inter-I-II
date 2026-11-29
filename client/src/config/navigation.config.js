@@ -95,6 +95,27 @@ export const publicFooterConfig = {
  * Role-Based Dashboard Navigation Groups
  */
 export const dashboardNavigations = {
+  // 0. Chairman (Supreme Institutional Command)
+  chairman: [
+    {
+      group: 'Supreme Governance',
+      items: [
+        { label: 'Chairman Command Desk', path: '/dashboard/chairman', icon: Shield },
+        { label: 'Website & Branding Settings', path: '/dashboard/chairman', icon: Settings },
+        { label: 'Security & Audit Logs', path: '/dashboard/chairman', icon: FileCheck },
+      ],
+    },
+    {
+      group: 'Institutional Authority',
+      items: [
+        { label: 'User Accounts Governance', path: '/dashboard/chairman', icon: Users },
+        { label: 'Reviews Moderation', path: '/dashboard/chairman', icon: MessageSquare },
+        { label: 'Admissions Control', path: '/admissions', icon: UserCheck },
+        { label: 'Fee Structures', path: '/fees', icon: DollarSign },
+      ],
+    },
+  ],
+
   // 1. Super Admin
   super_admin: [
     {

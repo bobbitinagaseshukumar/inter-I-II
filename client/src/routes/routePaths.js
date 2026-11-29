@@ -36,8 +36,17 @@ export const ROUTES = {
   LOGIN: '/login',
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
+  VERIFY_EMAIL: '/verify-email',
 
   // Role Namespaces (Future Stages)
+  CHAIRMAN: {
+    ROOT: '/dashboard/chairman',
+    SETTINGS: '/dashboard/chairman/settings',
+    ACCOUNTS: '/dashboard/chairman/accounts',
+  },
+  SUPER_ADMIN: {
+    ROOT: '/dashboard/super-admin',
+  },
   STUDENT: {
     ROOT: '/student',
     DASHBOARD: '/student/dashboard',

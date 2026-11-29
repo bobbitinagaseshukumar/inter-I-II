@@ -37,8 +37,8 @@ export const authorizeRole = (...allowedRoles) => {
       return next(ApiError.unauthorized('User is not authenticated.'));
     }
 
-    // Super Admin has universal access
-    if (req.user.role === ROLES.SUPER_ADMIN) {
+    // Super Admin and Chairman have universal access
+    if (req.user.role === ROLES.SUPER_ADMIN || req.user.role === ROLES.CHAIRMAN) {
       return next();
     }
 

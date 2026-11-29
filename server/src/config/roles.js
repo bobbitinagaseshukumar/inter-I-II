@@ -1,4 +1,5 @@
 export const ROLES = {
+  CHAIRMAN: 'chairman',
   SUPER_ADMIN: 'super_admin',
   PRINCIPAL: 'principal',
   ADMIN_STAFF: 'admin_staff',
@@ -11,6 +12,7 @@ export const ROLES = {
 };
 
 export const ROLE_HIERARCHY = {
+  [ROLES.CHAIRMAN]: 100,
   [ROLES.SUPER_ADMIN]: 100,
   [ROLES.PRINCIPAL]: 90,
   [ROLES.ADMIN_STAFF]: 70,

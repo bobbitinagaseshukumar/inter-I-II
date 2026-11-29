@@ -1,12 +1,31 @@
 import { Router } from 'express';
-import { login, logout, getMe } from '../controllers/authController.js';
+import {
+  login,
+  verifyMfa,
+  forgotPassword,
+  resetPassword,
+  changePassword,
+  verifyEmail,
+  resendVerification,
+  logout,
+  getMe,
+} from '../controllers/authController.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
+// Public auth endpoints
 router.post('/login', authLimiter, login);
+router.post('/verify-mfa', authLimiter, verifyMfa);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/reset-password', authLimiter, resetPassword);
+router.post('/verify-email', verifyEmail);
+router.post('/resend-verification', authLimiter, resendVerification);
+
+// Authenticated endpoints
 router.post('/logout', authenticateToken, logout);
+router.post('/change-password', authenticateToken, changePassword);
 router.get('/me', authenticateToken, getMe);
 
 export default router;
