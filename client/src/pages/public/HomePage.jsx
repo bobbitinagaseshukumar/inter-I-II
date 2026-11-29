@@ -6,7 +6,7 @@
  * Primary Background: #FFFFFF | Accent: #2563EB | Secondary Text: #626A73
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   GraduationCap,
@@ -35,12 +35,47 @@ import {
   Trophy,
   Laptop,
   Check,
+  Calendar,
+  Bell,
+  Megaphone,
+  Pin,
+  X,
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button/Button';
+import apiClient from '../../api/client';
 
 export const HomePage = () => {
   const [facilitiesFilter, setFacilitiesFilter] = useState('all');
   const [visitSubmitted, setVisitSubmitted] = useState(false);
+  const [activeMediaTab, setActiveMediaTab] = useState('news'); // 'news', 'timetables', 'exams', 'holidays'
+  const [selectedPublication, setSelectedPublication] = useState(null);
+
+  // Live Publications from Database
+  const [liveBundle, setLiveBundle] = useState({
+    notices: [],
+    news: [],
+    timetables: [],
+    exams: [],
+    holidays: [],
+    events: [],
+    achievements: [],
+    calendar: [],
+  });
+
+  useEffect(() => {
+    const fetchLiveContent = async () => {
+      try {
+        const res = await apiClient.get('/public/homepage-bundle');
+        if (res.success && res.data) {
+          setLiveBundle(res.data);
+        }
+      } catch {
+        // Fall back gracefully
+      }
+    };
+    fetchLiveContent();
+  }, []);
+
   const [visitForm, setVisitForm] = useState({
     name: '',
     phone: '',
@@ -305,6 +340,87 @@ export const HomePage = () => {
             <div>
               <div className="text-3xl sm:text-4xl font-bold text-[#2563EB] tracking-tight">1 : 20</div>
               <div className="text-xs text-[#626A73] font-medium mt-1">Faculty to Student Ratio</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          SECTION 02B: LIVE OFFICIAL NOTICES & CIRCULARS (DATABASE BACKED)
+          ========================================================================= */}
+      <section className="bg-white py-8 border-b border-[#E8EAED]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-2xl border border-slate-200 bg-[#FAFAFA] p-5 sm:p-6 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 border-b border-slate-200/80 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-2.5 w-2.5 relative">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600" />
+                </span>
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-blue-600" />
+                  Official Circulars & Board Notifications
+                </h3>
+                <span className="text-3xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider">
+                  Live Dispatch
+                </span>
+              </div>
+              <span className="text-2xs text-slate-500 font-mono">
+                Academic Session 2026–2027
+              </span>
+            </div>
+
+            {/* Notices List */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(liveBundle.notices?.length > 0 ? liveBundle.notices : [
+                {
+                  id: 'seed-not-1',
+                  title: 'Submission of Examination Application Forms for Annual Board Exams 2027',
+                  notice_number: 'NOT/EXAM/2026/042',
+                  summary: 'All Intermediate 1st and 2nd year students are directed to submit their board examination fee receipts and verified nominal rolls by May 30, 2026.',
+                  notice_is_urgent: true,
+                  notice_category: 'Examination',
+                  created_at: new Date().toISOString(),
+                },
+                {
+                  id: 'seed-not-2',
+                  title: 'Merit Scholarship Schemes for MPC & BiPC High Achievers 2026–27',
+                  notice_number: 'NOT/ADM/2026/015',
+                  summary: 'Institutional 100% and 50% tuition fee waiver scholarships announced for students scoring above 98% in SSC / 10th standard examinations.',
+                  notice_is_urgent: false,
+                  notice_category: 'Academic',
+                  created_at: new Date().toISOString(),
+                }
+              ]).map((notice) => (
+                <div
+                  key={notice.id}
+                  onClick={() => setSelectedPublication(notice)}
+                  className="cursor-pointer p-4 rounded-xl border border-slate-200/90 bg-white hover:border-blue-500/50 hover:shadow-xs transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="font-mono text-3xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                        {notice.notice_number || 'CIRCULAR'}
+                      </span>
+                      {notice.notice_is_urgent && (
+                        <span className="text-3xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                          Urgent
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="font-bold text-xs text-slate-900 leading-snug hover:text-blue-600 transition-colors">
+                      {notice.title}
+                    </h4>
+                    <p className="text-2xs text-slate-600 line-clamp-2 mt-1 leading-relaxed">
+                      {notice.summary}
+                    </p>
+                  </div>
+                  <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-3xs text-slate-400">
+                    <span className="font-medium text-blue-600">Click to read full circular →</span>
+                    <span>{new Date(notice.publish_at || notice.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -673,84 +789,322 @@ export const HomePage = () => {
       </section>
 
       {/* =========================================================================
-          SECTION 08: NEWS AND EVENTS — MINIMAL WHITE UI
+          SECTION 08: LIVE COLLEGE PUBLICATIONS & DISPATCHES (DYNAMIC DATABASE BACKED)
           ========================================================================= */}
       <section id="news" className="py-20 bg-white border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-3">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
-                Notice Board
+                Campus Dispatch & Media Desk
               </span>
               <h2 className="text-3xl font-bold text-[#171717] tracking-tight mt-1.5">
-                Latest News & Events
+                Official News, Timetables & Examinations
               </h2>
-            </div>
-            <Link
-              to="/announcements"
-              className="text-xs font-semibold text-[#2563EB] hover:underline flex items-center gap-1"
-            >
-              <span>View All College Notices</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Featured News */}
-            <div className="lg:col-span-7 p-6 rounded-2xl border border-[#E8EAED] bg-white space-y-3 shadow-xs">
-              <span className="text-[10px] font-semibold text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded uppercase">
-                Board Circular
-              </span>
-              <h3 className="text-lg font-bold text-[#171717] leading-snug">
-                Board of Intermediate Education (BIE) Practical Exam Schedule & Hall Ticket Issuance
-              </h3>
-              <p className="text-xs text-[#626A73] leading-relaxed">
-                Practical examinations for Senior Intermediate Physics, Chemistry, Botany, and Zoology commence from
-                15th January 2027. Students can collect hall tickets from the college desk or download digitally from the Student Portal.
+              <p className="text-xs text-[#626A73] mt-1">
+                Real-time collegiate updates published directly by the Principal & Chairman Administration.
               </p>
-              <div className="pt-2 text-xs text-[#626A73]">Posted: 28 Nov 2026</div>
             </div>
 
-            {/* Smaller News Items */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="p-4 rounded-xl border border-[#E8EAED] bg-[#F7F8FA]">
-                <span className="text-[10px] font-semibold text-[#0F766E] uppercase">Admissions</span>
-                <h4 className="text-xs font-bold text-[#171717] mt-1">
-                  Merit Scholarship Entrance Test (MSQE 2026) Registration Window Live
-                </h4>
-                <p className="text-[11px] text-[#626A73] mt-0.5">
-                  Class 10 students can register online for up to 100% tuition concession.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl border border-[#E8EAED] bg-[#F7F8FA]">
-                <span className="text-[10px] font-semibold text-[#2563EB] uppercase">Library</span>
-                <h4 className="text-xs font-bold text-[#171717] mt-1">
-                  Central Library Book Circulation & Renewal Window Open
-                </h4>
-                <p className="text-[11px] text-[#626A73] mt-0.5">
-                  Renew borrowed reference materials online through the Student Library Portal.
-                </p>
-              </div>
+            {/* Media Tabs */}
+            <div className="flex flex-wrap gap-1.5 p-1 bg-[#F7F8FA] border border-[#E8EAED] rounded-xl text-xs font-semibold">
+              {[
+                { id: 'news', label: 'Campus News', count: liveBundle.news?.length || 2 },
+                { id: 'timetables', label: 'Class Timetables', count: liveBundle.timetables?.length || 1 },
+                { id: 'exams', label: 'Examinations', count: liveBundle.exams?.length || 1 },
+                { id: 'holidays', label: 'Holiday Recesses', count: liveBundle.holidays?.length || 1 },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveMediaTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+                    activeMediaTab === tab.id
+                      ? 'bg-white text-[#2563EB] shadow-2xs font-bold border border-slate-200/80'
+                      : 'text-[#626A73] hover:text-[#171717]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="text-3xs px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-500">{tab.count}</span>
+                </button>
+              ))}
             </div>
           </div>
+
+          {/* TAB CONTENT: CAMPUS NEWS */}
+          {activeMediaTab === 'news' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Featured News Article */}
+              <div
+                onClick={() => setSelectedPublication(liveBundle.news?.[0] || {
+                  title: 'State-of-the-Art AI & Data Analytics Science Wing Inaugurated',
+                  summary: 'Apex College unveils 150-workstation advanced robotics and physics simulation lab to empower junior collegiate researchers in modern computing.',
+                  featured_image_url: 'https://images.unsplash.com/photo-1562774053-701939374585?w=1200&auto=format&fit=crop&q=80',
+                  publish_at: new Date().toISOString(),
+                  read_time: '4 min read',
+                  news_category: 'Infrastructure',
+                })}
+                className="cursor-pointer lg:col-span-7 rounded-2xl border border-[#E8EAED] bg-white overflow-hidden shadow-xs hover:border-[#2563EB]/40 transition-all flex flex-col justify-between group"
+              >
+                <div>
+                  <div className="relative h-60 sm:h-72 overflow-hidden bg-neutral-100">
+                    <img
+                      src={liveBundle.news?.[0]?.featured_image_url || 'https://images.unsplash.com/photo-1562774053-701939374585?w=1200&auto=format&fit=crop&q=80'}
+                      alt="Featured News"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <div className="absolute top-3 left-3 flex gap-2">
+                      <span className="text-2xs font-bold px-2.5 py-1 rounded-full bg-[#2563EB] text-white">
+                        {liveBundle.news?.[0]?.news_category || 'Featured Story'}
+                      </span>
+                      <span className="text-2xs font-semibold px-2 py-1 rounded-full bg-white/90 text-slate-700 backdrop-blur-xs">
+                        {liveBundle.news?.[0]?.read_time || '4 min read'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-6 space-y-2">
+                    <h3 className="text-lg font-bold text-[#171717] group-hover:text-[#2563EB] transition-colors leading-snug">
+                      {liveBundle.news?.[0]?.title || 'State-of-the-Art AI & Data Analytics Science Wing Inaugurated'}
+                    </h3>
+                    <p className="text-xs text-[#626A73] leading-relaxed">
+                      {liveBundle.news?.[0]?.summary || 'Apex College unveils 150-workstation advanced robotics and physics simulation lab to empower junior collegiate researchers.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="p-6 pt-0 border-t border-slate-100 flex items-center justify-between text-2xs text-slate-400">
+                  <span className="font-semibold text-blue-600">Read Complete Article →</span>
+                  <span>{new Date(liveBundle.news?.[0]?.publish_at || new Date()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                </div>
+              </div>
+
+              {/* Smaller News Items List */}
+              <div className="lg:col-span-5 space-y-3.5 flex flex-col justify-between">
+                {(liveBundle.news?.slice(1, 4) || []).length > 0 ? (
+                  liveBundle.news.slice(1, 4).map((art) => (
+                    <div
+                      key={art.id}
+                      onClick={() => setSelectedPublication(art)}
+                      className="cursor-pointer p-4 rounded-xl border border-[#E8EAED] bg-white hover:border-blue-400/60 shadow-2xs hover:shadow-xs transition-all"
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-3xs font-bold uppercase text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded">
+                          {art.news_category || 'Academics'}
+                        </span>
+                        <span className="text-3xs text-slate-400">{art.read_time || '3 min read'}</span>
+                      </div>
+                      <h4 className="text-xs font-bold text-[#171717] leading-snug hover:text-blue-600 transition-colors">
+                        {art.title}
+                      </h4>
+                      <p className="text-2xs text-[#626A73] mt-1 line-clamp-2">{art.summary}</p>
+                    </div>
+                  ))
+                ) : (
+                  <>
+                    <div
+                      onClick={() => setSelectedPublication({
+                        title: 'Apex College Students Sweep Top 10 Ranks in Regional Mathematics Olympiad',
+                        summary: 'Our senior intermediate mathematicians secured first, second, and fourth positions at the Inter-State Mathematics Invitational.',
+                        publish_at: new Date().toISOString(),
+                        news_category: 'Academics',
+                      })}
+                      className="cursor-pointer p-4 rounded-xl border border-[#E8EAED] bg-white hover:border-blue-400/60 shadow-2xs transition-all"
+                    >
+                      <span className="text-3xs font-bold uppercase text-[#2563EB] bg-blue-50 px-2 py-0.5 rounded">Academics</span>
+                      <h4 className="text-xs font-bold text-[#171717] mt-1.5 leading-snug">
+                        Apex College Students Sweep Top 10 Ranks in Regional Mathematics Olympiad
+                      </h4>
+                      <p className="text-2xs text-[#626A73] mt-1 line-clamp-2">
+                        Senior intermediate mathematicians secured top honors with near-perfect composite scores.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border border-[#E8EAED] bg-white shadow-2xs">
+                      <span className="text-3xs font-bold uppercase text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">Admissions</span>
+                      <h4 className="text-xs font-bold text-[#171717] mt-1.5 leading-snug">
+                        Merit Scholarship Entrance Test (MSQE 2026) Registration Window Live
+                      </h4>
+                      <p className="text-2xs text-[#626A73] mt-1 line-clamp-2">
+                        Class 10 students can register online for up to 100% tuition concession across MPC and BiPC.
+                      </p>
+                    </div>
+                  </>
+                )}
+
+                <div className="p-3.5 rounded-xl bg-[#F7F8FA] border border-[#E8EAED] flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700">Official Editorial Board</span>
+                  <Link to="/announcements" className="text-blue-600 font-semibold hover:underline">
+                    Archive & Gazettes →
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB CONTENT: TIMETABLES */}
+          {activeMediaTab === 'timetables' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {(liveBundle.timetables?.length > 0 ? liveBundle.timetables : [
+                {
+                  id: 'tt-1',
+                  title: 'Master Timetable Revision: Term 1 Academic Year 2026–27',
+                  summary: 'Updated daily timetable schedule for 1st & 2nd Year MPC, BiPC, and MA streams including laboratory session rotations.',
+                  priority: 6,
+                }
+              ]).map((tt) => (
+                <div key={tt.id} className="p-5 rounded-xl border border-[#E8EAED] bg-white shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <span className="font-mono text-3xs font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 uppercase">
+                      Class Schedule
+                    </span>
+                    <h4 className="font-bold text-sm text-slate-900 mt-2">{tt.title}</h4>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">{tt.summary}</p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-2xs text-slate-400">Streams: MPC • BiPC • MA</span>
+                    <Link to="/timetables" className="text-xs font-semibold text-blue-600 hover:underline">
+                      View Schedule →
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* TAB CONTENT: EXAMS */}
+          {activeMediaTab === 'exams' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {(liveBundle.exams?.length > 0 ? liveBundle.exams : [
+                {
+                  id: 'exam-1',
+                  title: 'Pre-Final Theory & Practical Examination Time-Table Release',
+                  summary: 'Detailed schedule of pre-final assessments commencing July 15, 2026. Hall tickets available for download through student login.',
+                }
+              ]).map((ex) => (
+                <div key={ex.id} className="p-5 rounded-xl border border-[#E8EAED] bg-white shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <span className="font-mono text-3xs font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700 uppercase">
+                      Board Evaluation
+                    </span>
+                    <h4 className="font-bold text-sm text-slate-900 mt-2">{ex.title}</h4>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">{ex.summary}</p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span className="text-2xs text-emerald-600 font-semibold">Hall Tickets Active</span>
+                    <Link to="/portal/student" className="text-xs font-semibold text-blue-600 hover:underline">
+                      Student Login →
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* TAB CONTENT: HOLIDAYS */}
+          {activeMediaTab === 'holidays' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {(liveBundle.holidays?.length > 0 ? liveBundle.holidays : [
+                {
+                  id: 'hol-1',
+                  holiday_name: 'Independence Day & National Celebration',
+                  start_date: '2026-08-15',
+                  end_date: '2026-08-15',
+                  total_days: 1,
+                  holiday_type: 'National Holiday',
+                  summary: 'College will observe holiday on August 15, 2026. Flag hoisting ceremony commences at 8:00 AM on the main campus.',
+                }
+              ]).map((h) => (
+                <div key={h.id} className="p-5 rounded-xl border border-[#E8EAED] bg-white shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <span className="font-mono text-3xs font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 uppercase">
+                      {h.holiday_type || 'Institutional Holiday'}
+                    </span>
+                    <h4 className="font-bold text-sm text-slate-900 mt-2">{h.holiday_name || h.title}</h4>
+                    <p className="text-xs text-slate-500 mt-1">{h.summary || h.description}</p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-2xs text-slate-500 font-semibold">
+                    <span>{h.start_date || 'August 15, 2026'}</span>
+                    <span className="text-emerald-700">{h.total_days || 1} Day Recess</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       {/* =========================================================================
-          SECTION 09: ACHIEVEMENTS — CLEAN TYPOGRAPHY
+          SECTION 09: ACHIEVEMENTS & STUDENT HALL OF FAME (DATABASE BACKED)
           ========================================================================= */}
-      <section className="py-16 bg-[#F7F8FA] border-b border-[#E8EAED]">
+      <section className="py-20 bg-[#F7F8FA] border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-xl mx-auto mb-10">
+          <div className="text-center max-w-xl mx-auto mb-12">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
-              Proven Track Record
+              Proven Track Record & Excellence
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#171717] tracking-tight mt-1">
-              Milestones of Academic Distinction
+            <h2 className="text-3xl font-bold text-[#171717] tracking-tight mt-1.5">
+              Milestones of Collegiate Distinction
             </h2>
+            <p className="text-xs text-[#626A73] mt-1.5">
+              Celebrating our high achievers across IIT-JEE, NEET-UG, and Board Examination Toppers.
+            </p>
           </div>
 
+          {/* Student Hall of Fame Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+            {(liveBundle.achievements?.length > 0 ? liveBundle.achievements : [
+              {
+                id: 'ach-1',
+                recipient_name: 'K. Harshitha',
+                achievement_title: 'All India Rank 14 in JEE Advanced',
+                rank_or_score: 'AIR 14 (342/360 Marks)',
+                achieve_category: 'IIT-JEE Excellence',
+                photo_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80',
+              },
+              {
+                id: 'ach-2',
+                recipient_name: 'R. Varun Kumar',
+                achievement_title: 'State 1st Rank in NEET-UG',
+                rank_or_score: '715 / 720 Score',
+                achieve_category: 'NEET-UG Excellence',
+                photo_url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&auto=format&fit=crop&q=80',
+              },
+              {
+                id: 'ach-3',
+                recipient_name: 'P. Sai Teja',
+                achievement_title: 'State 3rd Rank in BIE Board Exams',
+                rank_or_score: '992 / 1000 Marks',
+                achieve_category: 'MPC Stream Topper',
+                photo_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80',
+              },
+              {
+                id: 'ach-4',
+                recipient_name: 'M. Divya Sree',
+                achievement_title: 'AIR 42 in CA Foundation',
+                rank_or_score: '356 / 400 Marks',
+                achieve_category: 'Commerce Stream',
+                photo_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=800&auto=format&fit=crop&q=80',
+              }
+            ]).map((ach) => (
+              <div key={ach.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:shadow-xs transition-shadow text-center">
+                <div className="w-20 h-20 mx-auto rounded-full overflow-hidden border-2 border-blue-500 mb-3 bg-slate-100">
+                  <img
+                    src={ach.photo_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80'}
+                    alt={ach.recipient_name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <span className="text-3xs font-bold text-blue-600 uppercase tracking-wider bg-blue-50 px-2 py-0.5 rounded-full inline-block">
+                  {ach.achieve_category || 'State Topper'}
+                </span>
+                <h4 className="font-bold text-sm text-slate-900 mt-2">{ach.recipient_name}</h4>
+                <p className="text-2xs text-slate-500 font-medium">{ach.achievement_title}</p>
+                <div className="mt-3 p-1.5 rounded-lg bg-slate-50 text-xs font-bold text-emerald-600">
+                  {ach.rank_or_score || 'Outstanding Rank'}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Statistical Highlights Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div className="p-6 rounded-xl bg-white border border-[#E8EAED] shadow-xs">
               <div className="text-3xl font-bold text-[#171717]">99.4%</div>
@@ -980,6 +1334,68 @@ export const HomePage = () => {
           </div>
         </div>
       </section>
+
+      {/* =========================================================================
+          LIVE PUBLICATION & CIRCULAR READER MODAL
+          ========================================================================= */}
+      {selectedPublication && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+            <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-xs z-10">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-2xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 uppercase">
+                  {selectedPublication.content_type || 'Circular'}
+                </span>
+                <span className="text-2xs text-slate-400">
+                  Published: {new Date(selectedPublication.publish_at || selectedPublication.created_at || new Date()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                </span>
+              </div>
+              <button
+                onClick={() => setSelectedPublication(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <h2 className="text-xl font-bold text-slate-900 leading-snug">
+                {selectedPublication.title}
+              </h2>
+
+              {selectedPublication.featured_image_url && (
+                <div className="rounded-xl overflow-hidden border border-slate-200 max-h-72">
+                  <img
+                    src={selectedPublication.featured_image_url}
+                    alt={selectedPublication.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed font-medium">
+                {selectedPublication.summary}
+              </div>
+
+              {selectedPublication.content_body && (
+                <div className="text-xs text-slate-600 leading-relaxed space-y-2 whitespace-pre-line pt-2">
+                  {selectedPublication.content_body}
+                </div>
+              )}
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-2xs text-slate-400">
+                <span>Issued by: {selectedPublication.author_name || 'Office of Principal & Chairman'}</span>
+                <button
+                  onClick={() => setSelectedPublication(null)}
+                  className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                >
+                  Close Document
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

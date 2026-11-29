@@ -14,10 +14,16 @@ import studentRoutes from './studentRoutes.js';
 import academicRoutes from './academicRoutes.js';
 import libraryRoutes from './libraryRoutes.js';
 import superadminRoutes from './superadminRoutes.js';
+import adminControlRoutes from './adminControlRoutes.js';
+import publicContentRoutes from './publicContentRoutes.js';
+import accountingRoutes from './accountingRoutes.js';
 
 const router = Router();
 
 router.use('/', superadminRoutes);
+router.use('/', accountingRoutes);
+router.use('/admin-control', adminControlRoutes);
+router.use('/public', publicContentRoutes);
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/settings', settingsRoutes);

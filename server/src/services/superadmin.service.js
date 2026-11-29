@@ -116,6 +116,19 @@ export class SuperadminService {
           stats.pendingReviews = parseInt(revRes.rows[0].pending, 10) || 0;
           stats.approvedReviews = parseInt(revRes.rows[0].approved, 10) || 0;
         }
+
+        // Admin Approval Queues & Publications Stats
+        const [feeVerRes, facReqRes, stuReqRes, pubRes] = await Promise.all([
+          db.query(`SELECT COUNT(*) as count FROM fee_structure_versions WHERE status = 'pending_approval'`),
+          db.query(`SELECT COUNT(*) as count FROM faculty_registration_requests WHERE status = 'pending'`),
+          db.query(`SELECT COUNT(*) as count FROM student_registration_requests WHERE status = 'pending'`),
+          db.query(`SELECT COUNT(*) as count FROM college_publications WHERE status = 'published'`),
+        ]);
+
+        stats.pendingFeeApprovals = parseInt(feeVerRes.rows[0]?.count || 0, 10);
+        stats.pendingFacultyRequests = parseInt(facReqRes.rows[0]?.count || 0, 10);
+        stats.pendingStudentRequests = parseInt(stuReqRes.rows[0]?.count || 0, 10);
+        stats.publishedPublications = parseInt(pubRes.rows[0]?.count || 0, 10);
       } catch (err) {
         // Fall back gracefully
       }

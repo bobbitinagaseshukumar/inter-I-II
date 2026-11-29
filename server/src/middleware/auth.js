@@ -21,7 +21,8 @@ export const authenticateToken = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET);
-    req.user = decoded; // { userId, email, role, roleId }
+    decoded.id = decoded.id || decoded.userId;
+    req.user = decoded; // { userId, id, email, role, roleId }
     next();
   } catch (error) {
     if (error.name === 'TokenExpiredError') {

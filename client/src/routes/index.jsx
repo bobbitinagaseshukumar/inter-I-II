@@ -29,6 +29,8 @@ const StudentManagementPage = lazy(() => import('../pages/students/StudentManage
 const AcademicManagementPage = lazy(() => import('../pages/academics/AcademicManagementPage'));
 const LibraryManagementPage = lazy(() => import('../pages/library/LibraryManagementPage'));
 const SuperAdminDashboard = lazy(() => import('../pages/superadmin/SuperAdminDashboard'));
+const AccountantDashboard = lazy(() => import('../pages/accountant/AccountantDashboard'));
+const ParentFeePortal = lazy(() => import('../pages/parent/ParentFeePortal'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
@@ -101,8 +103,17 @@ export const AppRouter = () => {
           </Route>
 
           <Route element={<DashboardLayout role="parent" />}>
-            <Route path="/dashboard/parent" element={<LayoutPreview />} />
-            <Route path="/dashboard/parent/*" element={<LayoutPreview />} />
+            <Route path="/dashboard/parent" element={<ParentFeePortal />} />
+            <Route path="/parent/fees" element={<ParentFeePortal />} />
+            <Route path="/dashboard/parent/*" element={<ParentFeePortal />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="accountant" />}>
+            <Route path="/accountant" element={<AccountantDashboard />} />
+            <Route path="/accountant/dashboard" element={<AccountantDashboard />} />
+            <Route path="/accountant/fees" element={<AccountantDashboard />} />
+            <Route path="/dashboard/accountant" element={<AccountantDashboard />} />
+            <Route path="/accountant/*" element={<AccountantDashboard />} />
           </Route>
 
           <Route element={<DashboardLayout role="librarian" />}>

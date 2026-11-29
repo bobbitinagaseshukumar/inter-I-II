@@ -28,9 +28,19 @@ import {
   Check,
   Clock,
   Sparkles,
+  FileText,
+  Layers,
+  Megaphone,
+  BookOpen,
+  Wallet,
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import { ChangePasswordModal } from '../../components/auth/ChangePasswordModal';
+import { AdmissionApprovalTab } from './tabs/AdmissionApprovalTab';
+import { FeeGovernanceTab } from './tabs/FeeGovernanceTab';
+import { FinancialControlTab } from './tabs/FinancialControlTab';
+import { RegistrationPlacementTab } from './tabs/RegistrationPlacementTab';
+import { PublicationsHubTab } from './tabs/PublicationsHubTab';
 
 export const SuperAdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'accounts', 'settings', 'admissions', 'fees', 'reviews', 'audit'
@@ -319,8 +329,13 @@ export const SuperAdminDashboard = () => {
       <div className="bg-white rounded-xl border border-[#E2E8F0] p-1.5 shadow-xs flex overflow-x-auto gap-1 text-xs font-semibold">
         {[
           { id: 'overview', label: 'Overview & KPIs', icon: Shield },
-          { id: 'accounts', label: 'User Accounts Governance', icon: Users },
-          { id: 'settings', label: 'Website & College Settings', icon: Settings },
+          { id: 'admissions', label: 'Admissions Desk', icon: FileText },
+          { id: 'financial_control', label: 'Financial Control & Ledgers', icon: Wallet },
+          { id: 'fees', label: 'Fee Governance', icon: DollarSign },
+          { id: 'registrations', label: 'Faculty & Students', icon: BookOpen },
+          { id: 'publications', label: 'Publications Hub', icon: Megaphone },
+          { id: 'accounts', label: 'User Accounts', icon: Users },
+          { id: 'settings', label: 'Website Settings', icon: Settings },
           { id: 'reviews', label: 'Reviews Moderation', icon: MessageSquare },
           { id: 'audit', label: 'Security & Audit Trail', icon: FileCheck },
         ].map((tab) => {
@@ -348,12 +363,12 @@ export const SuperAdminDashboard = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: 'Total Enrolled Students', value: metrics?.totalStudents ?? 1420, icon: GraduationCap, color: 'text-blue-600', bg: 'bg-blue-50' },
-              { label: 'Parents & Guardians', value: metrics?.totalParents ?? 1380, icon: Users, color: 'text-purple-600', bg: 'bg-purple-50' },
-              { label: 'Faculty & Department Lecturers', value: metrics?.totalFaculty ?? 84, icon: Building, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-              { label: 'Total Active Accounts', value: metrics?.activeAccounts ?? 2912, icon: UserCheck, color: 'text-indigo-600', bg: 'bg-indigo-50' },
               { label: 'Admissions Pending Review', value: metrics?.admissionsPending ?? 38, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
-              { label: 'Admissions Approved (2026-27)', value: metrics?.admissionsApproved ?? 142, icon: CheckCircle2, color: 'text-teal-600', bg: 'bg-teal-50' },
-              { label: 'Suspended Accounts', value: metrics?.suspendedAccounts ?? 0, icon: Ban, color: 'text-red-600', bg: 'bg-red-50' },
+              { label: 'Admissions Approved (2026-27)', value: metrics?.admissionsApproved ?? 142, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+              { label: 'Pending Fee Version Approvals', value: metrics?.pendingFeeApprovals ?? 0, icon: DollarSign, color: 'text-purple-600', bg: 'bg-purple-50' },
+              { label: 'Faculty Registration Requests', value: metrics?.pendingFacultyRequests ?? 0, icon: BookOpen, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+              { label: 'Direct Student Requests', value: metrics?.pendingStudentRequests ?? 0, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
+              { label: 'Live Homepage Publications', value: metrics?.publishedPublications ?? 10, icon: Megaphone, color: 'text-teal-600', bg: 'bg-teal-50' },
               { label: 'Pending Reviews for Moderation', value: metrics?.pendingReviews ?? 4, icon: MessageSquare, color: 'text-rose-600', bg: 'bg-rose-50' },
             ].map((kpi, idx) => {
               const Icon = kpi.icon;
@@ -375,45 +390,71 @@ export const SuperAdminDashboard = () => {
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs">
             <h3 className="font-bold text-sm text-[#0F172A] mb-4 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-500" />
-              Quick Super-Admin Operational Jump Points
+              Institutional Administrative Action Centers
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <button
-                onClick={() => setActiveTab('settings')}
-                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all"
+                onClick={() => setActiveTab('admissions')}
+                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
-                  <span>Edit College Identity & Phone</span>
+                  <span className="flex items-center gap-1.5"><FileText className="w-4 h-4 text-blue-600" /> Admission Desk</span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
-                <p className="text-2xs text-[#64748B] mt-1">Update college name, phone, email, and campus photos in database.</p>
+                <p className="text-2xs text-[#64748B] mt-1.5">Review dossiers, verify certificates, approve seats, or matriculate students.</p>
               </button>
 
               <button
-                onClick={() => setActiveTab('accounts')}
-                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all"
+                onClick={() => setActiveTab('fees')}
+                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
-                  <span>Manage User Passwords & Accounts</span>
+                  <span className="flex items-center gap-1.5"><DollarSign className="w-4 h-4 text-emerald-600" /> Fee Governance</span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
-                <p className="text-2xs text-[#64748B] mt-1">Force password reset, lock accounts, or send reset links to users.</p>
+                <p className="text-2xs text-[#64748B] mt-1.5">Propose revisions, calculate diffs, approve versions, and publish fee structures.</p>
               </button>
 
               <button
-                onClick={() => setActiveTab('reviews')}
-                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all"
+                onClick={() => setActiveTab('registrations')}
+                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
-                  <span>Moderate Public Reviews</span>
+                  <span className="flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-purple-600" /> Faculty & Students</span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
-                <p className="text-2xs text-[#64748B] mt-1">Approve, reject, or hide reviews displayed on the public website.</p>
+                <p className="text-2xs text-[#64748B] mt-1.5">Approve new lecturers, enroll direct students, and check academic structure impact.</p>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('publications')}
+                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
+              >
+                <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
+                  <span className="flex items-center gap-1.5"><Megaphone className="w-4 h-4 text-orange-600" /> Publications Hub</span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-2xs text-[#64748B] mt-1.5">Broadcast circulars, news articles, exam schedules, and holiday declarations live.</p>
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* TAB: ADMISSION APPROVAL DESK */}
+      {activeTab === 'admissions' && <AdmissionApprovalTab showNotification={showNotification} />}
+
+      {/* TAB: FINANCIAL CONTROL & LEDGERS */}
+      {activeTab === 'financial_control' && <FinancialControlTab showNotification={showNotification} />}
+
+      {/* TAB: FEE GOVERNANCE & VERSIONING */}
+      {activeTab === 'fees' && <FeeGovernanceTab showNotification={showNotification} />}
+
+      {/* TAB: FACULTY & STUDENT REGISTRATIONS */}
+      {activeTab === 'registrations' && <RegistrationPlacementTab showNotification={showNotification} />}
+
+      {/* TAB: PUBLICATIONS HUB */}
+      {activeTab === 'publications' && <PublicationsHubTab showNotification={showNotification} />}
 
       {/* TAB 2: USER ACCOUNTS GOVERNANCE */}
       {activeTab === 'accounts' && (
