@@ -19,8 +19,8 @@ export const getPool = () => {
   }
 
   try {
-    const isSupabase = env.DATABASE_URL.includes('supabase.co');
-    const sslConfig = env.DB_SSL && (env.isProduction || isSupabase)
+    const isRemote = env.DATABASE_URL.includes('supabase.co') || env.DATABASE_URL.includes('neon.tech') || env.DATABASE_URL.includes('sslmode=require');
+    const sslConfig = env.DB_SSL && (env.isProduction || isRemote)
       ? { rejectUnauthorized: false }
       : false;
 

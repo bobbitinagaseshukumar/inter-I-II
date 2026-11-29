@@ -36,6 +36,8 @@ export const env = {
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || '',
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET || '',
   BREVO_API_KEY: process.env.BREVO_API_KEY || '',
+  BREVO_SMTP_KEY: process.env.BREVO_SMTP_KEY || '',
+  BREVO_SENDER_EMAIL: process.env.BREVO_SENDER_EMAIL || 'admissions@apexcollege.edu.in',
   STORAGE_BUCKET: process.env.STORAGE_BUCKET || 'college-assets',
 
   // Observability & Logging
