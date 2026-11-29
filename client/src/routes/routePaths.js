@@ -16,6 +16,7 @@ export const ROUTES = {
   MOTION_LAB: '/development/motion',
   TIMETABLE: '/timetables',
   ATTENDANCE: '/attendance',
+  MARKS: '/marks',
 
   // Public College Information
   HOME: '/home',

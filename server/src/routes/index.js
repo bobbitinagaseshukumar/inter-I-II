@@ -5,6 +5,7 @@ import settingsRoutes from './settingsRoutes.js';
 import branchRoutes from './branchRoutes.js';
 import timetableRoutes from './timetableRoutes.js';
 import attendanceRoutes from './attendanceRoutes.js';
+import marksRoutes from './marksRoutes.js';
 
 const router = Router();
 
@@ -14,5 +15,6 @@ router.use('/settings', settingsRoutes);
 router.use('/branches', branchRoutes);
 router.use('/timetables', timetableRoutes);
 router.use('/attendance', attendanceRoutes);
+router.use('/marks', marksRoutes);
 
 export default router;

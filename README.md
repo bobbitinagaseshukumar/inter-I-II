@@ -63,6 +63,7 @@ Frontend will be running at: `http://localhost:5173`
 - [Motion Design System & Polish](docs/MOTION_DESIGN_SYSTEM.md)
 - [Module 01: Timetable Management System](docs/MODULE_01_TIMETABLE_MANAGEMENT.md)
 - [Module 02: Student Attendance Management System](docs/MODULE_02_STUDENT_ATTENDANCE.md)
+- [Module 03: Student Marks Entry & Academic Performance System](docs/MODULE_03_MARKS_MANAGEMENT.md)
 - [Deployment Guide (Vercel & Render)](docs/DEPLOYMENT_GUIDE.md)
 - [Security Hardening Guide](docs/SECURITY_GUIDE.md)
 - [Project Progress & Roadmap](docs/PROJECT_PROGRESS.md)
