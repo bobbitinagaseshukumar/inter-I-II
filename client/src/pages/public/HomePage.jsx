@@ -625,23 +625,23 @@ export const HomePage = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
-            {/* Featured Photo */}
-            <div className="md:col-span-7 relative rounded-2xl overflow-hidden border border-[#E8EAED] min-h-[340px] bg-neutral-100">
-              <img
-                src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1000&auto=format&fit=crop&q=80"
-                alt="Apex College Students Community"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex items-end p-6">
-                <div className="text-white">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider bg-[#2563EB] px-2 py-0.5 rounded">
-                    Campus Life
-                  </span>
-                  <h4 className="text-lg font-bold mt-1">Tarang Annual Cultural Fest & Science Expo</h4>
-                  <p className="text-xs text-neutral-200 mt-0.5">
-                    1,200+ students showcasing working robotics models, arts, music, and debates.
-                  </p>
-                </div>
+            {/* Featured Photo Card */}
+            <div className="md:col-span-7 rounded-2xl overflow-hidden border border-[#E8EAED] bg-white shadow-xs flex flex-col justify-between">
+              <div className="relative h-64 sm:h-72 overflow-hidden bg-neutral-100">
+                <img
+                  src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1000&auto=format&fit=crop&q=80"
+                  alt="Apex College Students Community"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-6 space-y-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB] bg-blue-50 px-2.5 py-0.5 rounded-full inline-block">
+                  Campus Life & Culture
+                </span>
+                <h4 className="text-lg font-bold text-[#171717]">Tarang Annual Cultural Fest & Science Expo</h4>
+                <p className="text-xs text-[#626A73] leading-relaxed">
+                  Over 1,200 scholars participate in innovative robotics demonstrations, science seminars, debates, and musical performances.
+                </p>
               </div>
             </div>
 
