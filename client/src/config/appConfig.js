@@ -1,15 +1,22 @@
+import { env } from './environment';
+
 export const appConfig = {
-  name: 'college-management-system',
-  title: 'College Management & Student Portal System',
-  version: '1.0.0',
-  currentStage: 'STAGE 01 — PART 01',
-  stageName: 'Project Initialization, Repository Structure & Development Environment',
-  apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
-  environment: import.meta.env.MODE || 'development',
+  name: env.APP_NAME,
+  version: env.APP_VERSION,
+  apiUrl: env.API_URL,
+  mode: env.MODE,
+  isDev: env.IS_DEV,
+  isProd: env.IS_PROD,
+  currentStage: 'STAGE 01 — PART 02',
+  stageName: 'Frontend Configuration, Routing Foundation, API Client, Error Handling & Dev Refinement',
   academicStructure: {
     years: ['1st Year', '2nd Year'],
     branches: ['MPC', 'BiPC', 'MA'],
     session: '2026-2027',
+  },
+  timeouts: {
+    apiRequest: 10000,
+    healthCheckInterval: 30000,
   },
 };
 
