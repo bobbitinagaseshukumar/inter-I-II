@@ -25,7 +25,7 @@
 | 11 | Faculty Dashboard & Management | NOT STARTED | Class assignments, student academic workflows |
 | **12** | **Attendance Management System** | **COMPLETED** | Complete Module 02 Student Attendance Management System: 8-table Supabase PostgreSQL schema (`003_attendance_management_schema.sql`), configurable institutional policies, shortage detection engine (Normal/Warning/Critical), real-time faculty attendance entry, daily period-wise overview, student & parent attendance profiles with guardian access control, student leave requests workflow with overlap validation, attendance correction requests with audit logging, late arrivals & early departures tracking, Excel import validator, and 385 passing tests |
 | **13** | **Marks, Examinations & Results** | **COMPLETED** | Complete Module 03 (Marks Entry & Performance) & Module 04 (Examination Management & Operations): 15-table Supabase PostgreSQL schema (`005_examination_management_schema.sql`), timetable scheduling with double-booking collision prevention, automated seating matrix generator (sequential, alternating, randomized), cryptographic SHA-256 QR-verifiable hall tickets, invigilator duty allocation, exam-day attendance & material logging, malpractice incident reporting & disciplinary adjudication, and 535 monorepo passing tests |
-| 14 | Fees, Razorpay & Payment Management | NOT STARTED | Real payment integration, receipts, installments |
+| **14** | **Fees, Razorpay & Payment Management** | **COMPLETED** | Complete Module 05 College Fee Management, Online Payments, Accounting & Receipts: 23-table Supabase PostgreSQL schema (`006_fee_management_schema.sql`), dynamic fee heads & structures, safe decimal arithmetic, automated installment calculation, Razorpay online checkout with HMAC SHA-256 signature verification, idempotent webhook listener, cashier offline payment workflow, printable receipts with QR verification, scholarship & concession approval workflow, refund management, and 609 monorepo passing tests |
 | 15 | Online Admission & New Student Enrollment | NOT STARTED | Application pipeline, verification, onboarding |
 | 16 | Complaints, Communication & Notifications | NOT STARTED | Grievance escalation, Principal replies |
 | 17 | Announcements, Events, Developments & Reviews | NOT STARTED | Moderated reviews, news publishing |
@@ -164,4 +164,19 @@
   - Exam-day candidate attendance sessions, booklet material tracking
   - Malpractice incident intake and administrative disciplinary committee adjudication
   - Automated test suite: `scripts/test-examination-module.js` (47/47 tests passing, 535 monorepo tests passing)
+
+- [x] **Module 05: Complete College Fee Management, Online Payments, Accounting & Receipts** (Stage 14)
+  - 23-table Supabase PostgreSQL schema (`006_fee_management_schema.sql`)
+  - Configurable fee heads (Tuition, Lab, Exam, Transport, Hostel, IT, Sports) & multi-stream fee structures
+  - Safe decimal monetary math (`toSafeDecimal`) avoiding floating point inaccuracy
+  - Automated multi-installment calculation (40% / 30% / 30%) with grace periods and late fee policies
+  - Razorpay online payment order creation with HMAC SHA-256 cryptographic signature validation
+  - Idempotent payment webhook event listener with duplicate detection
+  - Cashier offline payment intake (cash, cheque, bank transfer) & accountant verification workflow
+  - Official printable receipts with cryptographic numbers & QR codes
+  - Scholarships & concession approval workflow with automatic ledger adjustments
+  - Refund request intake, administrative authorization, and disbursement ledger tracking
+  - Overpayment handling with student prepaid credit balances
+  - Cross-module examination fee clearance verification hook
+  - Automated test suite: `scripts/test-fee-module.js` (74/74 tests passing, 609 monorepo tests passing)
 

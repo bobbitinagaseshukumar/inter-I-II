@@ -7,6 +7,8 @@ import timetableRoutes from './timetableRoutes.js';
 import attendanceRoutes from './attendanceRoutes.js';
 import marksRoutes from './marksRoutes.js';
 import examinationRoutes from './examinationRoutes.js';
+import feeRoutes from './feeRoutes.js';
+import paymentRoutes from './paymentRoutes.js';
 
 const router = Router();
 
@@ -18,5 +20,7 @@ router.use('/timetables', timetableRoutes);
 router.use('/attendance', attendanceRoutes);
 router.use('/marks', marksRoutes);
 router.use('/examinations', examinationRoutes);
+router.use('/fees', feeRoutes);
+router.use('/payments', paymentRoutes);
 
 export default router;
