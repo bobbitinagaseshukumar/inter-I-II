@@ -41,6 +41,7 @@ import { FeeGovernanceTab } from './tabs/FeeGovernanceTab';
 import { FinancialControlTab } from './tabs/FinancialControlTab';
 import { RegistrationPlacementTab } from './tabs/RegistrationPlacementTab';
 import { PublicationsHubTab } from './tabs/PublicationsHubTab';
+import { LoginPortalDesignTab } from './tabs/LoginPortalDesignTab';
 
 export const SuperAdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'accounts', 'settings', 'admissions', 'fees', 'reviews', 'audit'
@@ -334,6 +335,7 @@ export const SuperAdminDashboard = () => {
           { id: 'fees', label: 'Fee Governance', icon: DollarSign },
           { id: 'registrations', label: 'Faculty & Students', icon: BookOpen },
           { id: 'publications', label: 'Publications Hub', icon: Megaphone },
+          { id: 'portal_design', label: '3D Login Portal Design', icon: Sparkles },
           { id: 'accounts', label: 'User Accounts', icon: Users },
           { id: 'settings', label: 'Website Settings', icon: Settings },
           { id: 'reviews', label: 'Reviews Moderation', icon: MessageSquare },
@@ -437,6 +439,17 @@ export const SuperAdminDashboard = () => {
                 <p className="text-2xs text-[#64748B] mt-1.5">Broadcast circulars, news articles, exam schedules, and holiday declarations live.</p>
               </button>
 
+              <button
+                onClick={() => setActiveTab('portal_design')}
+                className="text-left p-4 rounded-xl border border-slate-200 hover:border-amber-400 bg-white hover:bg-amber-50/30 transition-all shadow-2xs"
+              >
+                <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
+                  <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-500" /> 3D Login Portal Design</span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-2xs text-[#64748B] mt-1.5">Customize college name, welcome cards, high-res campus background, and lighting accents.</p>
+              </button>
+
               <a
                 href="/timetables"
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs block"
@@ -477,6 +490,9 @@ export const SuperAdminDashboard = () => {
 
       {/* TAB: PUBLICATIONS HUB */}
       {activeTab === 'publications' && <PublicationsHubTab showNotification={showNotification} />}
+
+      {/* TAB: 3D LOGIN PORTAL DESIGN & BRANDING */}
+      {activeTab === 'portal_design' && <LoginPortalDesignTab />}
 
       {/* TAB 2: USER ACCOUNTS GOVERNANCE */}
       {activeTab === 'accounts' && (
