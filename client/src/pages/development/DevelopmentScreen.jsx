@@ -17,6 +17,7 @@ import {
   Activity,
   HardDrive,
   Layout,
+  Command,
 } from 'lucide-react';
 import { useHealthCheck } from '../../hooks/useHealthCheck';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -231,6 +232,11 @@ export const DevelopmentScreen = () => {
             <Link to={ROUTES.ANALYTICS_LAB}>
               <Button size="sm" variant="primary" icon={Activity}>
                 Analytics & Charts Lab
+              </Button>
+            </Link>
+            <Link to={ROUTES.SEARCH_NAV_LAB}>
+              <Button size="sm" variant="secondary" icon={Command}>
+                Search & Command Shell
               </Button>
             </Link>
             <Link to="/unknown-route-test-404">

@@ -57,6 +57,8 @@ Frontend will be running at: `http://localhost:5173`
 - [User Roles & Permissions Matrix](docs/USER_ROLES_AND_PERMISSIONS.md)
 - [Design System & UI Tokens](docs/DESIGN_SYSTEM.md)
 - [Component Library Guide](docs/COMPONENT_LIBRARY.md)
+- [Analytics & Chart Components](docs/ANALYTICS_COMPONENTS.md)
+- [Global Search & Navigation Interactions](docs/SEARCH_NAVIGATION_INTERACTIONS.md)
 - [Deployment Guide (Vercel & Render)](docs/DEPLOYMENT_GUIDE.md)
 - [Security Hardening Guide](docs/SECURITY_GUIDE.md)
 - [Project Progress & Roadmap](docs/PROJECT_PROGRESS.md)

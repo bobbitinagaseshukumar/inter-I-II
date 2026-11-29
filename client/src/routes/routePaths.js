@@ -11,6 +11,7 @@ export const ROUTES = {
   LAYOUT_PREVIEW: '/development/layouts',
   COMPONENT_LAB: '/development/components',
   ANALYTICS_LAB: '/development/analytics',
+  SEARCH_NAV_LAB: '/development/search-navigation',
 
   // Public College Information
   HOME: '/home',
