@@ -10,6 +10,7 @@ import examinationRoutes from './examinationRoutes.js';
 import feeRoutes from './feeRoutes.js';
 import paymentRoutes from './paymentRoutes.js';
 import admissionRoutes from './admissionRoutes.js';
+import studentRoutes from './studentRoutes.js';
 
 const router = Router();
 
@@ -24,5 +25,7 @@ router.use('/examinations', examinationRoutes);
 router.use('/fees', feeRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/admissions', admissionRoutes);
+router.use('/students', studentRoutes);
+router.use('/guardians', studentRoutes);
 
 export default router;

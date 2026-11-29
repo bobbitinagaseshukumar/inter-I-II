@@ -25,6 +25,7 @@ import {
   Award,
   FileCheck2,
   CreditCard,
+  Users,
 } from 'lucide-react';
 import { useHealthCheck } from '../../hooks/useHealthCheck';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -284,6 +285,11 @@ export const DevelopmentScreen = () => {
             <Link to={ROUTES.ADMISSIONS}>
               <Button size="sm" variant="success" icon={GraduationCap}>
                 Online Admission & Enrollment Module
+              </Button>
+            </Link>
+            <Link to={ROUTES.STUDENTS}>
+              <Button size="sm" variant="success" icon={Users}>
+                Student, Parent & Information System
               </Button>
             </Link>
             <Link to="/unknown-route-test-404">
