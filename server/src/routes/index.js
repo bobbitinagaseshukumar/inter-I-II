@@ -17,6 +17,7 @@ import superadminRoutes from './superadminRoutes.js';
 import adminControlRoutes from './adminControlRoutes.js';
 import publicContentRoutes from './publicContentRoutes.js';
 import accountingRoutes from './accountingRoutes.js';
+import academicDocumentRoutes from './academicDocumentRoutes.js';
 
 const router = Router();
 
@@ -39,5 +40,7 @@ router.use('/students', studentRoutes);
 router.use('/guardians', studentRoutes);
 router.use('/academics', academicRoutes);
 router.use('/library', libraryRoutes);
+router.use('/academic-documents', academicDocumentRoutes);
+router.use('/homework', academicDocumentRoutes);
 
 export default router;

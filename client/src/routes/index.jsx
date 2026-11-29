@@ -20,6 +20,9 @@ const SearchNavigationPreviewLab = lazy(() => import('../pages/development/Searc
 const ResponsiveAuditLab = lazy(() => import('../pages/development/ResponsiveAuditLab'));
 const MotionPreviewLab = lazy(() => import('../pages/development/MotionPreviewLab'));
 const TimetableManagementPage = lazy(() => import('../pages/timetable/TimetableManagementPage'));
+const AcademicDocumentsPage = lazy(() => import('../pages/documents/AcademicDocumentsPage'));
+const FacultyHomeworkPage = lazy(() => import('../pages/faculty/FacultyHomeworkPage'));
+const StudentLearningPortal = lazy(() => import('../pages/student/StudentLearningPortal'));
 const AttendanceManagementPage = lazy(() => import('../pages/attendance/AttendanceManagementPage'));
 const MarksManagementPage = lazy(() => import('../pages/marks/MarksManagementPage'));
 const ExaminationManagementPage = lazy(() => import('../pages/examinations/ExaminationManagementPage'));
@@ -63,6 +66,8 @@ export const AppRouter = () => {
             <Route path={ROUTES.RESPONSIVE_LAB} element={<ResponsiveAuditLab />} />
             <Route path={ROUTES.MOTION_LAB} element={<MotionPreviewLab />} />
             <Route path={ROUTES.TIMETABLE} element={<TimetableManagementPage />} />
+            <Route path="/academic-documents" element={<AcademicDocumentsPage />} />
+            <Route path="/homework" element={<FacultyHomeworkPage />} />
             <Route path={ROUTES.ATTENDANCE} element={<AttendanceManagementPage />} />
             <Route path={ROUTES.MARKS} element={<MarksManagementPage />} />
             <Route path={ROUTES.EXAMINATIONS} element={<ExaminationManagementPage />} />
@@ -93,13 +98,20 @@ export const AppRouter = () => {
           </Route>
 
           <Route element={<DashboardLayout role="student" />}>
-            <Route path="/dashboard/student" element={<LayoutPreview />} />
-            <Route path="/dashboard/student/*" element={<LayoutPreview />} />
+            <Route path="/dashboard/student" element={<StudentLearningPortal />} />
+            <Route path="/student/learning-portal" element={<StudentLearningPortal />} />
+            <Route path="/student/timetable" element={<StudentLearningPortal />} />
+            <Route path="/student/homework" element={<StudentLearningPortal />} />
+            <Route path="/student/answer-sheets" element={<StudentLearningPortal />} />
+            <Route path="/dashboard/student/*" element={<StudentLearningPortal />} />
           </Route>
 
           <Route element={<DashboardLayout role="faculty" />}>
-            <Route path="/dashboard/faculty" element={<LayoutPreview />} />
-            <Route path="/dashboard/faculty/*" element={<LayoutPreview />} />
+            <Route path="/dashboard/faculty" element={<FacultyHomeworkPage />} />
+            <Route path="/faculty/homework" element={<FacultyHomeworkPage />} />
+            <Route path="/faculty/timetable" element={<TimetableManagementPage />} />
+            <Route path="/faculty/documents" element={<AcademicDocumentsPage />} />
+            <Route path="/dashboard/faculty/*" element={<FacultyHomeworkPage />} />
           </Route>
 
           <Route element={<DashboardLayout role="parent" />}>

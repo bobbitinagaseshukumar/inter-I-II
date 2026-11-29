@@ -436,6 +436,28 @@ export const SuperAdminDashboard = () => {
                 </div>
                 <p className="text-2xs text-[#64748B] mt-1.5">Broadcast circulars, news articles, exam schedules, and holiday declarations live.</p>
               </button>
+
+              <a
+                href="/timetables"
+                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs block"
+              >
+                <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
+                  <span className="flex items-center gap-1.5"><Clock className="w-4 h-4 text-blue-600" /> Timetable & AI Engine</span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-2xs text-[#64748B] mt-1.5">Configure period hours, run AI timetable generator, and publish semester schedules.</p>
+              </a>
+
+              <a
+                href="/academic-documents"
+                className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs block"
+              >
+                <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
+                  <span className="flex items-center gap-1.5"><FileCheck className="w-4 h-4 text-emerald-600" /> Answer Sheets & Repository</span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+                <p className="text-2xs text-[#64748B] mt-1.5">Review evaluated digital answer sheets, schedule question papers, and study resources.</p>
+              </a>
             </div>
           </div>
         </div>
