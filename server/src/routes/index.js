@@ -4,6 +4,7 @@ import authRoutes from './authRoutes.js';
 import settingsRoutes from './settingsRoutes.js';
 import branchRoutes from './branchRoutes.js';
 import timetableRoutes from './timetableRoutes.js';
+import attendanceRoutes from './attendanceRoutes.js';
 
 const router = Router();
 
@@ -12,5 +13,6 @@ router.use('/auth', authRoutes);
 router.use('/settings', settingsRoutes);
 router.use('/branches', branchRoutes);
 router.use('/timetables', timetableRoutes);
+router.use('/attendance', attendanceRoutes);
 
 export default router;

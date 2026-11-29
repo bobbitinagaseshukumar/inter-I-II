@@ -19,6 +19,9 @@ import {
   Layout,
   Command,
   Smartphone,
+  Calendar,
+  Sparkles,
+  UserCheck,
 } from 'lucide-react';
 import { useHealthCheck } from '../../hooks/useHealthCheck';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -253,6 +256,11 @@ export const DevelopmentScreen = () => {
             <Link to={ROUTES.TIMETABLE}>
               <Button size="sm" variant="success" icon={Calendar}>
                 Timetable Management Module
+              </Button>
+            </Link>
+            <Link to={ROUTES.ATTENDANCE}>
+              <Button size="sm" variant="success" icon={UserCheck}>
+                Student Attendance Module
               </Button>
             </Link>
             <Link to="/unknown-route-test-404">

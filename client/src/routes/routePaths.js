@@ -15,6 +15,7 @@ export const ROUTES = {
   RESPONSIVE_LAB: '/development/responsive',
   MOTION_LAB: '/development/motion',
   TIMETABLE: '/timetables',
+  ATTENDANCE: '/attendance',
 
   // Public College Information
   HOME: '/home',
