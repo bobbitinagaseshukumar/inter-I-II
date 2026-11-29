@@ -1,0 +1,21 @@
+export class ApiResponse {
+  constructor(statusCode, data, message = 'Success', meta = null) {
+    this.success = statusCode < 400;
+    this.statusCode = statusCode;
+    this.message = message;
+    if (data !== undefined && data !== null) {
+      this.data = data;
+    }
+    if (meta) {
+      this.meta = meta;
+    }
+  }
+
+  static success(res, data = null, message = 'Success', statusCode = 200, meta = null) {
+    return res.status(statusCode).json(new ApiResponse(statusCode, data, message, meta));
+  }
+
+  static created(res, data = null, message = 'Resource created successfully') {
+    return res.status(201).json(new ApiResponse(201, data, message));
+  }
+}

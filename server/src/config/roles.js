@@ -1,0 +1,21 @@
+export const ROLES = {
+  SUPER_ADMIN: 'super_admin',
+  PRINCIPAL: 'principal',
+  ADMIN_STAFF: 'admin_staff',
+  FACULTY: 'faculty',
+  STUDENT: 'student',
+  PARENT: 'parent',
+  ACCOUNTANT: 'accountant',
+  ADMISSION_STAFF: 'admission_staff',
+};
+
+export const ROLE_HIERARCHY = {
+  [ROLES.SUPER_ADMIN]: 100,
+  [ROLES.PRINCIPAL]: 90,
+  [ROLES.ADMIN_STAFF]: 70,
+  [ROLES.ACCOUNTANT]: 60,
+  [ROLES.ADMISSION_STAFF]: 60,
+  [ROLES.FACULTY]: 50,
+  [ROLES.PARENT]: 20,
+  [ROLES.STUDENT]: 10,
+};

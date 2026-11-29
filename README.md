@@ -1,0 +1,58 @@
+# College Management & Student Portal Website
+
+An enterprise-ready, full-stack college management ecosystem engineered for 1st-year and 2nd-year academic institutions across configurable streams (MPC, BiPC, MA, and custom branches).
+
+## Architecture Stack
+- **Frontend**: React.js, Vite, Tailwind CSS, Lucide React, Axios, React Router DOM (Deployed to **Vercel**).
+- **Backend**: Node.js, Express.js, JWT, Helmet, CORS, Rate-Limiter (Deployed to **Render**).
+- **Database**: PostgreSQL hosted on **Supabase** (Relational design, 45+ tables, connection pooling).
+- **Payments**: Razorpay Payment Gateway integration.
+- **Emails**: Brevo Transactional Email API.
+
+## Quick Start Guide
+
+### 1. Prerequisites
+- Node.js >= 18.0.0
+- npm >= 9.0.0
+- Supabase account with a PostgreSQL instance
+
+### 2. Environment Setup
+Copy the environment variables:
+```bash
+# In project root
+cp .env.example server/.env
+cp client/.env.example client/.env
+```
+
+### 3. Database Migration
+Apply the SQL migration file directly in your Supabase SQL editor or via psql:
+```bash
+server/src/database/migrations/001_initial_schema.sql
+```
+
+### 4. Running the Backend
+```bash
+cd server
+npm install
+npm run dev
+```
+Health API will be accessible at: `http://localhost:5000/api/v1/health`
+
+### 5. Running the Frontend
+```bash
+cd client
+npm install
+npm run dev
+```
+Frontend will be running at: `http://localhost:5173`
+
+## Documentation Index
+- [Architecture & Tech Specs](ARCHITECTURE.md)
+- [Database Schema & Tables](DATABASE_SCHEMA.md)
+- [REST API Documentation](API_DOCUMENTATION.md)
+- [User Roles & Permissions Matrix](USER_ROLES_AND_PERMISSIONS.md)
+- [Design System & UI Tokens](DESIGN_SYSTEM.md)
+- [Deployment Guide (Vercel & Render)](DEPLOYMENT_GUIDE.md)
+- [Security Hardening Guide](SECURITY_GUIDE.md)
+- [Project Progress & Roadmap](PROJECT_PROGRESS.md)
+- [Known Issues Log](KNOWN_ISSUES.md)
