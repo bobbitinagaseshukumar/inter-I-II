@@ -8,6 +8,7 @@ import AuthLayout from '../layouts/AuthLayout';
 
 // Lazy-loaded views
 const DevelopmentScreen = lazy(() => import('../pages/development/DevelopmentScreen'));
+const DesignSystemPreview = lazy(() => import('../pages/development/DesignSystemPreview'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
@@ -20,6 +21,7 @@ export const AppRouter = () => {
           <Route element={<DevelopmentLayout />}>
             <Route path={ROUTES.ROOT} element={<DevelopmentScreen />} />
             <Route path={ROUTES.DEVELOPMENT} element={<DevelopmentScreen />} />
+            <Route path={ROUTES.DESIGN_SYSTEM} element={<DesignSystemPreview />} />
           </Route>
 
           {/* Authentication Namespace */}

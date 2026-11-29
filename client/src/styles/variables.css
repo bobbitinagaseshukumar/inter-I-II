@@ -1,34 +1,173 @@
+/**
+ * Design Tokens — College Management Ecosystem
+ * Stage 02: Premium Institutional Visual Identity
+ */
+
 :root {
-  /* Brand color tokens */
-  --color-primary-50: #eef2ff;
-  --color-primary-100: #e0e7ff;
-  --color-primary-200: #c7d2fe;
-  --color-primary-300: #a5b4fc;
-  --color-primary-400: #818cf8;
-  --color-primary-500: #6366f1;
-  --color-primary-600: #4f46e5;
-  --color-primary-700: #4338ca;
-  --color-primary-800: #3730a3;
-  --color-primary-900: #312e81;
+  /* ========================================================
+     1. COLOR PALETTE
+     ======================================================== */
+  /* Primary Institutional Palette (Deep Navy) */
+  --color-primary: #183B56;
+  --color-primary-dark: #102A43;
+  --color-primary-hover: #13324B;
+  --color-primary-active: #0C2135;
+  --color-primary-light: #DCEAF3;
+  --color-primary-subtle: #EEF5FA;
 
-  /* Surface and Slate tokens */
-  --color-bg-app: #f8fafc;
-  --color-surface-card: #ffffff;
-  --color-border-subtle: #e2e8f0;
-  --color-text-main: #0f172a;
-  --color-text-muted: #64748b;
+  /* Accent Palette (Academic Gold / Warm Amber) */
+  --color-accent: #C49A45;
+  --color-accent-dark: #9E7B32;
+  --color-accent-hover: #B58D3C;
+  --color-accent-light: #FDF6E2;
+  --color-accent-subtle: #FAF1D6;
 
-  /* Status accent tokens */
-  --color-success: #10b981;
-  --color-warning: #f59e0b;
-  --color-danger: #f43f5e;
-  --color-info: #0284c7;
+  /* Neutral Surface & Background Palette */
+  --color-bg-app: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-surface-secondary: #F0F3F6;
+  --color-surface-hover: #E9ECEF;
+  --color-surface-muted: #F8FAFC;
 
-  /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Borders & Dividers */
+  --color-border: #E1E7EC;
+  --color-border-subtle: #EEF2F6;
+  --color-border-strong: #CBD5E1;
+  --color-border-focus: #183B56;
+
+  /* Typography Colors */
+  --color-text-primary: #172B3A;
+  --color-text-secondary: #627386;
+  --color-text-muted: #8898AA;
+  --color-text-inverted: #FFFFFF;
+  --color-text-link: #183B56;
+  --color-text-link-hover: #102A43;
+
+  /* Semantic Feedback Palette */
+  --color-success: #21865B;
+  --color-success-dark: #125638;
+  --color-success-light: #E8F5EE;
+  --color-success-border: #A3D8BE;
+
+  --color-warning: #C58A28;
+  --color-warning-dark: #82570D;
+  --color-warning-light: #FEF7EA;
+  --color-warning-border: #F7D493;
+
+  --color-danger: #C84C4C;
+  --color-danger-dark: #8E2828;
+  --color-danger-light: #FDF1F1;
+  --color-danger-border: #F4AEAE;
+
+  --color-info: #3277A8;
+  --color-info-dark: #1C4E72;
+  --color-info-light: #EDF5FB;
+  --color-info-border: #A8CEEA;
+
+  /* ========================================================
+     2. TYPOGRAPHY SYSTEM
+     ======================================================== */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Transitions */
+  /* Font Sizes & Line Heights */
+  --font-size-2xs: 0.6875rem; /* 11px */
+  --font-size-xs: 0.75rem;     /* 12px */
+  --font-size-sm: 0.875rem;    /* 14px */
+  --font-size-base: 1rem;      /* 16px */
+  --font-size-lg: 1.125rem;    /* 18px */
+  --font-size-xl: 1.25rem;     /* 20px */
+  --font-size-2xl: 1.5rem;     /* 24px */
+  --font-size-3xl: 1.875rem;   /* 30px */
+  --font-size-4xl: 2.25rem;    /* 36px */
+  --font-size-5xl: 3rem;       /* 48px */
+
+  --line-height-none: 1;
+  --line-height-tight: 1.25;
+  --line-height-snug: 1.375;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+  --line-height-loose: 2;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* ========================================================
+     3. SPACING SCALE
+     ======================================================== */
+  --space-1: 0.25rem;  /* 4px */
+  --space-2: 0.5rem;   /* 8px */
+  --space-3: 0.75rem;  /* 12px */
+  --space-4: 1rem;     /* 16px */
+  --space-5: 1.25rem;  /* 20px */
+  --space-6: 1.5rem;   /* 24px */
+  --space-8: 2rem;     /* 32px */
+  --space-10: 2.5rem;  /* 40px */
+  --space-12: 3rem;    /* 48px */
+  --space-16: 4rem;    /* 64px */
+  --space-20: 5rem;    /* 80px */
+  --space-24: 6rem;    /* 96px */
+
+  /* ========================================================
+     4. RADIUS SCALE
+     ======================================================== */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* ========================================================
+     5. SHADOW ELEVATIONS
+     ======================================================== */
+  --shadow-none: none;
+  --shadow-xs: 0 1px 2px 0 rgba(16, 42, 67, 0.04);
+  --shadow-sm: 0 2px 4px -1px rgba(16, 42, 67, 0.06), 0 1px 2px -1px rgba(16, 42, 67, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(16, 42, 67, 0.08), 0 2px 4px -2px rgba(16, 42, 67, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(16, 42, 67, 0.08), 0 4px 6px -4px rgba(16, 42, 67, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(16, 42, 67, 0.10), 0 8px 10px -6px rgba(16, 42, 67, 0.04);
+  --shadow-inner: inset 0 2px 4px 0 rgba(16, 42, 67, 0.05);
+
+  /* ========================================================
+     6. Z-INDEX LAYERING
+     ======================================================== */
+  --z-hide: -1;
+  --z-base: 0;
+  --z-docked: 10;
+  --z-dropdown: 1000;
+  --z-sticky: 1100;
+  --z-banner: 1200;
+  --z-overlay: 1300;
+  --z-modal: 1400;
+  --z-popover: 1500;
+  --z-toast: 1600;
+  --z-tooltip: 1700;
+
+  /* ========================================================
+     7. TRANSITIONS & TIMING
+     ======================================================== */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Reduced motion media query */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-fast: 0ms !important;
+    --transition-normal: 0ms !important;
+    --transition-slow: 0ms !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

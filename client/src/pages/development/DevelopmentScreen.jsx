@@ -212,6 +212,11 @@ export const DevelopmentScreen = () => {
                 Test Auth Route (/login)
               </Button>
             </Link>
+            <Link to={ROUTES.DESIGN_SYSTEM}>
+              <Button size="sm" variant="primary" icon={Layers}>
+                Design System Preview
+              </Button>
+            </Link>
             <Link to="/unknown-route-test-404">
               <Button size="sm" variant="secondary">
                 Test 404 Route

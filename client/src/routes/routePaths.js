@@ -7,6 +7,7 @@ export const ROUTES = {
   // Primary Entry & Development
   ROOT: '/',
   DEVELOPMENT: '/development',
+  DESIGN_SYSTEM: '/development/design-system',
 
   // Public College Information
   HOME: '/home',
