@@ -1,57 +1,58 @@
 import express from 'express';
-import helmet from 'helmet';
 import cors from 'cors';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
+
 import { env } from './config/env.js';
 import { corsOptions } from './config/cors.js';
+import { securityConfig } from './config/security.js';
+import { securityHeaders } from './middleware/securityHeaders.js';
+import { requestId } from './middleware/requestId.js';
 import { requestLogger } from './middleware/requestLogger.js';
+import { apiLimiter } from './middleware/rateLimiter.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
-import { apiLimiter } from './middleware/rateLimiter.js';
 import apiV1Routes from './routes/index.js';
 
 const app = express();
 
-// Security HTTP headers
-app.use(
-  helmet({
-    contentSecurityPolicy: env.isProduction ? undefined : false,
-    crossOriginEmbedderPolicy: false,
-  })
-);
+// 1. Security Headers (Helmet)
+app.use(securityHeaders);
 
-// Cross-Origin Resource Sharing
+// 2. CORS (Cross-Origin Resource Sharing)
 app.use(cors(corsOptions));
 
-// Request body compression
+// 3. Request ID injection (X-Request-Id)
+app.use(requestId);
+
+// 4. Request Logging with Request ID correlation
+app.use(requestLogger);
+
+// 5. Response compression
 app.use(compression());
 
-// Body parsing with safe size bounds
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+// 6. Body parsing with strict size limits
+app.use(express.json({ limit: securityConfig.bodyLimits.json }));
+app.use(express.urlencoded({ extended: true, limit: securityConfig.bodyLimits.urlencoded }));
+
+// 7. Signed Cookie parsing
 app.use(cookieParser(env.COOKIE_SECRET));
 
-// HTTP Request logging
-if (env.NODE_ENV !== 'test') {
-  app.use(requestLogger);
-}
-
-// Rate limiting
+// 8. General API Rate Limiter
 app.use(env.API_PREFIX, apiLimiter);
 
-// Root health redirect
+// 9. Root redirect to health check
 app.get('/', (req, res) => {
   res.redirect(`${env.API_PREFIX}/health`);
 });
 
-// Mount Versioned API Routes
+// 10. Mount Versioned REST API Routes (/api/v1)
 app.use(env.API_PREFIX, apiV1Routes);
 
-// Catch 404
+// 11. Catch-all 404 Handler
 app.use(notFound);
 
-// Centralized error handling
+// 12. Centralized Error Handler
 app.use(errorHandler);
 
 export default app;

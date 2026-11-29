@@ -1,25 +1,53 @@
 import rateLimit from 'express-rate-limit';
+import { ApiError } from '../utils/apiError.js';
 
+/**
+ * Rate Limiting Middleware.
+ *
+ * NOTE FOR MULTI-INSTANCE RENDER DEPLOYMENTS:
+ * By default, express-rate-limit uses an in-memory store, which tracks rate limits per-instance.
+ * When scaling to multiple Render instances or behind a round-robin load balancer, configure
+ * a shared store such as `rate-limit-redis` with Redis/Upstash URI:
+ *   const RedisStore = require('rate-limit-redis');
+ *   store: new RedisStore({ sendCommand: (...args) => redisClient.sendCommand(args) })
+ */
+
+const standardRateLimitHandler = (req, res, next, options) => {
+  const error = ApiError.tooManyRequests(
+    options.message || 'Too many requests from this IP. Please try again later.',
+    'RATE_LIMIT_EXCEEDED'
+  );
+  next(error);
+};
+
+// General API rate limiter (300 requests per 15 minutes window)
 export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300, // Limit each IP to 300 requests per 15 minutes window
+  windowMs: 15 * 60 * 1000,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    statusCode: 429,
-    message: 'Too many requests from this IP, please try again after 15 minutes',
-  },
+  message: 'Too many requests from this IP. Please try again after 15 minutes.',
+  handler: standardRateLimitHandler,
 });
 
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // Max 10 login attempts per 15 mins window
+// Health check rate limiter (120 requests per minute to prevent health spamming)
+export const healthLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    statusCode: 429,
-    message: 'Too many authentication attempts, please try again after 15 minutes',
-  },
+  message: 'Too many health check requests. Please try again after 1 minute.',
+  handler: standardRateLimitHandler,
 });
+
+// Authentication rate limiter (10 attempts per 15 minutes window to prevent brute force)
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many authentication attempts from this IP. Please try again after 15 minutes.',
+  handler: standardRateLimitHandler,
+});
+
+export default apiLimiter;

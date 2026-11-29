@@ -17,7 +17,8 @@
     "build:client": "npm run build --prefix client",
     "test:health": "node scripts/verify-health.js",
     "test:frontend": "node scripts/test-frontend-foundation.js",
-    "test": "node scripts/test-frontend-foundation.js && node scripts/verify-health.js",
+    "test:server": "npm test --prefix server",
+    "test": "node scripts/test-frontend-foundation.js && npm test --prefix server",
     "lint": "echo \"Lint check: OK\""
   },
   "devDependencies": {

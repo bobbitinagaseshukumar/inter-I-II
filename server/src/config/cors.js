@@ -1,22 +1,37 @@
 import { env } from './env.js';
 
-const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
-
 export const corsOptions = {
   origin: (origin, callback) => {
-    // Allow non-browser requests (mobile, curl, server-to-server)
+    // Allow non-browser requests (e.g. mobile apps, curl, server-to-server)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1 || allowedOrigins.includes('*')) {
+
+    if (env.isDevelopment) {
+      // In development, accept localhost and configured origins
+      return callback(null, true);
+    }
+
+    // In production, strictly match against allowed origins whitelist
+    const isAllowed = env.ALLOWED_ORIGINS.some((allowed) => {
+      if (allowed === '*' || allowed === origin) return true;
+      // Support subdomain wildcards (e.g., https://*.vercel.app)
+      if (allowed.startsWith('*.')) {
+        const rootDomain = allowed.slice(2);
+        return origin.endsWith(rootDomain);
+      }
+      return false;
+    });
+
+    if (isAllowed) {
       callback(null, true);
     } else {
-      callback(null, true); // Permissive in dev, strict in production
+      callback(new Error(`CORS blocked: Origin '${origin}' is not authorized.`));
     }
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-  exposedHeaders: ['Set-Cookie'],
-  maxAge: 86400, // 24 hours
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Request-Id'],
+  exposedHeaders: ['X-Request-Id', 'Set-Cookie'],
+  maxAge: 86400, // Preflight result cached for 24 hours
 };
 
 export default corsOptions;
