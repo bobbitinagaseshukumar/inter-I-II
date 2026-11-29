@@ -4,7 +4,7 @@
  */
 
 import { AcademicService } from '../services/academic.service.js';
-import { ApiResponse } from '../utils/ApiResponse.js';
+import { ApiResponse } from '../utils/apiResponse.js';
 
 export class AcademicController {
   // Academic Years

@@ -5,7 +5,7 @@
  */
 
 import { LibraryService } from '../services/library.service.js';
-import { ApiResponse } from '../utils/ApiResponse.js';
+import { ApiResponse } from '../utils/apiResponse.js';
 
 export class LibraryController {
   // 1. Dashboard Metrics

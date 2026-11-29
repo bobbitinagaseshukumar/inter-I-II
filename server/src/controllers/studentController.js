@@ -4,7 +4,7 @@
  */
 
 import { StudentService } from '../services/student.service.js';
-import { ApiResponse } from '../utils/ApiResponse.js';
+import { ApiResponse } from '../utils/apiResponse.js';
 
 export class StudentController {
   static async getStudents(req, res, next) {

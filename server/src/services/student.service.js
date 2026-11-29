@@ -5,7 +5,7 @@
  */
 
 import { query, withTransaction, isConfigured } from '../database/index.js';
-import { ApiError } from '../utils/ApiError.js';
+import { ApiError } from '../utils/apiError.js';
 import { FeeService } from './fee.service.js';
 
 // =====================================================================

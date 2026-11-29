@@ -9,7 +9,7 @@
 */
 
 import { query, withTransaction, isConfigured } from '../database/index.js';
-import { ApiError } from '../utils/ApiError.js';
+import { ApiError } from '../utils/apiError.js';
 
 // =====================================================================
 // IN-MEMORY DATA STORE FOR STANDALONE / TESTING OPERATION
