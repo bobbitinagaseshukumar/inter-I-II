@@ -1,1514 +1,1148 @@
-/**
- * College Fee Management & Financial Operations Portal
- * Module 05: Complete Fee Structures, Accounts, Razorpay, Offline Cashier, Receipts & Reports
- */
-
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  CreditCard,
-  DollarSign,
-  Receipt,
-  FileText,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  ArrowUpRight,
-  ArrowDownLeft,
-  Search,
-  Filter,
   Plus,
-  RefreshCw,
-  Printer,
+  Search,
   Download,
-  Building,
-  UserCheck,
+  RefreshCw,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Printer,
+  Layers,
+  Users,
   ShieldCheck,
-  Percent,
-  Banknote,
-  Send,
+  FileText,
   Eye,
-  Check,
   X,
-  Award,
-  Wallet,
-  Sparkles,
 } from 'lucide-react';
+import apiClient from '../../api/client';
 import {
-  Card,
-  Button,
-  Badge,
-  Input,
-  Select,
-  Modal,
-  Tabs,
-} from '../../components/ui';
-import { PageHeader } from '../../components/common';
+  formatINR,
+  formatDate,
+  resolveTransactionStatus,
+  exportRowsToCSV,
+} from '../../components/fees/feeUtils';
+import { FeeReceiptModal } from '../../components/fees/FeeReceiptModal';
 
-// Format currency helper
-const formatCurrency = (val) => {
-  const num = Number(val) || 0;
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 2,
-  }).format(num);
-};
-
+/**
+ * Principal & Administrative Fee Management Center
+ * Connected to live PostgreSQL endpoints for categories, section-scoped fee publishing,
+ * student agreements, proof verification, pending balances, and receipt statements.
+ */
 export default function FeeManagementPage() {
-  const [activeTab, setActiveTab] = useState('structures');
-  const [rolePerspective, setRolePerspective] = useState('admin'); // 'admin', 'accountant', 'student', 'parent'
-  const [selectedStudentId, setSelectedStudentId] = useState('stu-001');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [notification, setNotification] = useState(null);
+  const [activeTab, setActiveTab] = useState('publish'); // 'publish', 'categories', 'transactions', 'proofs', 'balances'
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState({ type: '', message: '' });
 
-  // Modals
-  const [isPayModalOpen, setIsPayModalOpen] = useState(false);
-  const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
-  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
-  const [isConcessionModalOpen, setIsConcessionModalOpen] = useState(false);
-  const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
+  // Live DB Metadata
+  const [feeHeads, setFeeHeads] = useState([]);
+  const [academicYears, setAcademicYears] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [studyYears, setStudyYears] = useState([]);
+  const [sections, setSections] = useState([]);
+
+  // Tab 1: Publish Fee Scope (ALL STUDENTS | SELECTED SECTIONS | SELECTED STUDENTS)
+  const [scopeType, setScopeType] = useState('SELECTED SECTIONS');
+  const [selectedHeadId, setSelectedHeadId] = useState('');
+  const [selectedAcadYearId, setSelectedAcadYearId] = useState('');
+  const [selectedBranchId, setSelectedBranchId] = useState('');
+  const [selectedYearId, setSelectedYearId] = useState('');
+  const [selectedSectionId, setSelectedSectionId] = useState('');
+  const [feeAmount, setFeeAmount] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [isMandatory, setIsMandatory] = useState(true);
+  const [isRefundable, setIsRefundable] = useState(false);
+  const [remarks, setRemarks] = useState('');
+  const [previewData, setPreviewData] = useState(null);
+  const [publishing, setPublishing] = useState(false);
+
+  // Selected Students Individual Agreement
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentsList, setStudentsList] = useState([]);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [origFeeAmt, setOrigFeeAmt] = useState('45000');
+  const [concessionAmt, setConcessionAmt] = useState('0');
+  const [concessionReason, setConcessionReason] = useState('');
+  const [installments, setInstallments] = useState([
+    { name: 'Term 1 / Admission', amount: 20000, due_date: '2026-07-15' },
+    { name: 'Term 2 / Midterm', amount: 15000, due_date: '2026-11-15' },
+    { name: 'Term 3 / Pre-Final', amount: 10000, due_date: '2027-01-20' },
+  ]);
+  const [savingAgreement, setSavingAgreement] = useState(false);
+
+  // Tab 2: New Fee Category
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatCode, setNewCatCode] = useState('');
+  const [newCatAmount, setNewCatAmount] = useState('');
+  const [newCatFreq, setNewCatFreq] = useState('annual');
+  const [creatingCat, setCreatingCat] = useState(false);
+
+  // Tab 3, 4, 5: Transactions, Proofs, Pending Balances
+  const [transactions, setTransactions] = useState([]);
+  const [txSearch, setTxSearch] = useState('');
+  const [txStatusFilter, setTxStatusFilter] = useState('all');
+  const [proofs, setProofs] = useState([]);
+  const [proofFilter, setProofFilter] = useState('pending_verification');
+  const [selectedProofPreview, setSelectedProofPreview] = useState(null);
+  const [rejectModalSub, setRejectModalSub] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [activeReceipt, setActiveReceipt] = useState(null);
 
-  // Form states
-  const [paymentAmount, setPaymentAmount] = useState('18600');
-  const [selectedInstallmentId, setSelectedInstallmentId] = useState('2');
-  const [offlineMethod, setOfflineMethod] = useState('cheque');
-  const [offlineReference, setOfflineReference] = useState('');
-  const [offlineBank, setOfflineBank] = useState('');
-  const [concessionAmount, setConcessionAmount] = useState('5000');
-  const [concessionReason, setConcessionReason] = useState('');
-  const [refundAmount, setRefundAmount] = useState('1200');
-  const [refundReason, setRefundReason] = useState('');
-
-  // Local reactive state simulating backend data
-  const [feeHeads, setFeeHeads] = useState([
-    { id: 1, name: 'Tuition Fee', code: 'TUITION', default_amount: 35000.00, is_mandatory: true },
-    { id: 2, name: 'Admission Fee', code: 'ADMISSION', default_amount: 5000.00, is_mandatory: true },
-    { id: 3, name: 'Laboratory Fee', code: 'LABORATORY', default_amount: 8000.00, is_mandatory: true },
-    { id: 4, name: 'Library Fee', code: 'LIBRARY', default_amount: 2500.00, is_mandatory: true },
-    { id: 5, name: 'Examination Fee', code: 'EXAMINATION', default_amount: 3000.00, is_mandatory: true },
-    { id: 6, name: 'Development Fee', code: 'DEVELOPMENT', default_amount: 4000.00, is_mandatory: true },
-    { id: 7, name: 'Sports Fee', code: 'SPORTS', default_amount: 1500.00, is_mandatory: true },
-    { id: 8, name: 'Computer & IT Fee', code: 'COMPUTER', default_amount: 3000.00, is_mandatory: true },
-    { id: 9, name: 'Transport Fee', code: 'TRANSPORT', default_amount: 18000.00, is_mandatory: false },
-    { id: 10, name: 'Hostel & Dining Fee', code: 'HOSTEL', default_amount: 45000.00, is_mandatory: false },
-  ]);
-
-  const [feeStructures, setFeeStructures] = useState([
-    {
-      id: 1,
-      name: 'MPC 1st Year Standard Academic Fee',
-      code: 'FS-MPC-1YR-2026',
-      branch: 'MPC',
-      year: '1st Year',
-      total_amount: 62000.00,
-      installments_allowed: 3,
-      category: 'General',
-      active_students: 45,
-    },
-    {
-      id: 2,
-      name: 'BiPC 1st Year Standard Academic Fee',
-      code: 'FS-BIPC-1YR-2026',
-      branch: 'BiPC',
-      year: '1st Year',
-      total_amount: 64000.00,
-      installments_allowed: 3,
-      category: 'General',
-      active_students: 38,
-    },
-  ]);
-
-  const [studentAccounts, setStudentAccounts] = useState([
-    {
-      id: 'fa-stu-001',
-      student_id: 'stu-001',
-      student_name: 'Aarav Sharma',
-      roll_number: '2026-MPC-001',
-      admission_number: 'ADM-2026-0881',
-      branch_name: 'MPC',
-      year_name: '1st Year',
-      section_name: 'Section A',
-      total_fee: 62000.00,
-      concession_amount: 0.00,
-      net_payable: 62000.00,
-      total_paid: 24800.00,
-      balance_due: 37200.00,
-      overdue_amount: 18600.00,
-      credit_balance: 0.00,
-      status: 'partially_paid',
-      installments: [
-        { id: 1, installment_name: '1st Installment (Term 1)', amount: 24800.00, paid_amount: 24800.00, balance_amount: 0.00, due_date: '2026-07-15', status: 'paid' },
-        { id: 2, installment_name: '2nd Installment (Midterm)', amount: 18600.00, paid_amount: 0.00, balance_amount: 18600.00, due_date: '2026-11-15', status: 'overdue' },
-        { id: 3, installment_name: '3rd Installment (Pre-Final)', amount: 18600.00, paid_amount: 0.00, balance_amount: 18600.00, due_date: '2027-01-20', status: 'pending' },
-      ],
-    },
-    {
-      id: 'fa-stu-002',
-      student_id: 'stu-002',
-      student_name: 'Diya Patel',
-      roll_number: '2026-MPC-002',
-      admission_number: 'ADM-2026-0882',
-      branch_name: 'MPC',
-      year_name: '1st Year',
-      section_name: 'Section A',
-      total_fee: 62000.00,
-      concession_amount: 8750.00,
-      net_payable: 53250.00,
-      total_paid: 53250.00,
-      balance_due: 0.00,
-      overdue_amount: 0.00,
-      credit_balance: 0.00,
-      status: 'paid',
-      installments: [
-        { id: 4, installment_name: '1st Installment', amount: 21300.00, paid_amount: 21300.00, balance_amount: 0.00, due_date: '2026-07-15', status: 'paid' },
-        { id: 5, installment_name: '2nd Installment', amount: 15975.00, paid_amount: 15975.00, balance_amount: 0.00, due_date: '2026-11-15', status: 'paid' },
-        { id: 6, installment_name: '3rd Installment', amount: 15975.00, paid_amount: 15975.00, balance_amount: 0.00, due_date: '2027-01-20', status: 'paid' },
-      ],
-    },
-    {
-      id: 'fa-stu-003',
-      student_id: 'stu-003',
-      student_name: 'Ishaan Verma',
-      roll_number: '2026-BIPC-001',
-      admission_number: 'ADM-2026-0891',
-      branch_name: 'BiPC',
-      year_name: '1st Year',
-      section_name: 'Section B',
-      total_fee: 64000.00,
-      concession_amount: 0.00,
-      net_payable: 64000.00,
-      total_paid: 0.00,
-      balance_due: 64000.00,
-      overdue_amount: 25600.00,
-      credit_balance: 0.00,
-      status: 'unpaid',
-      installments: [
-        { id: 7, installment_name: '1st Installment', amount: 25600.00, paid_amount: 0.00, balance_amount: 25600.00, due_date: '2026-07-15', status: 'overdue' },
-        { id: 8, installment_name: '2nd Installment', amount: 19200.00, paid_amount: 0.00, balance_amount: 19200.00, due_date: '2026-11-15', status: 'overdue' },
-        { id: 9, installment_name: '3rd Installment', amount: 19200.00, paid_amount: 0.00, balance_amount: 19200.00, due_date: '2027-01-20', status: 'pending' },
-      ],
-    },
-  ]);
-
-  const [ledgerEntries, setLedgerEntries] = useState([
-    {
-      id: 'led-001',
-      student_id: 'stu-001',
-      entry_type: 'fee_assigned',
-      debit: 62000.00,
-      credit: 0.00,
-      running_balance: 62000.00,
-      description: 'Initial Fee Structure Assignment: MPC 1st Year Standard Academic Fee',
-      date: '2026-06-15 09:30',
-    },
-    {
-      id: 'led-002',
-      student_id: 'stu-001',
-      entry_type: 'payment_received',
-      debit: 0.00,
-      credit: 24800.00,
-      running_balance: 37200.00,
-      description: '1st Installment payment verified via Razorpay (Online)',
-      date: '2026-07-10 14:22',
-    },
-  ]);
-
-  const [receipts, setReceipts] = useState([
-    {
-      id: 'rec-001',
-      receipt_number: 'REC-20260710-881A',
-      student_id: 'stu-001',
-      student_name: 'Aarav Sharma',
-      roll_number: '2026-MPC-001',
-      admission_number: 'ADM-2026-0881',
-      branch_name: 'MPC',
-      year_name: '1st Year',
-      receipt_date: '2026-07-10 14:22',
-      amount_paid: 24800.00,
-      payment_method: 'Online (Razorpay UPI)',
-      transaction_reference: 'TXN-RZP-99214',
-      fee_installment_name: '1st Installment (Term 1)',
-      balance_remaining: 37200.00,
-    },
-  ]);
-
-  const [offlineQueue, setOfflineQueue] = useState([
-    {
-      id: 'off-001',
-      student_id: 'stu-001',
-      student_name: 'Aarav Sharma',
-      amount: 18600.00,
-      payment_method: 'Cheque',
-      reference_number: 'CHQ-899214',
-      bank_name: 'State Bank of India',
-      cheque_date: '2026-11-20',
-      submitted_by: 'Cashier Desk 1',
-      status: 'pending_verification',
-      date: '2026-11-20 10:15',
-    },
-  ]);
-
-  const [concessions, setConcessions] = useState([
-    {
-      id: 'con-001',
-      student_id: 'stu-002',
-      student_name: 'Diya Patel',
-      concession_name: 'Merit Academic Excellence Award (25%)',
-      amount: 8750.00,
-      reason: 'Scored 94.2% in matriculation examinations.',
-      status: 'approved',
-      date: '2026-06-20',
-    },
-  ]);
-
-  const [refunds, setRefunds] = useState([
-    {
-      id: 'ref-001',
-      refund_number: 'REF-20261125-992B',
-      student_id: 'stu-001',
-      student_name: 'Aarav Sharma',
-      requested_amount: 1200.00,
-      reason: 'Accidental duplicate laboratory equipment deposit refund.',
-      status: 'pending',
-      date: '2026-11-25',
-    },
-  ]);
-
-  // Aggregate Metrics
-  const metrics = useMemo(() => {
-    let totalAssigned = 0;
-    let totalPaid = 0;
-    let totalOutstanding = 0;
-    let totalOverdue = 0;
-
-    studentAccounts.forEach((acc) => {
-      totalAssigned += acc.total_fee;
-      totalPaid += acc.total_paid;
-      totalOutstanding += acc.balance_due;
-      totalOverdue += acc.overdue_amount;
-    });
-
-    const percent = totalAssigned > 0 ? ((totalPaid / totalAssigned) * 100).toFixed(1) : 0;
-
-    return {
-      totalAssigned,
-      totalPaid,
-      totalOutstanding,
-      totalOverdue,
-      collectionPercentage: percent,
-      pendingOffline: offlineQueue.filter((q) => q.status === 'pending_verification').length,
-      openRefunds: refunds.filter((r) => r.status === 'pending').length,
-    };
-  }, [studentAccounts, offlineQueue, refunds]);
-
-  // Selected Student Details
-  const currentStudent = useMemo(() => {
-    return studentAccounts.find((s) => s.student_id === selectedStudentId) || studentAccounts[0];
-  }, [studentAccounts, selectedStudentId]);
-
-  // Filtered Ledger
-  const currentLedger = useMemo(() => {
-    return ledgerEntries.filter((l) => l.student_id === selectedStudentId);
-  }, [ledgerEntries, selectedStudentId]);
-
-  // Toast auto-clear
-  const showToast = (message, type = 'success') => {
-    setNotification({ message, type });
-    setTimeout(() => setNotification(null), 4000);
+  const notify = (message, type = 'success') => {
+    setFeedback({ type, message });
+    setTimeout(() => setFeedback({ type: '', message: '' }), 5000);
   };
 
-  // 1. Simulate Razorpay Online Payment
-  const handleRazorpayPayment = () => {
-    const amt = Number(paymentAmount);
-    if (!amt || amt <= 0) {
-      showToast('Please enter a valid payment amount.', 'danger');
+  // Initial Load of Categories & Academic Structure
+  const loadCoreData = async () => {
+    setLoading(true);
+    try {
+      const [headsRes, ayRes, brRes, syRes, secRes, stRes] = await Promise.all([
+        apiClient.get('/fees/heads').catch(() => ({ data: [] })),
+        apiClient.get('/academics/years').catch(() => ({ data: [] })),
+        apiClient.get('/academics/branches').catch(() => ({ data: [] })),
+        apiClient.get('/academics/study-years').catch(() => ({ data: [] })),
+        apiClient.get('/academics/sections').catch(() => ({ data: [] })),
+        apiClient.get('/accountant/students?limit=50').catch(() => ({ data: { students: [] } })),
+      ]);
+
+      const heads = headsRes.data || [];
+      setFeeHeads(heads);
+      if (heads.length > 0 && !selectedHeadId) {
+        setSelectedHeadId(String(heads[0].id));
+        setFeeAmount(String(heads[0].default_amount || 0));
+      }
+
+      const ays = ayRes.data || [];
+      setAcademicYears(ays);
+      if (ays.length > 0 && !selectedAcadYearId) {
+        const currentAy = ays.find((a) => a.is_current) || ays[0];
+        setSelectedAcadYearId(String(currentAy.id));
+      }
+
+      setBranches(brRes.data || []);
+      setStudyYears(syRes.data || []);
+      setSections(secRes.data || []);
+      setStudentsList(stRes.data?.students || []);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadCoreData();
+  }, []);
+
+  // Load Transactions or Proofs on tab change
+  const loadTransactions = async () => {
+    try {
+      const res = await apiClient.get(
+        `/accountant/transactions?status=${txStatusFilter}&search=${encodeURIComponent(txSearch.trim())}`
+      );
+      setTransactions(res.data?.transactions || []);
+    } catch {
+      setTransactions([]);
+    }
+  };
+
+  const loadProofs = async () => {
+    try {
+      const res = await apiClient.get(`/payments/offline/submissions?status=${proofFilter}`);
+      setProofs(res.data?.submissions || []);
+    } catch {
+      setProofs([]);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'transactions') loadTransactions();
+    if (activeTab === 'proofs') loadProofs();
+  }, [activeTab, txStatusFilter, proofFilter]);
+
+  const handleSearchStudents = async (e) => {
+    e?.preventDefault();
+    try {
+      const res = await apiClient.get(`/accountant/students?query=${encodeURIComponent(studentSearch.trim())}&limit=50`);
+      setStudentsList(res.data?.students || []);
+    } catch {
+      // Safe fallback
+    }
+  };
+
+  const handlePreviewPublish = async () => {
+    if (!selectedHeadId || !feeAmount || Number(feeAmount) <= 0) {
+      notify('Select a fee category and enter an amount greater than ₹0.', 'error');
+      return;
+    }
+    try {
+      const res = await apiClient.post('/fees/section-preview', {
+        feeHeadId: Number(selectedHeadId),
+        academicYearId: selectedAcadYearId ? Number(selectedAcadYearId) : null,
+        branchId: scopeType === 'SELECTED SECTIONS' && selectedBranchId ? Number(selectedBranchId) : null,
+        yearId: scopeType === 'SELECTED SECTIONS' && selectedYearId ? Number(selectedYearId) : null,
+        sectionId: scopeType === 'SELECTED SECTIONS' && selectedSectionId ? Number(selectedSectionId) : null,
+        amountPerStudent: Number(feeAmount),
+      });
+      setPreviewData(res.data);
+    } catch (err) {
+      notify(err.message || 'Could not calculate preview.', 'error');
+    }
+  };
+
+  const handlePublishFee = async (e) => {
+    e.preventDefault();
+    if (!selectedHeadId || !feeAmount || Number(feeAmount) <= 0) {
+      notify('Valid fee category and amount are required.', 'error');
+      return;
+    }
+    if (scopeType === 'SELECTED SECTIONS' && !selectedBranchId && !selectedSectionId && !selectedYearId) {
+      notify('Please pick at least a Branch, Study Year, or Section for section-scoped fees, or switch scope to ALL STUDENTS.', 'error');
       return;
     }
 
-    const receiptNum = `REC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const txnRef = `TXN-RZP-${Math.random().toString(36).substring(2, 9).toUpperCase()}`;
-
-    // Update student account
-    setStudentAccounts((prev) =>
-      prev.map((acc) => {
-        if (acc.student_id === currentStudent.student_id) {
-          const newPaid = acc.total_paid + amt;
-          const newBalance = Math.max(0, acc.balance_due - amt);
-          const updatedInstallments = acc.installments.map((inst) => {
-            if (inst.id === Number(selectedInstallmentId)) {
-              return { ...inst, paid_amount: inst.paid_amount + amt, balance_amount: Math.max(0, inst.balance_amount - amt), status: inst.balance_amount - amt <= 0 ? 'paid' : 'partially_paid' };
-            }
-            return inst;
-          });
-          return {
-            ...acc,
-            total_paid: newPaid,
-            balance_due: newBalance,
-            overdue_amount: Math.max(0, acc.overdue_amount - amt),
-            status: newBalance <= 0 ? 'paid' : 'partially_paid',
-            installments: updatedInstallments,
-          };
-        }
-        return acc;
-      })
-    );
-
-    // Add ledger entry
-    setLedgerEntries((prev) => [
-      ...prev,
-      {
-        id: `led-${Date.now()}`,
-        student_id: currentStudent.student_id,
-        entry_type: 'payment_received',
-        debit: 0.00,
-        credit: amt,
-        running_balance: Math.max(0, currentStudent.balance_due - amt),
-        description: `Payment received via Razorpay UPI (Receipt: ${receiptNum}, Ref: ${txnRef})`,
-        date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      },
-    ]);
-
-    // Create receipt
-    const newReceipt = {
-      id: `rec-${Date.now()}`,
-      receipt_number: receiptNum,
-      student_id: currentStudent.student_id,
-      student_name: currentStudent.student_name,
-      roll_number: currentStudent.roll_number,
-      admission_number: currentStudent.admission_number,
-      branch_name: currentStudent.branch_name,
-      year_name: currentStudent.year_name,
-      receipt_date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      amount_paid: amt,
-      payment_method: 'Online (Razorpay UPI)',
-      transaction_reference: txnRef,
-      fee_installment_name: '2nd Installment (Midterm)',
-      balance_remaining: Math.max(0, currentStudent.balance_due - amt),
-    };
-    setReceipts((prev) => [newReceipt, ...prev]);
-
-    setIsPayModalOpen(false);
-    showToast(`Payment of ${formatCurrency(amt)} verified successfully! Receipt ${receiptNum} issued.`, 'success');
-  };
-
-  // 2. Submit Offline Payment Record
-  const handleOfflineSubmission = () => {
-    const amt = Number(paymentAmount);
-    if (!amt || amt <= 0) {
-      showToast('Valid payment amount required.', 'danger');
-      return;
+    setPublishing(true);
+    try {
+      const res = await apiClient.post('/fees/section-assignments', {
+        feeHeadId: Number(selectedHeadId),
+        academicYearId: selectedAcadYearId ? Number(selectedAcadYearId) : null,
+        branchId: scopeType === 'SELECTED SECTIONS' && selectedBranchId ? Number(selectedBranchId) : null,
+        yearId: scopeType === 'SELECTED SECTIONS' && selectedYearId ? Number(selectedYearId) : null,
+        sectionId: scopeType === 'SELECTED SECTIONS' && selectedSectionId ? Number(selectedSectionId) : null,
+        amountPerStudent: Number(feeAmount),
+        dueDate: dueDate || null,
+        isMandatory,
+        isRefundable,
+        remarks: remarks.trim() || `Scope: ${scopeType}`,
+      });
+      notify(res.data?.message || res.message || 'Fee published accurately without duplicates.');
+      setPreviewData(null);
+      handleSearchStudents();
+    } catch (err) {
+      notify(err.message || 'Failed to publish fee.', 'error');
+    } finally {
+      setPublishing(false);
     }
-
-    const newSub = {
-      id: `off-${Date.now()}`,
-      student_id: currentStudent.student_id,
-      student_name: currentStudent.student_name,
-      amount: amt,
-      payment_method: offlineMethod.toUpperCase(),
-      reference_number: offlineReference || `REF-${Math.floor(100000 + Math.random() * 900000)}`,
-      bank_name: offlineBank || 'State Bank of India',
-      cheque_date: new Date().toISOString().slice(0, 10),
-      submitted_by: 'Cashier Desk',
-      status: 'pending_verification',
-      date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-    };
-
-    setOfflineQueue((prev) => [newSub, ...prev]);
-    setIsOfflineModalOpen(false);
-    showToast(`Offline payment of ${formatCurrency(amt)} submitted for accountant verification.`, 'info');
   };
 
-  // 3. Verify Offline Payment (Accountant action)
-  const handleVerifyOfflinePayment = (item) => {
-    setOfflineQueue((prev) =>
-      prev.map((q) => (q.id === item.id ? { ...q, status: 'verified' } : q))
-    );
+  const handleSaveStudentAgreement = async (e) => {
+    e.preventDefault();
+    if (!selectedStudent) return;
+    const orig = Number(origFeeAmt) || 0;
+    const conc = Number(concessionAmt) || 0;
+    const agreed = Math.max(0, orig - conc);
 
-    const receiptNum = `REC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    // Update student account
-    setStudentAccounts((prev) =>
-      prev.map((acc) => {
-        if (acc.student_id === item.student_id) {
-          const newPaid = acc.total_paid + item.amount;
-          const newBalance = Math.max(0, acc.balance_due - item.amount);
-          return {
-            ...acc,
-            total_paid: newPaid,
-            balance_due: newBalance,
-            overdue_amount: Math.max(0, acc.overdue_amount - item.amount),
-            status: newBalance <= 0 ? 'paid' : 'partially_paid',
-          };
-        }
-        return acc;
-      })
-    );
-
-    // Ledger entry
-    setLedgerEntries((prev) => [
-      ...prev,
-      {
-        id: `led-${Date.now()}`,
-        student_id: item.student_id,
-        entry_type: 'payment_received',
-        debit: 0.00,
-        credit: item.amount,
-        running_balance: 0.00,
-        description: `Offline Payment Verified (${item.payment_method}) - Ref: ${item.reference_number}`,
-        date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      },
-    ]);
-
-    // Receipt
-    const newReceipt = {
-      id: `rec-${Date.now()}`,
-      receipt_number: receiptNum,
-      student_id: item.student_id,
-      student_name: item.student_name,
-      roll_number: '2026-MPC-001',
-      admission_number: 'ADM-2026-0881',
-      branch_name: 'MPC',
-      year_name: '1st Year',
-      receipt_date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      amount_paid: item.amount,
-      payment_method: `Offline (${item.payment_method})`,
-      transaction_reference: item.reference_number,
-      fee_installment_name: 'Installment Settlement',
-      balance_remaining: 18600.00,
-    };
-    setReceipts((prev) => [newReceipt, ...prev]);
-
-    showToast(`Payment ${item.reference_number} verified! Receipt ${receiptNum} issued.`, 'success');
-  };
-
-  // 4. Concession Application
-  const handleApplyConcession = () => {
-    const amt = Number(concessionAmount);
-    if (!amt || !concessionReason) {
-      showToast('Amount and justification are required.', 'danger');
-      return;
+    setSavingAgreement(true);
+    try {
+      await apiClient.post('/fees/admission-agreement', {
+        studentId: selectedStudent.id,
+        academicYearId: selectedAcadYearId ? Number(selectedAcadYearId) : null,
+        originalFeeAmount: orig,
+        concessionAmount: conc,
+        concessionReason: concessionReason.trim() || 'Administrative fee agreement',
+        finalAgreedAmount: agreed,
+        installments,
+      });
+      notify(`Fee agreement (${formatINR(agreed)}) published for ${selectedStudent.first_name}.`);
+      handleSearchStudents();
+    } catch (err) {
+      notify(err.message || 'Failed to publish agreement.', 'error');
+    } finally {
+      setSavingAgreement(false);
     }
-
-    const newCon = {
-      id: `con-${Date.now()}`,
-      student_id: currentStudent.student_id,
-      student_name: currentStudent.student_name,
-      concession_name: 'Special Merit Concession',
-      amount: amt,
-      reason: concessionReason,
-      status: 'pending',
-      date: new Date().toISOString().slice(0, 10),
-    };
-
-    setConcessions((prev) => [newCon, ...prev]);
-    setIsConcessionModalOpen(false);
-    showToast(`Concession request of ${formatCurrency(amt)} submitted for Principal review.`, 'info');
   };
 
-  // 5. Approve Concession
-  const handleApproveConcession = (con) => {
-    setConcessions((prev) =>
-      prev.map((c) => (c.id === con.id ? { ...c, status: 'approved' } : c))
-    );
+  const handleCreateCategory = async (e) => {
+    e.preventDefault();
+    if (!newCatName.trim() || !newCatCode.trim()) return;
+    setCreatingCat(true);
+    try {
+      await apiClient.post('/fees/heads', {
+        name: newCatName.trim(),
+        code: newCatCode.trim().toUpperCase(),
+        default_amount: Number(newCatAmount) || 0,
+        payment_frequency: newCatFreq,
+      });
+      notify(`Fee category "${newCatName.trim()}" created.`);
+      setNewCatName('');
+      setNewCatCode('');
+      setNewCatAmount('');
+      loadCoreData();
+    } catch (err) {
+      notify(err.message || 'Failed to create category.', 'error');
+    } finally {
+      setCreatingCat(false);
+    }
+  };
 
-    setStudentAccounts((prev) =>
-      prev.map((acc) => {
-        if (acc.student_id === con.student_id) {
-          const newConcession = acc.concession_amount + con.amount;
-          const newNetPayable = acc.net_payable - con.amount;
-          const newBalance = Math.max(0, acc.balance_due - con.amount);
-          return {
-            ...acc,
-            concession_amount: newConcession,
-            net_payable: newNetPayable,
-            balance_due: newBalance,
-            status: newBalance <= 0 ? 'paid' : acc.status,
-          };
-        }
-        return acc;
-      })
-    );
+  const handleVerifyProof = async (submissionId) => {
+    try {
+      const res = await apiClient.post(`/payments/offline/${submissionId}/verify`, {
+        notes: 'Verified from Principal Fee Administration',
+      });
+      notify(res.message || 'Payment proof verified and student balance updated.');
+      loadProofs();
+      handleSearchStudents();
+    } catch (err) {
+      notify(err.message || 'Verification failed.', 'error');
+    }
+  };
 
-    setLedgerEntries((prev) => [
-      ...prev,
-      {
-        id: `led-${Date.now()}`,
-        student_id: con.student_id,
-        entry_type: 'concession_applied',
-        debit: 0.00,
-        credit: con.amount,
-        running_balance: 0.00,
-        description: `Approved Concession Credited: ${con.concession_name} - ${con.reason}`,
-        date: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      },
+  const handleRejectProof = async (e) => {
+    e.preventDefault();
+    if (!rejectModalSub || !rejectReason.trim()) return;
+    try {
+      await apiClient.post(`/payments/offline/${rejectModalSub.id}/reject`, {
+        rejectionReason: rejectReason.trim(),
+      });
+      notify('Submission marked as rejected. Student balance remains unchanged.');
+      setRejectModalSub(null);
+      setRejectReason('');
+      loadProofs();
+    } catch (err) {
+      notify(err.message || 'Rejection failed.', 'error');
+    }
+  };
+
+  const handleExportStudentsCSV = () => {
+    const headers = ['Admission No', 'Roll No', 'Student Name', 'Branch', 'Section', 'Net Fee (INR)', 'Paid (INR)', 'Pending (INR)', 'Status'];
+    const rows = studentsList.map((s) => [
+      s.admission_number,
+      s.roll_number || '',
+      `${s.first_name} ${s.last_name || ''}`.trim(),
+      s.branch_code || '',
+      s.section_name || '',
+      Number(s.net_payable || s.total_fee || 0).toFixed(2),
+      Number(s.total_paid || 0).toFixed(2),
+      Number(s.balance_due || 0).toFixed(2),
+      s.payment_status || 'unpaid',
     ]);
-
-    showToast(`Concession ${formatCurrency(con.amount)} approved and credited to student ledger.`, 'success');
+    exportRowsToCSV('Institutional_Fee_Balances.csv', headers, rows);
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Toast Notification Banner */}
-      {notification && (
-        <div
-          className={`fixed top-4 right-4 z-50 flex items-center gap-3 px-5 py-3 rounded-xl shadow-2xl transition-all duration-300 ${
-            notification.type === 'danger'
-              ? 'bg-rose-600 text-white'
-              : notification.type === 'info'
-              ? 'bg-amber-600 text-white'
-              : 'bg-emerald-600 text-white'
-          }`}
-        >
-          <CheckCircle2 className="w-5 h-5" />
-          <span className="text-sm font-semibold tracking-wide">{notification.message}</span>
-        </div>
-      )}
+    <div className="min-h-screen bg-white text-slate-900">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Toast Alert */}
+        {feedback.message && (
+          <div
+            className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 ${
+              feedback.type === 'error'
+                ? 'bg-red-50 border-red-200 text-red-700'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            }`}
+          >
+            {feedback.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+            <span className="font-medium">{feedback.message}</span>
+          </div>
+        )}
 
-      {/* Header Banner */}
-      <PageHeader
-        title="College Fee Management & Financial Operations"
-        subtitle="Comprehensive fee structures, student ledgers, Razorpay online gateway, offline cashier verifications, receipts & scholarship concessions."
-        actions={
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Role View:</span>
-            <select
-              value={rolePerspective}
-              onChange={(e) => setRolePerspective(e.target.value)}
-              className="text-xs font-semibold bg-white border border-neutral-300 rounded-lg px-3 py-1.5 shadow-sm text-neutral-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
+        {/* Header */}
+        <header className="pb-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span className="text-2xs font-bold uppercase tracking-widest text-blue-600">
+              Principal & Admin Control
+            </span>
+            <h1 className="text-2xl font-bold text-slate-950 tracking-tight mt-0.5">
+              Fee Administration
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Configure fee categories, publish section-specific fees, track pending balances, and audit receipts.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportStudentsCSV}
+            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-2 self-start sm:self-auto"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <span>Export Statements</span>
+          </button>
+        </header>
+
+        {/* Clean Tab Bar */}
+        <nav className="flex overflow-x-auto gap-1 border-b border-slate-200 pb-px text-xs font-semibold">
+          {[
+            { id: 'publish', label: 'Create & Publish Fees' },
+            { id: 'categories', label: 'Fee Categories' },
+            { id: 'balances', label: 'Pending Balances' },
+            { id: 'transactions', label: 'All Transactions' },
+            { id: 'proofs', label: 'Payment Proofs' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2.5 border-b-2 whitespace-nowrap transition-colors ${
+                activeTab === tab.id
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
+              }`}
             >
-              <option value="admin">Principal / Admin</option>
-              <option value="accountant">Accountant / Cashier</option>
-              <option value="student">Student Portal</option>
-              <option value="parent">Parent Portal</option>
-            </select>
-          </div>
-        }
-      />
+              {tab.label}
+            </button>
+          ))}
+        </nav>
 
-      {/* Executive Financial Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <Card className="p-4 border-l-4 border-l-primary-500">
-          <div className="flex items-center justify-between text-neutral-500 mb-1">
-            <span className="text-xs font-semibold uppercase">Total Assigned</span>
-            <Building className="w-4 h-4 text-primary-500" />
-          </div>
-          <p className="text-lg font-bold text-neutral-900">{formatCurrency(metrics.totalAssigned)}</p>
-          <span className="text-[11px] text-neutral-500">Annual Academic Fees</span>
-        </Card>
-
-        <Card className="p-4 border-l-4 border-l-emerald-500">
-          <div className="flex items-center justify-between text-neutral-500 mb-1">
-            <span className="text-xs font-semibold uppercase">Total Collected</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          </div>
-          <p className="text-lg font-bold text-emerald-700">{formatCurrency(metrics.totalPaid)}</p>
-          <span className="text-[11px] text-emerald-600 font-semibold">{metrics.collectionPercentage}% Realized</span>
-        </Card>
-
-        <Card className="p-4 border-l-4 border-l-amber-500">
-          <div className="flex items-center justify-between text-neutral-500 mb-1">
-            <span className="text-xs font-semibold uppercase">Outstanding Due</span>
-            <Clock className="w-4 h-4 text-amber-500" />
-          </div>
-          <p className="text-lg font-bold text-amber-700">{formatCurrency(metrics.totalOutstanding)}</p>
-          <span className="text-[11px] text-amber-600">Pending Installments</span>
-        </Card>
-
-        <Card className="p-4 border-l-4 border-l-rose-500">
-          <div className="flex items-center justify-between text-neutral-500 mb-1">
-            <span className="text-xs font-semibold uppercase">Overdue Balance</span>
-            <AlertCircle className="w-4 h-4 text-rose-500" />
-          </div>
-          <p className="text-lg font-bold text-rose-700">{formatCurrency(metrics.totalOverdue)}</p>
-          <span className="text-[11px] text-rose-600 font-medium">Late Grace Expired</span>
-        </Card>
-
-        <Card className="p-4 border-l-4 border-l-cyan-500">
-          <div className="flex items-center justify-between text-neutral-500 mb-1">
-            <span className="text-xs font-semibold uppercase">Offline Queue</span>
-            <Banknote className="w-4 h-4 text-cyan-500" />
-          </div>
-          <p className="text-lg font-bold text-cyan-800">{metrics.pendingOffline}</p>
-          <span className="text-[11px] text-neutral-500">Pending Verification</span>
-        </Card>
-
-        <Card className="p-4 border-l-4 border-l-purple-500">
-          <div className="flex items-center justify-between text-neutral-500 mb-1">
-            <span className="text-xs font-semibold uppercase">Refund Requests</span>
-            <RefreshCw className="w-4 h-4 text-purple-500" />
-          </div>
-          <p className="text-lg font-bold text-purple-800">{metrics.openRefunds}</p>
-          <span className="text-[11px] text-neutral-500">Authorization Needed</span>
-        </Card>
-      </div>
-
-      {/* Navigation Tabs */}
-      <Tabs
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          { id: 'structures', label: 'Fee Structures & Heads', icon: Building },
-          { id: 'accounts', label: 'Student Accounts & Ledgers', icon: UserCheck },
-          { id: 'payments', label: 'Online & Cashier Payments', icon: CreditCard },
-          { id: 'receipts', label: 'Official Receipts', icon: Receipt },
-          { id: 'concessions', label: 'Scholarships & Refunds', icon: Award },
-        ]}
-      />
-
-      {/* ================================================================= */}
-      {/* TAB 1: FEE STRUCTURES & CONFIGURABLE HEADS                       */}
-      {/* ================================================================= */}
-      {activeTab === 'structures' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-neutral-900">Configured Academic Fee Structures</h2>
-              <p className="text-sm text-neutral-600">Standardized collegiate fee packages per stream, year, and student category.</p>
-            </div>
-            <Button variant="primary" icon={<Plus className="w-4 h-4" />}>
-              Create New Structure
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {feeStructures.map((fs) => (
-              <Card key={fs.id} className="p-5 flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div>
-                  <div className="flex items-start justify-between mb-3">
-                    <div>
-                      <Badge variant="primary" size="sm">{fs.branch} — {fs.year}</Badge>
-                      <h3 className="text-base font-bold text-neutral-900 mt-1">{fs.name}</h3>
-                      <p className="text-xs text-neutral-500 font-mono">{fs.code}</p>
-                    </div>
-                    <span className="text-xl font-extrabold text-primary-700">{formatCurrency(fs.total_amount)}</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 py-3 my-2 border-y border-neutral-100 text-xs">
-                    <div>
-                      <span className="text-neutral-500">Installments:</span>
-                      <p className="font-semibold text-neutral-800">{fs.installments_allowed} Cycles (40% / 30% / 30%)</p>
-                    </div>
-                    <div>
-                      <span className="text-neutral-500">Target Category:</span>
-                      <p className="font-semibold text-neutral-800">{fs.category} Admissions</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-xs text-neutral-500">{fs.active_students} Students Enrolled</span>
-                  <Button variant="outline" size="sm">
-                    View Fee Heads Breakdown
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-
-          {/* Configurable Fee Heads Catalog */}
-          <Card className="p-6">
-            <h3 className="text-base font-bold text-neutral-900 mb-3 flex items-center gap-2">
-              <Building className="w-4 h-4 text-primary-600" />
-              Configurable Institutional Fee Heads (Tuition, Lab, Transport & Hostel)
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {feeHeads.map((head) => (
-                <div key={head.id} className="p-3 bg-neutral-50 rounded-lg border border-neutral-200 flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-xs font-bold text-neutral-900">{head.name}</p>
-                      {head.is_mandatory ? (
-                        <Badge variant="secondary" size="xs">Mandatory</Badge>
-                      ) : (
-                        <Badge variant="warning" size="xs">Optional</Badge>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-neutral-500 font-mono">{head.code}</span>
-                  </div>
-                  <span className="text-xs font-bold text-neutral-800">{formatCurrency(head.default_amount)}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* TAB 2: STUDENT FEE ACCOUNTS & CHRONOLOGICAL LEDGERS              */}
-      {/* ================================================================= */}
-      {activeTab === 'accounts' && (
-        <div className="space-y-6">
-          {/* Student Selector Banner */}
-          <Card className="p-4 bg-gradient-to-r from-primary-900 to-primary-800 text-white">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-bold text-lg">
-                  {currentStudent.student_name[0]}
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold">{currentStudent.student_name}</h3>
-                  <p className="text-xs text-primary-200 font-mono">
-                    Roll: {currentStudent.roll_number} | Admission: {currentStudent.admission_number} | {currentStudent.branch_name} ({currentStudent.year_name})
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <select
-                  value={selectedStudentId}
-                  onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="bg-white/10 border border-white/20 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:outline-none"
-                >
-                  {studentAccounts.map((s) => (
-                    <option key={s.student_id} value={s.student_id} className="text-neutral-900">
-                      {s.student_name} ({s.roll_number})
-                    </option>
-                  ))}
-                </select>
-
-                <Button
-                  variant="accent"
-                  size="sm"
-                  onClick={() => setIsPayModalOpen(true)}
-                  icon={<CreditCard className="w-3.5 h-3.5" />}
-                >
-                  Pay Online (Razorpay)
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-white/10 text-white hover:bg-white/20"
-                  onClick={() => setIsOfflineModalOpen(true)}
-                  icon={<Banknote className="w-3.5 h-3.5" />}
-                >
-                  Record Offline
-                </Button>
+        {/* =================================================================
+            TAB 1: CREATE & PUBLISH FEES (ALL / SELECTED SECTIONS / STUDENTS)
+            ================================================================= */}
+        {activeTab === 'publish' && (
+          <div className="space-y-6">
+            {/* Explicit Scope Selector */}
+            <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-5 space-y-3">
+              <span className="text-2xs uppercase tracking-widest font-bold text-slate-400 block">
+                Fee Assignment Scope
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {[
+                  { id: 'ALL STUDENTS', title: 'ALL STUDENTS', desc: 'Apply across every enrolled student campus-wide' },
+                  { id: 'SELECTED SECTIONS', title: 'SELECTED SECTIONS', desc: 'Assign strictly to chosen Branch, Year, or Section' },
+                  { id: 'SELECTED STUDENTS', title: 'SELECTED STUDENTS', desc: 'Custom agreed fee & installments for one student' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setScopeType(opt.id);
+                      setPreviewData(null);
+                    }}
+                    className={`p-3.5 rounded-xl border text-left transition-all ${
+                      scopeType === opt.id
+                        ? 'border-blue-600 bg-white ring-1 ring-blue-600 shadow-2xs'
+                        : 'border-slate-200 bg-white/70 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className="font-bold text-slate-900 block">{opt.title}</span>
+                    <span className="text-2xs text-slate-500 mt-0.5 block">{opt.desc}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          </Card>
 
-          {/* Account Balances Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="p-4 text-center">
-              <span className="text-xs text-neutral-500 font-medium">Net Payable</span>
-              <p className="text-lg font-extrabold text-neutral-900">{formatCurrency(currentStudent.net_payable)}</p>
-              <span className="text-[11px] text-neutral-400">Total Fee - Concessions</span>
-            </Card>
+            {scopeType === 'SELECTED STUDENTS' ? (
+              /* Individual Student Agreement / Installment Assignment */
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-5 border border-slate-200 rounded-2xl p-5 space-y-4">
+                  <h3 className="text-sm font-bold text-slate-900">1. Select Student</h3>
+                  <form onSubmit={handleSearchStudents} className="flex gap-2 text-xs">
+                    <input
+                      type="text"
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                      placeholder="Name, roll or admission no..."
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200"
+                    />
+                    <button type="submit" className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-semibold">
+                      Search
+                    </button>
+                  </form>
 
-            <Card className="p-4 text-center">
-              <span className="text-xs text-neutral-500 font-medium">Total Paid</span>
-              <p className="text-lg font-extrabold text-emerald-600">{formatCurrency(currentStudent.total_paid)}</p>
-              <span className="text-[11px] text-emerald-600 font-semibold">Cleared Receipts</span>
-            </Card>
-
-            <Card className="p-4 text-center">
-              <span className="text-xs text-neutral-500 font-medium">Balance Due</span>
-              <p className="text-lg font-extrabold text-amber-600">{formatCurrency(currentStudent.balance_due)}</p>
-              <span className="text-[11px] text-amber-600">Pending Installments</span>
-            </Card>
-
-            <Card className="p-4 text-center">
-              <span className="text-xs text-neutral-500 font-medium">Overdue Dues</span>
-              <p className="text-lg font-extrabold text-rose-600">{formatCurrency(currentStudent.overdue_amount)}</p>
-              <span className="text-[11px] text-rose-600">Late Fee Applicable</span>
-            </Card>
-          </div>
-
-          {/* Installment Breakdown */}
-          <Card className="p-6">
-            <h3 className="text-base font-bold text-neutral-900 mb-4 flex items-center justify-between">
-              <span>Installment Schedules & Grace Deadlines</span>
-              <Badge variant={currentStudent.balance_due <= 0 ? 'success' : 'warning'}>
-                {currentStudent.status.toUpperCase()}
-              </Badge>
-            </h3>
-
-            <div className="space-y-3">
-              {currentStudent.installments.map((inst) => (
-                <div
-                  key={inst.id}
-                  className="p-4 rounded-xl border border-neutral-200 bg-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-neutral-900">{inst.installment_name}</span>
-                      <Badge
-                        variant={
-                          inst.status === 'paid'
-                            ? 'success'
-                            : inst.status === 'overdue'
-                            ? 'danger'
-                            : 'warning'
-                        }
-                        size="xs"
+                  <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl max-h-80 overflow-y-auto text-xs">
+                    {studentsList.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setSelectedStudent(st)}
+                        className={`w-full text-left p-3 flex items-center justify-between transition-colors ${
+                          selectedStudent?.id === st.id ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                        }`}
                       >
-                        {inst.status.toUpperCase()}
-                      </Badge>
-                    </div>
-                    <span className="text-xs text-neutral-500">Due Date: {inst.due_date} (7-Day Grace Period)</span>
+                        <div>
+                          <span className="font-semibold text-slate-900 block">
+                            {st.first_name} {st.last_name || ''}
+                          </span>
+                          <span className="text-2xs text-slate-500">
+                            {st.roll_number || st.admission_number} • {st.branch_code || 'MPC'} {st.section_name ? `Sec ${st.section_name}` : ''}
+                          </span>
+                        </div>
+                        <span className="text-2xs font-bold text-slate-700 tabular-nums">
+                          Due: {formatINR(st.balance_due)}
+                        </span>
+                      </button>
+                    ))}
                   </div>
+                </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <p className="text-sm font-bold text-neutral-900">{formatCurrency(inst.amount)}</p>
-                      <span className="text-xs text-neutral-500">
-                        Paid: {formatCurrency(inst.paid_amount)} | Balance: {formatCurrency(inst.balance_amount)}
+                <form
+                  onSubmit={handleSaveStudentAgreement}
+                  className="lg:col-span-7 border border-slate-200 rounded-2xl p-5 space-y-4 text-xs"
+                >
+                  <h3 className="text-sm font-bold text-slate-900">
+                    2. Set Student Fee & Installments {selectedStudent ? `— ${selectedStudent.first_name} ${selectedStudent.last_name || ''}` : ''}
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Base Fee (₹)</label>
+                      <input
+                        type="number"
+                        value={origFeeAmt}
+                        onChange={(e) => setOrigFeeAmt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Concession (₹)</label>
+                      <input
+                        type="number"
+                        value={concessionAmt}
+                        onChange={(e) => setConcessionAmt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold"
+                      />
+                    </div>
+                    <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+                      <span className="text-2xs text-slate-500 block">Final Payable</span>
+                      <span className="text-base font-bold text-blue-700 tabular-nums">
+                        {formatINR(Math.max(0, Number(origFeeAmt || 0) - Number(concessionAmt || 0)))}
                       </span>
                     </div>
-
-                    {inst.balance_amount > 0 && (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => {
-                          setSelectedInstallmentId(inst.id.toString());
-                          setPaymentAmount(inst.balance_amount.toString());
-                          setIsPayModalOpen(true);
-                        }}
-                      >
-                        Pay Now
-                      </Button>
-                    )}
                   </div>
-                </div>
-              ))}
-            </div>
-          </Card>
 
-          {/* Immutable Student Financial Ledger */}
-          <Card className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-base font-bold text-neutral-900">Student Fee Account Ledger</h3>
-                <p className="text-xs text-neutral-500">Chronological immutable audit log of all financial assignments, payments, and credits.</p>
-              </div>
-              <Button variant="outline" size="sm" icon={<Printer className="w-3.5 h-3.5" />}>
-                Export Ledger (PDF)
-              </Button>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse">
-                <thead>
-                  <tr className="bg-neutral-100 text-neutral-700 font-semibold border-b border-neutral-200">
-                    <th className="py-2.5 px-3">Date & Time</th>
-                    <th className="py-2.5 px-3">Transaction Description</th>
-                    <th className="py-2.5 px-3 text-right">Debit (+)</th>
-                    <th className="py-2.5 px-3 text-right">Credit (-)</th>
-                    <th className="py-2.5 px-3 text-right">Running Balance</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {currentLedger.map((entry) => (
-                    <tr key={entry.id} className="hover:bg-neutral-50">
-                      <td className="py-2.5 px-3 font-mono text-neutral-500">{entry.date}</td>
-                      <td className="py-2.5 px-3 font-medium text-neutral-800">{entry.description}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-rose-600">
-                        {entry.debit > 0 ? formatCurrency(entry.debit) : '—'}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600">
-                        {entry.credit > 0 ? formatCurrency(entry.credit) : '—'}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">
-                        {formatCurrency(entry.running_balance)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* TAB 3: ONLINE & CASHIER PAYMENTS                                */}
-      {/* ================================================================= */}
-      {activeTab === 'payments' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Razorpay Online Simulator */}
-            <Card className="p-6 border-t-4 border-t-accent-500">
-              <div className="flex items-center gap-2 mb-3">
-                <CreditCard className="w-5 h-5 text-accent-600" />
-                <h3 className="text-base font-bold text-neutral-900">Razorpay Online Payment Portal</h3>
-              </div>
-              <p className="text-xs text-neutral-600 mb-4">
-                Instant UPI, NetBanking, Credit/Debit card clearance with cryptographic HMAC SHA-256 signature verification.
-              </p>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">Select Candidate Account</label>
-                  <select
-                    value={selectedStudentId}
-                    onChange={(e) => setSelectedStudentId(e.target.value)}
-                    className="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2 text-neutral-800"
-                  >
-                    {studentAccounts.map((s) => (
-                      <option key={s.student_id} value={s.student_id}>
-                        {s.student_name} — Balance: {formatCurrency(s.balance_due)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">Payable Installment</label>
-                  <select
-                    value={selectedInstallmentId}
-                    onChange={(e) => setSelectedInstallmentId(e.target.value)}
-                    className="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2 text-neutral-800"
-                  >
-                    {currentStudent.installments.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.installment_name} ({formatCurrency(i.balance_amount)} due)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">Payment Amount (₹)</label>
-                  <Input
-                    type="number"
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                  />
-                </div>
-
-                <Button
-                  variant="accent"
-                  className="w-full justify-center"
-                  onClick={handleRazorpayPayment}
-                  icon={<ShieldCheck className="w-4 h-4" />}
-                >
-                  Pay via Razorpay (Simulation)
-                </Button>
-              </div>
-            </Card>
-
-            {/* Offline Cashier Payment Desk */}
-            <Card className="p-6 border-t-4 border-t-primary-600">
-              <div className="flex items-center gap-2 mb-3">
-                <Banknote className="w-5 h-5 text-primary-600" />
-                <h3 className="text-base font-bold text-neutral-900">Cashier & Offline Payment Desk</h3>
-              </div>
-              <p className="text-xs text-neutral-600 mb-4">
-                Record physical cash, cheque, bank drafts, or RTGS bank slips with dual-role verification.
-              </p>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-semibold text-neutral-700 block mb-1">Payment Mode</label>
+                    <label className="block font-semibold text-slate-700 mb-1">Installment Structure</label>
+                    <div className="space-y-2">
+                      {installments.map((inst, idx) => (
+                        <div key={idx} className="grid grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={inst.name}
+                            onChange={(e) => {
+                              const next = [...installments];
+                              next[idx].name = e.target.value;
+                              setInstallments(next);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200"
+                          />
+                          <input
+                            type="number"
+                            value={inst.amount}
+                            onChange={(e) => {
+                              const next = [...installments];
+                              next[idx].amount = Number(e.target.value);
+                              setInstallments(next);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold"
+                          />
+                          <input
+                            type="date"
+                            value={inst.due_date}
+                            onChange={(e) => {
+                              const next = [...installments];
+                              next[idx].due_date = e.target.value;
+                              setInstallments(next);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Agreement Remarks</label>
+                    <input
+                      type="text"
+                      value={concessionReason}
+                      onChange={(e) => setConcessionReason(e.target.value)}
+                      placeholder="e.g. Approved during parent admission counseling"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!selectedStudent || savingAgreement}
+                    className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50"
+                  >
+                    {savingAgreement ? 'Publishing...' : 'Publish Student Fee Agreement'}
+                  </button>
+                </form>
+              </div>
+            ) : (
+              /* Batch Campus / Section-Scoped Fee Publishing Form */
+              <form
+                onSubmit={handlePublishFee}
+                className="border border-slate-200 rounded-2xl p-6 space-y-5 bg-white text-xs"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Fee Category *</label>
                     <select
-                      value={offlineMethod}
-                      onChange={(e) => setOfflineMethod(e.target.value)}
-                      className="w-full text-xs border border-neutral-300 rounded-lg px-3 py-2 text-neutral-800"
+                      value={selectedHeadId}
+                      onChange={(e) => {
+                        setSelectedHeadId(e.target.value);
+                        const match = feeHeads.find((h) => String(h.id) === e.target.value);
+                        if (match?.default_amount) setFeeAmount(String(match.default_amount));
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white font-medium"
+                      required
                     >
-                      <option value="cash">Cash</option>
-                      <option value="cheque">Bank Cheque</option>
-                      <option value="demand_draft">Demand Draft</option>
-                      <option value="bank_transfer">NEFT / RTGS</option>
-                      <option value="upi">Manual UPI Slip</option>
+                      <option value="">Select fee category</option>
+                      {feeHeads.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.name} ({h.code})
+                        </option>
+                      ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-neutral-700 block mb-1">Amount (₹)</label>
-                    <Input
+                    <label className="block font-semibold text-slate-700 mb-1">Amount Per Student (₹) *</label>
+                    <input
                       type="number"
-                      value={paymentAmount}
-                      onChange={(e) => setPaymentAmount(e.target.value)}
+                      step="0.01"
+                      min="1"
+                      value={feeAmount}
+                      onChange={(e) => setFeeAmount(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-slate-900 tabular-nums"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Academic Year</label>
+                    <select
+                      value={selectedAcadYearId}
+                      onChange={(e) => setSelectedAcadYearId(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white"
+                    >
+                      <option value="">Current Active Year</option>
+                      {academicYears.map((ay) => (
+                        <option key={ay.id} value={ay.id}>{ay.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {scopeType === 'SELECTED SECTIONS' && (
+                    <>
+                      <div>
+                        <label className="block font-semibold text-slate-700 mb-1">Branch / Stream</label>
+                        <select
+                          value={selectedBranchId}
+                          onChange={(e) => setSelectedBranchId(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white"
+                        >
+                          <option value="">All Branches</option>
+                          {branches.map((b) => (
+                            <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block font-semibold text-slate-700 mb-1">Study Year</label>
+                        <select
+                          value={selectedYearId}
+                          onChange={(e) => setSelectedYearId(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white"
+                        >
+                          <option value="">All Years</option>
+                          {studyYears.map((y) => (
+                            <option key={y.id} value={y.id}>{y.name}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block font-semibold text-slate-700 mb-1">Section</label>
+                        <select
+                          value={selectedSectionId}
+                          onChange={(e) => setSelectedSectionId(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white"
+                        >
+                          <option value="">All Sections in Selection</option>
+                          {sections
+                            .filter((s) => (!selectedBranchId || String(s.branch_id) === String(selectedBranchId)) && (!selectedYearId || String(s.year_id) === String(selectedYearId)))
+                            .map((s) => (
+                              <option key={s.id} value={s.id}>Section {s.name}</option>
+                            ))}
+                        </select>
+                      </div>
+                    </>
+                  )}
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Due Date</label>
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-slate-700 mb-1">Description / Remarks</label>
+                    <input
+                      type="text"
+                      value={remarks}
+                      onChange={(e) => setRemarks(e.target.value)}
+                      placeholder="e.g. Lab & Record Fee for MPC Section A"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">Reference / Cheque Number</label>
-                  <Input
-                    placeholder="e.g. CHQ-991204 or UTR-SBI-88192"
-                    value={offlineReference}
-                    onChange={(e) => setOfflineReference(e.target.value)}
-                  />
-                </div>
+                {previewData && (
+                  <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 text-blue-900 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <span className="font-bold block">Scope Verification Ready ({scopeType})</span>
+                      <span className="text-xs text-blue-800">
+                        Will assign {formatINR(previewData.amountPerStudent)} to{' '}
+                        <strong>{previewData.eligibleStudentsCount}</strong> eligible student(s) (duplicates skipped automatically).
+                      </span>
+                    </div>
+                    <span className="text-base font-bold tabular-nums">
+                      Total Expected: {formatINR(previewData.totalExpectedCollection)}
+                    </span>
+                  </div>
+                )}
 
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">Issuing Bank</label>
-                  <Input
-                    placeholder="e.g. State Bank of India, HDFC Bank"
-                    value={offlineBank}
-                    onChange={(e) => setOfflineBank(e.target.value)}
-                  />
-                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                      <input type="checkbox" checked={isMandatory} onChange={(e) => setIsMandatory(e.target.checked)} />
+                      <span>Mandatory Fee</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer text-slate-700">
+                      <input type="checkbox" checked={isRefundable} onChange={(e) => setIsRefundable(e.target.checked)} />
+                      <span>Refundable</span>
+                    </label>
+                  </div>
 
-                <Button
-                  variant="primary"
-                  className="w-full justify-center"
-                  onClick={handleOfflineSubmission}
-                  icon={<Send className="w-4 h-4" />}
-                >
-                  Submit for Accountant Clearance
-                </Button>
-              </div>
-            </Card>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handlePreviewPublish}
+                      className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-700"
+                    >
+                      Preview Scope
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={publishing}
+                      className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs disabled:opacity-50"
+                    >
+                      {publishing ? 'Publishing...' : 'Publish Fee'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
+        )}
 
-          {/* Pending Offline Verification Queue (Accountant Role) */}
-          <Card className="p-6">
-            <h3 className="text-base font-bold text-neutral-900 mb-2 flex items-center justify-between">
-              <span>Accountant Verification Queue ({offlineQueue.filter((q) => q.status === 'pending_verification').length} Pending)</span>
-              <Badge variant="warning">Cashier Submissions</Badge>
-            </h3>
-            <p className="text-xs text-neutral-500 mb-4">Authorizing releases cleared receipts and updates the immutable general ledger.</p>
+        {/* =================================================================
+            TAB 2: FEE CATEGORIES (DYNAMIC DATABASE CATEGORIES)
+            ================================================================= */}
+        {activeTab === 'categories' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handleCreateCategory}
+              className="lg:col-span-4 border border-slate-200 rounded-2xl p-5 space-y-4 bg-white text-xs h-fit"
+            >
+              <h3 className="text-sm font-bold text-slate-900">Add Fee Category</h3>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Category Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="e.g. Record Fee"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Unique Code *</label>
+                <input
+                  type="text"
+                  required
+                  value={newCatCode}
+                  onChange={(e) => setNewCatCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. RECORD"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono uppercase"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Default Amount (₹)</label>
+                <input
+                  type="number"
+                  value={newCatAmount}
+                  onChange={(e) => setNewCatAmount(e.target.value)}
+                  placeholder="1500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Frequency</label>
+                <select
+                  value={newCatFreq}
+                  onChange={(e) => setNewCatFreq(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="annual">Annual</option>
+                  <option value="term">Term / Semester</option>
+                  <option value="one_time">One-Time</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={creatingCat}
+                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+              >
+                {creatingCat ? 'Saving...' : 'Create Category'}
+              </button>
+            </form>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse">
-                <thead>
-                  <tr className="bg-neutral-100 text-neutral-700 font-semibold border-b border-neutral-200">
-                    <th className="py-2 px-3">Timestamp</th>
-                    <th className="py-2 px-3">Student Name</th>
-                    <th className="py-2 px-3">Mode</th>
-                    <th className="py-2 px-3">Reference / Cheque</th>
-                    <th className="py-2 px-3">Bank</th>
-                    <th className="py-2 px-3 text-right">Amount</th>
-                    <th className="py-2 px-3 text-center">Status</th>
-                    <th className="py-2 px-3 text-center">Actions</th>
+            <div className="lg:col-span-8 border border-slate-200 rounded-2xl overflow-hidden bg-white">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                  <tr>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Code</th>
+                    <th className="py-3 px-4">Frequency</th>
+                    <th className="py-3 px-4 text-right">Default Amount</th>
+                    <th className="py-3 px-4 text-center">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {offlineQueue.map((item) => (
-                    <tr key={item.id} className="hover:bg-neutral-50">
-                      <td className="py-2.5 px-3 text-neutral-500 font-mono">{item.date}</td>
-                      <td className="py-2.5 px-3 font-semibold text-neutral-900">{item.student_name}</td>
-                      <td className="py-2.5 px-3">
-                        <Badge variant="secondary" size="xs">{item.payment_method}</Badge>
+                <tbody className="divide-y divide-slate-100">
+                  {feeHeads.map((h) => (
+                    <tr key={h.id} className="hover:bg-slate-50/60">
+                      <td className="py-3 px-4 font-semibold text-slate-900">{h.name}</td>
+                      <td className="py-3 px-4 font-mono text-slate-500">{h.code}</td>
+                      <td className="py-3 px-4 capitalize text-slate-600">{(h.payment_frequency || 'annual').replace('_', ' ')}</td>
+                      <td className="py-3 px-4 text-right font-semibold text-slate-800 tabular-nums">
+                        {formatINR(h.default_amount)}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-neutral-700">{item.reference_number}</td>
-                      <td className="py-2.5 px-3 text-neutral-600">{item.bank_name}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">
-                        {formatCurrency(item.amount)}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <Badge variant={item.status === 'verified' ? 'success' : 'warning'} size="xs">
-                          {item.status.toUpperCase()}
-                        </Badge>
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        {item.status === 'pending_verification' ? (
-                          <div className="flex items-center justify-center gap-1.5">
-                            <Button
-                              size="xs"
-                              variant="success"
-                              onClick={() => handleVerifyOfflinePayment(item)}
-                              icon={<Check className="w-3 h-3" />}
-                            >
-                              Verify
-                            </Button>
-                            <Button size="xs" variant="danger" icon={<X className="w-3 h-3" />}>
-                              Reject
-                            </Button>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-emerald-600 font-semibold">Cleared</span>
-                        )}
+                      <td className="py-3 px-4 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-2xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Active
+                        </span>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </Card>
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* ================================================================= */}
-      {/* TAB 4: OFFICIAL PAYMENT RECEIPTS                                */}
-      {/* ================================================================= */}
-      {activeTab === 'receipts' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-neutral-900">Payment Receipts Registry</h2>
-              <p className="text-sm text-neutral-600">Official digitally signed institutional receipts with QR validation.</p>
+        {/* =================================================================
+            TAB 3: PENDING BALANCES TRACKER
+            ================================================================= */}
+        {activeTab === 'balances' && (
+          <div className="space-y-4">
+            <form onSubmit={handleSearchStudents} className="flex gap-2 text-xs max-w-md">
+              <input
+                type="text"
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+                placeholder="Search student name, roll or admission no..."
+                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200"
+              />
+              <button type="submit" className="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold">
+                Filter
+              </button>
+            </form>
+
+            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                  <tr>
+                    <th className="py-3 px-4">Student</th>
+                    <th className="py-3 px-4">Section</th>
+                    <th className="py-3 px-4 text-right">Total Assigned</th>
+                    <th className="py-3 px-4 text-right">Paid</th>
+                    <th className="py-3 px-4 text-right">Pending</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {studentsList.map((st) => (
+                    <tr key={st.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4">
+                        <span className="font-semibold text-slate-900 block">
+                          {st.first_name} {st.last_name || ''}
+                        </span>
+                        <span className="text-2xs font-mono text-slate-400">
+                          {st.roll_number || st.admission_number}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-slate-600">
+                        {st.branch_code || 'MPC'} {st.section_name ? `• Sec ${st.section_name}` : ''}
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums">{formatINR(st.net_payable || st.total_fee)}</td>
+                      <td className="py-3 px-4 text-right text-emerald-700 font-semibold tabular-nums">{formatINR(st.total_paid)}</td>
+                      <td className="py-3 px-4 text-right font-bold text-slate-950 tabular-nums">{formatINR(st.balance_due)}</td>
+                      <td className="py-3 px-4 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-2xs font-semibold border ${
+                            Number(st.balance_due) <= 0
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : Number(st.total_paid) > 0
+                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                          }`}
+                        >
+                          {Number(st.balance_due) <= 0 ? 'Paid' : Number(st.total_paid) > 0 ? 'Partial' : 'Pending'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <Input
-              placeholder="Search receipt number or student..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-64"
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 4: ALL TRANSACTIONS & RECEIPTS
+            ================================================================= */}
+        {activeTab === 'transactions' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2.5 text-xs">
+              <input
+                type="text"
+                value={txSearch}
+                onChange={(e) => setTxSearch(e.target.value)}
+                placeholder="Search receipt, UTR, or student..."
+                className="px-3.5 py-2 rounded-xl border border-slate-200 flex-1 min-w-[200px]"
+              />
+              <select
+                value={txStatusFilter}
+                onChange={(e) => setTxStatusFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white"
+              >
+                <option value="all">All Statuses</option>
+                <option value="verified">Verified</option>
+                <option value="pending_verification">Pending Verification</option>
+                <option value="rejected">Rejected</option>
+              </select>
+              <button
+                type="button"
+                onClick={loadTransactions}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold"
+              >
+                Search
+              </button>
+            </div>
+
+            <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
+                  <tr>
+                    <th className="py-3 px-4">Receipt No</th>
+                    <th className="py-3 px-4">Student</th>
+                    <th className="py-3 px-4 text-right">Amount</th>
+                    <th className="py-3 px-4">Method & Ref</th>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {transactions.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" className="py-8 text-center text-slate-400">No transactions recorded yet.</td>
+                    </tr>
+                  ) : (
+                    transactions.map((tx) => {
+                      const st = resolveTransactionStatus(tx);
+                      return (
+                        <tr key={tx.id} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4 font-mono font-semibold text-slate-900">{tx.receipt_number || '—'}</td>
+                          <td className="py-3 px-4">
+                            <span className="font-semibold text-slate-900 block">
+                              {tx.first_name} {tx.last_name || ''}
+                            </span>
+                            <span className="text-2xs text-slate-400">{tx.roll_number || tx.admission_number}</span>
+                          </td>
+                          <td className="py-3 px-4 text-right font-bold tabular-nums">{formatINR(tx.amount)}</td>
+                          <td className="py-3 px-4">
+                            <span className="uppercase block">{(tx.payment_method || tx.payment_mode || 'Online').replace(/_/g, ' ')}</span>
+                            <span className="text-2xs font-mono text-slate-400">{tx.transaction_reference || '—'}</span>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">{formatDate(tx.transaction_date)}</td>
+                          <td className="py-3 px-4">
+                            <span className={`px-2 py-0.5 rounded-full text-2xs font-semibold border ${st.badgeClass}`}>
+                              {st.label}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            {st.isConfirmed ? (
+                              <button
+                                type="button"
+                                onClick={() => setActiveReceipt(tx)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold text-2xs inline-flex items-center gap-1"
+                              >
+                                <Printer className="w-3.5 h-3.5" /> Receipt
+                              </button>
+                            ) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* =================================================================
+            TAB 5: PAYMENT PROOFS REVIEW & VERIFICATION
+            ================================================================= */}
+        {activeTab === 'proofs' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <select
+                value={proofFilter}
+                onChange={(e) => setProofFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+              >
+                <option value="pending_verification">Awaiting Verification</option>
+                <option value="verified">Verified</option>
+                <option value="rejected">Rejected</option>
+                <option value="all">All Submissions</option>
+              </select>
+              <button
+                type="button"
+                onClick={loadProofs}
+                className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {proofs.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400 border border-slate-200 rounded-xl">
+                  No payment proofs in this queue.
+                </div>
+              ) : (
+                proofs.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="p-4 border border-slate-200 rounded-xl bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-900 text-sm">
+                          {sub.first_name} {sub.last_name || ''}
+                        </span>
+                        <span className="font-mono text-2xs text-slate-500">
+                          {sub.roll_number || sub.admission_number}
+                        </span>
+                        <span className="font-bold text-blue-700 tabular-nums">{formatINR(sub.amount)}</span>
+                      </div>
+                      <p className="text-slate-500">
+                        UTR: <span className="font-mono font-semibold text-slate-800">{sub.reference_number}</span>
+                        {' • '}Method: {(sub.payment_method || 'UPI').toUpperCase()}
+                        {' • '}Submitted {formatDate(sub.created_at)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {(sub.proof_image_url || sub.proof_pdf_url || sub.proof_document_url) && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProofPreview(sub)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold inline-flex items-center gap-1"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> Inspect Proof
+                        </button>
+                      )}
+                      {sub.status === 'pending_verification' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyProof(sub.id)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                          >
+                            Verify & Credit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRejectModalSub(sub)}
+                            className="px-3 py-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 font-semibold"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Proof Preview Modal */}
+      {selectedProofPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <span className="text-sm font-bold text-slate-900">
+                Proof Document — UTR {selectedProofPreview.reference_number}
+              </span>
+              <button type="button" onClick={() => setSelectedProofPreview(null)}>
+                <X className="w-4 h-4 text-slate-500" />
+              </button>
+            </div>
+            {(selectedProofPreview.proof_image_url || selectedProofPreview.proof_document_url || '').startsWith('data:application/pdf') ||
+            selectedProofPreview.proof_pdf_url ? (
+              <iframe
+                src={selectedProofPreview.proof_pdf_url || selectedProofPreview.proof_document_url}
+                title="Payment Proof PDF"
+                className="w-full h-96 rounded-xl border border-slate-200"
+              />
+            ) : (
+              <img
+                src={selectedProofPreview.proof_image_url || selectedProofPreview.proof_document_url}
+                alt="Uploaded Payment Screenshot"
+                className="w-full max-h-96 object-contain rounded-xl border border-slate-200 bg-slate-50"
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Reject Reason Modal */}
+      {rejectModalSub && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <form onSubmit={handleRejectProof} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 text-xs">
+            <h3 className="text-sm font-bold text-slate-900">Reject Payment Submission</h3>
+            <p className="text-slate-500">
+              UTR <span className="font-mono font-bold">{rejectModalSub.reference_number}</span> ({formatINR(rejectModalSub.amount)}). Explain the reason clearly for the parent/student:
+            </p>
+            <textarea
+              rows={3}
+              required
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. UTR not found in college SBI bank statement"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200"
             />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {receipts.map((rec) => (
-              <Card key={rec.id} className="p-5 border-t-2 border-t-primary-500 hover:shadow-md transition-shadow">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <span className="text-[11px] font-mono text-primary-700 bg-primary-50 px-2 py-0.5 rounded font-bold">
-                      {rec.receipt_number}
-                    </span>
-                    <h3 className="text-base font-bold text-neutral-900 mt-1">{rec.student_name}</h3>
-                    <p className="text-xs text-neutral-500 font-mono">Admission: {rec.admission_number}</p>
-                  </div>
-                  <Badge variant="success" size="xs">Verified</Badge>
-                </div>
-
-                <div className="py-2.5 my-2 border-y border-neutral-100 text-xs space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-neutral-500">Amount Paid:</span>
-                    <span className="font-bold text-neutral-900">{formatCurrency(rec.amount_paid)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-neutral-500">Payment Mode:</span>
-                    <span className="font-medium text-neutral-800">{rec.payment_method}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-neutral-500">Date:</span>
-                    <span className="text-neutral-600">{rec.receipt_date}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-neutral-500">Balance Remaining:</span>
-                    <span className="font-bold text-amber-700">{formatCurrency(rec.balance_remaining)}</span>
-                  </div>
-                </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-center"
-                  icon={<Eye className="w-3.5 h-3.5" />}
-                  onClick={() => {
-                    setActiveReceipt(rec);
-                    setIsReceiptModalOpen(true);
-                  }}
-                >
-                  View Official Receipt
-                </Button>
-              </Card>
-            ))}
-          </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setRejectModalSub(null)} className="px-4 py-2 rounded-lg border border-slate-200">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-red-600 text-white font-semibold">
+                Confirm Reject
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* ================================================================= */}
-      {/* TAB 5: SCHOLARSHIPS, CONCESSIONS & REFUNDS                      */}
-      {/* ================================================================= */}
-      {activeTab === 'concessions' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Concession Requests */}
-            <Card className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-base font-bold text-neutral-900">Scholarships & Fee Concessions</h3>
-                  <p className="text-xs text-neutral-500">Merit waivers, government assistance, and management-approved discounts.</p>
-                </div>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus className="w-3.5 h-3.5" />}
-                  onClick={() => setIsConcessionModalOpen(true)}
-                >
-                  Apply Concession
-                </Button>
-              </div>
-
-              <div className="space-y-3">
-                {concessions.map((con) => (
-                  <div key={con.id} className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50 flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-neutral-900">{con.student_name}</span>
-                        <Badge variant={con.status === 'approved' ? 'success' : 'warning'} size="xs">
-                          {con.status.toUpperCase()}
-                        </Badge>
-                      </div>
-                      <p className="text-xs font-semibold text-primary-700">{con.concession_name}</p>
-                      <span className="text-[11px] text-neutral-500">{con.reason}</span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-bold text-neutral-900">{formatCurrency(con.amount)}</span>
-                      {con.status === 'pending' && (
-                        <Button
-                          size="xs"
-                          variant="success"
-                          onClick={() => handleApproveConcession(con)}
-                          icon={<Check className="w-3 h-3" />}
-                        >
-                          Approve
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Refunds & Adjustments */}
-            <Card className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-base font-bold text-neutral-900">Fee Refunds & Excess Adjustments</h3>
-                  <p className="text-xs text-neutral-500">Duplicate charge reversals, excess deposit disbursements, and cancellations.</p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={<Plus className="w-3.5 h-3.5" />}
-                  onClick={() => setIsRefundModalOpen(true)}
-                >
-                  Request Refund
-                </Button>
-              </div>
-
-              <div className="space-y-3">
-                {refunds.map((ref) => (
-                  <div key={ref.id} className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50 flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-neutral-900">{ref.student_name}</span>
-                        <Badge variant={ref.status === 'approved' ? 'success' : 'warning'} size="xs">
-                          {ref.status.toUpperCase()}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-neutral-500 font-mono">{ref.refund_number}</p>
-                      <span className="text-[11px] text-neutral-600">{ref.reason}</span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-bold text-rose-700">{formatCurrency(ref.requested_amount)}</span>
-                      {ref.status === 'pending' && (
-                        <Button
-                          size="xs"
-                          variant="primary"
-                          onClick={() => {
-                            setRefunds((prev) =>
-                              prev.map((r) => (r.id === ref.id ? { ...r, status: 'approved' } : r))
-                            );
-                            showToast(`Refund of ${formatCurrency(ref.requested_amount)} approved!`, 'success');
-                          }}
-                        >
-                          Approve Refund
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* MODAL: OFFICIAL PRINTABLE RECEIPT                                */}
-      {/* ================================================================= */}
+      {/* Official Receipt Modal */}
       {activeReceipt && (
-        <Modal
-          isOpen={isReceiptModalOpen}
-          onClose={() => setIsReceiptModalOpen(false)}
-          title="Official Collegiate Fee Payment Receipt"
-          size="lg"
-        >
-          <div className="p-6 border-4 border-double border-neutral-300 rounded-xl bg-white space-y-4">
-            {/* College Header */}
-            <div className="text-center pb-3 border-b-2 border-neutral-300">
-              <h2 className="text-lg font-black tracking-wide text-primary-950 uppercase">
-                INTERMEDIATE COMPREHENSIVE DEGREE COLLEGE
-              </h2>
-              <p className="text-xs text-neutral-600 font-medium">Affiliated to State Board of Intermediate Education</p>
-              <p className="text-[11px] text-neutral-500">Campus: Knowledge Boulevard, Jubilee Enclave | Tel: (040) 2891-0022</p>
-              <div className="inline-block bg-primary-100 text-primary-900 text-xs font-bold px-4 py-1 rounded-full mt-2">
-                OFFICIAL PAYMENT RECEIPT
-              </div>
-            </div>
-
-            {/* Receipt & Student Details */}
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              <div>
-                <p><span className="text-neutral-500">Receipt No:</span> <strong className="font-mono">{activeReceipt.receipt_number}</strong></p>
-                <p><span className="text-neutral-500">Student Name:</span> <strong>{activeReceipt.student_name}</strong></p>
-                <p><span className="text-neutral-500">Admission No:</span> <strong className="font-mono">{activeReceipt.admission_number}</strong></p>
-              </div>
-              <div className="text-right">
-                <p><span className="text-neutral-500">Date:</span> <strong>{activeReceipt.receipt_date}</strong></p>
-                <p><span className="text-neutral-500">Course / Branch:</span> <strong>{activeReceipt.branch_name} ({activeReceipt.year_name})</strong></p>
-                <p><span className="text-neutral-500">Payment Mode:</span> <strong>{activeReceipt.payment_method}</strong></p>
-              </div>
-            </div>
-
-            {/* Payment Summary Table */}
-            <table className="w-full text-xs border border-neutral-300">
-              <thead className="bg-neutral-100">
-                <tr>
-                  <th className="p-2 text-left border-r border-neutral-300">Fee Particulars</th>
-                  <th className="p-2 text-right">Amount (INR)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="p-2 border-r border-neutral-300 font-medium">
-                    {activeReceipt.fee_installment_name} (Tuition, Lab & Academic Services)
-                  </td>
-                  <td className="p-2 text-right font-mono font-bold">{formatCurrency(activeReceipt.amount_paid)}</td>
-                </tr>
-                <tr className="bg-neutral-50 font-bold border-t border-neutral-300">
-                  <td className="p-2 border-r border-neutral-300">Total Cleared Amount:</td>
-                  <td className="p-2 text-right font-mono text-emerald-700">{formatCurrency(activeReceipt.amount_paid)}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            {/* Balance Remaining & Signatures */}
-            <div className="flex items-center justify-between text-xs pt-2">
-              <div>
-                <p className="text-neutral-500">Balance Remaining for Year: <strong>{formatCurrency(activeReceipt.balance_remaining)}</strong></p>
-                <p className="text-[10px] text-neutral-400">Transaction Ref: {activeReceipt.transaction_reference}</p>
-              </div>
-              <div className="text-center">
-                <div className="w-32 border-b border-neutral-400 mb-1"></div>
-                <span className="text-[10px] text-neutral-500 uppercase tracking-wider font-semibold">Authorized Signatory</span>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-2 pt-4 border-t border-neutral-200">
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<Printer className="w-3.5 h-3.5" />}
-                onClick={() => window.print()}
-              >
-                Print Receipt
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<Download className="w-3.5 h-3.5" />}
-                onClick={() => {
-                  showToast('PDF downloaded successfully.', 'success');
-                  setIsReceiptModalOpen(false);
-                }}
-              >
-                Download PDF
-              </Button>
-            </div>
-          </div>
-        </Modal>
+        <FeeReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
       )}
-
-      {/* ================================================================= */}
-      {/* MODAL: APPLY CONCESSION                                          */}
-      {/* ================================================================= */}
-      <Modal
-        isOpen={isConcessionModalOpen}
-        onClose={() => setIsConcessionModalOpen(false)}
-        title="Apply Fee Concession or Scholarship"
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs font-semibold text-neutral-700 block mb-1">Student</label>
-            <p className="text-sm font-bold text-neutral-900">{currentStudent.student_name} ({currentStudent.roll_number})</p>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-neutral-700 block mb-1">Concession Amount (₹)</label>
-            <Input
-              type="number"
-              value={concessionAmount}
-              onChange={(e) => setConcessionAmount(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-neutral-700 block mb-1">Justification Reason</label>
-            <textarea
-              rows={3}
-              className="w-full text-xs border border-neutral-300 rounded-lg p-2.5 text-neutral-800"
-              placeholder="Provide academic standing, merit ranking, or financial necessity..."
-              value={concessionReason}
-              onChange={(e) => setConcessionReason(e.target.value)}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" size="sm" onClick={() => setIsConcessionModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" onClick={handleApplyConcession}>
-              Submit Request
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* ================================================================= */}
-      {/* MODAL: REQUEST REFUND                                            */}
-      {/* ================================================================= */}
-      <Modal
-        isOpen={isRefundModalOpen}
-        onClose={() => setIsRefundModalOpen(false)}
-        title="Request Fee Refund / Deposit Return"
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs font-semibold text-neutral-700 block mb-1">Refund Amount (₹)</label>
-            <Input
-              type="number"
-              value={refundAmount}
-              onChange={(e) => setRefundAmount(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-neutral-700 block mb-1">Reason for Refund</label>
-            <textarea
-              rows={3}
-              className="w-full text-xs border border-neutral-300 rounded-lg p-2.5 text-neutral-800"
-              placeholder="State reason (duplicate payment, transport cancellation, caution deposit return)..."
-              value={refundReason}
-              onChange={(e) => setRefundReason(e.target.value)}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" size="sm" onClick={() => setIsRefundModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => {
-                if (!refundAmount || !refundReason) {
-                  showToast('Amount and reason required.', 'danger');
-                  return;
-                }
-                setRefunds((prev) => [
-                  ...prev,
-                  {
-                    id: `ref-${Date.now()}`,
-                    refund_number: `REF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`,
-                    student_id: currentStudent.student_id,
-                    student_name: currentStudent.student_name,
-                    requested_amount: Number(refundAmount),
-                    reason: refundReason,
-                    status: 'pending',
-                    date: new Date().toISOString().slice(0, 10),
-                  },
-                ]);
-                setIsRefundModalOpen(false);
-                showToast(`Refund request of ${formatCurrency(refundAmount)} logged.`, 'info');
-              }}
-            >
-              Submit Refund Request
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

@@ -96,12 +96,38 @@ router.post(
 );
 
 // ==========================================
-// 3. STUDENT-WISE PERMANENT LEDGER
+// 3. STUDENT-WISE PERMANENT LEDGER & SELF-SERVICE
 // ==========================================
+router.get(
+  '/fees/my-students',
+  authenticateToken,
+  advancedAccountingController.getMyStudentsForFee
+);
+
+router.get(
+  '/fees/payment-gateway/config',
+  authenticateToken,
+  advancedAccountingController.getPaymentGatewayConfig
+);
+
 router.get(
   '/fees/student/:studentId/ledger',
   authenticateToken,
   advancedAccountingController.getStudentFeeLedger
+);
+
+router.get(
+  '/accountant/transactions',
+  authenticateToken,
+  authorizeRole(ROLES.ACCOUNTANT, ROLES.PRINCIPAL, ROLES.CHAIRMAN, ROLES.SUPER_ADMIN),
+  advancedAccountingController.getAllTransactions
+);
+
+router.get(
+  '/accountant/reports',
+  authenticateToken,
+  authorizeRole(ROLES.ACCOUNTANT, ROLES.PRINCIPAL, ROLES.CHAIRMAN, ROLES.SUPER_ADMIN),
+  advancedAccountingController.getFinancialReports
 );
 
 // ==========================================

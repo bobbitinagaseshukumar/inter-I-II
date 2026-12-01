@@ -531,15 +531,18 @@ export class FeeService {
   static async getStudentFeeAccount(studentId) {
     if (isConfigured()) {
       const res = await query(
-        `SELECT sfa.*, sp.admission_number, sp.roll_number, u.full_name as student_name,
-                b.name as branch_name, y.name as year_name, sec.name as section_name,
-                fs.name as fee_structure_name
+        `SELECT sfa.*, sp.admission_number, sp.roll_number, sp.primary_phone, sp.college_email,
+                COALESCE(NULLIF(TRIM(sp.first_name || ' ' || COALESCE(sp.last_name, '')), ''), u.email) as student_name,
+                b.name as branch_name, b.code as branch_code, y.name as year_name, sec.name as section_name,
+                ay.name as academic_year_name, fs.name as fee_structure_name
          FROM student_fee_accounts sfa
          JOIN student_profiles sp ON sfa.student_id = sp.id
-         JOIN users u ON sp.user_id = u.id
-         LEFT JOIN branches b ON sp.branch_id = b.id
-         LEFT JOIN years y ON sp.year_id = y.id
-         LEFT JOIN sections sec ON sp.section_id = sec.id
+         LEFT JOIN users u ON sp.user_id = u.id
+         LEFT JOIN student_enrollments se ON se.student_id = sp.id AND se.status = 'active'
+         LEFT JOIN branches b ON se.branch_id = b.id
+         LEFT JOIN years y ON se.year_id = y.id
+         LEFT JOIN sections sec ON se.section_id = sec.id
+         LEFT JOIN academic_years ay ON sfa.academic_year_id = ay.id
          LEFT JOIN fee_structures fs ON sfa.fee_structure_id = fs.id
          WHERE sfa.student_id = $1`,
         [studentId]
@@ -855,7 +858,10 @@ export class FeeService {
   // -------------------------------------------------------------------
   // 5. RAZORPAY ONLINE PAYMENT INTEGRATION
   // -------------------------------------------------------------------
-  static async createRazorpayOrder({ studentId, installmentId, amount, customerInfo = {} }, userId = null) {
+  static async createRazorpayOrder(
+    { studentId, installmentId, feeHeadId = null, chargeId = null, paymentMethod = 'upi', amount, customerInfo = {} },
+    userId = null
+  ) {
     const cleanAmount = toSafeDecimal(amount);
     if (cleanAmount <= 0) {
       throw new ApiError(400, 'Payment amount must be greater than zero.');
@@ -864,37 +870,76 @@ export class FeeService {
     const account = await this.getStudentFeeAccount(studentId);
     if (!account) throw new ApiError(404, 'Student fee account not found.');
 
-    if (cleanAmount > account.balance_due + 5000) {
-      // allow slight tolerance or credit buffer, but prevent unreasonable orders
-      throw new ApiError(400, `Specified amount ₹${cleanAmount} exceeds outstanding balance.`);
+    const outstandingBalance = toSafeDecimal(account.balance_due);
+    if (outstandingBalance <= 0) {
+      throw new ApiError(400, 'No pending fee balance remains on this student account.');
+    }
+
+    if (cleanAmount > outstandingBalance) {
+      throw new ApiError(
+        400,
+        `Specified amount ₹${cleanAmount.toLocaleString('en-IN')} exceeds outstanding balance ₹${outstandingBalance.toLocaleString('en-IN')}.`
+      );
     }
 
     const receiptNumber = generateReceiptNumber();
-    const razorpayKeyId = process.env.RAZORPAY_KEY_ID || 'rzp_test_placeholder_key';
-    const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET || 'rzp_test_placeholder_secret';
+    const razorpayKeyId = process.env.RAZORPAY_KEY_ID || '';
+    const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET || '';
+    const isLiveRazorpay = Boolean(razorpayKeyId && razorpayKeySecret && !razorpayKeyId.includes('placeholder'));
 
-    // In a real environment with live keys, Razorpay SDK or direct REST call creates the order.
-    // Here we generate an authenticated cryptographic test order ID if not connecting to live network.
-    const orderHash = crypto.randomBytes(12).toString('hex');
-    const razorpayOrderId = `order_${orderHash}`;
+    let razorpayOrderId = `order_${crypto.randomBytes(12).toString('hex')}`;
+
+    if (isLiveRazorpay) {
+      const authHeader = 'Basic ' + Buffer.from(`${razorpayKeyId}:${razorpayKeySecret}`).toString('base64');
+      const rzpResponse = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: authHeader,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: Math.round(cleanAmount * 100),
+          currency: 'INR',
+          receipt: receiptNumber,
+          notes: {
+            studentId,
+            feeHeadId: feeHeadId || '',
+            chargeId: chargeId || '',
+            paymentMethod: paymentMethod || 'upi',
+          },
+        }),
+      });
+      if (!rzpResponse.ok) {
+        const errPayload = await rzpResponse.text();
+        throw new ApiError(502, `Payment gateway order initialization failed: ${errPayload}`);
+      }
+      const rzpOrder = await rzpResponse.json();
+      razorpayOrderId = rzpOrder.id;
+    }
+
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const safeCreatedBy = userId && uuidRegex.test(String(userId)) ? userId : null;
+    const notesPayload = {
+      feeHeadId: feeHeadId || null,
+      chargeId: chargeId || null,
+      paymentMethod: paymentMethod || 'upi',
+    };
 
     if (isConfigured()) {
-      const ins = await query(
-        `INSERT INTO payment_orders (student_id, student_fee_account_id, razorpay_order_id, amount, currency, receipt_number, status, created_by, installment_id)
-         VALUES ($1, $2, $3, $4, 'INR', $5, 'created', $6, $7) RETURNING *`,
-        [studentId, account.id, razorpayOrderId, cleanAmount, receiptNumber, userId, installmentId || null]
+      await query(
+        `INSERT INTO payment_orders (student_id, student_fee_account_id, razorpay_order_id, amount, currency, receipt_number, status, created_by, installment_id, notes)
+         VALUES ($1, $2, $3, $4, 'INR', $5, 'created', $6, $7, $8) RETURNING *`,
+        [
+          studentId,
+          account.id,
+          razorpayOrderId,
+          cleanAmount,
+          receiptNumber,
+          safeCreatedBy,
+          installmentId || null,
+          JSON.stringify(notesPayload),
+        ]
       );
-      return {
-        order_id: razorpayOrderId,
-        amount: cleanAmount,
-        currency: 'INR',
-        receipt: receiptNumber,
-        key: razorpayKeyId,
-        student_id: studentId,
-        student_name: account.student_name,
-        contact: customerInfo.phone || '9876543210',
-        email: customerInfo.email || 'student@intercollege.edu',
-      };
     }
 
     return {
@@ -902,11 +947,13 @@ export class FeeService {
       amount: cleanAmount,
       currency: 'INR',
       receipt: receiptNumber,
-      key: razorpayKeyId,
+      key: isLiveRazorpay ? razorpayKeyId : 'rzp_test_sandbox',
+      gateway_live: isLiveRazorpay,
+      supported_methods: ['upi', 'card', 'netbanking', 'wallet'],
       student_id: studentId,
       student_name: account.student_name,
-      contact: customerInfo.phone || '9876543210',
-      email: customerInfo.email || 'student@intercollege.edu',
+      contact: customerInfo.phone || account.primary_phone || '9876543210',
+      email: customerInfo.email || account.college_email || 'student@collegeportal.edu',
     };
   }
 
@@ -925,20 +972,27 @@ export class FeeService {
     razorpay_signature,
     studentId,
     installmentId = null,
+    feeHeadId = null,
+    chargeId = null,
     amount,
     payment_mode = 'online_razorpay',
+    payment_channel = null,
     transaction_reference = null,
   }) {
     const cleanAmount = toSafeDecimal(amount);
     if (cleanAmount <= 0) throw new ApiError(400, 'Invalid payment amount.');
 
-    const secret = process.env.RAZORPAY_KEY_SECRET || 'rzp_test_placeholder_secret';
+    const secret = process.env.RAZORPAY_KEY_SECRET || '';
+    const isLiveSecret = Boolean(secret && !secret.includes('placeholder'));
 
     // Verify signature if online razorpay payment
     if (payment_mode === 'online_razorpay') {
       const isValid = this.verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, secret);
-      // In standalone testing, allow mock signature tokens
-      if (!isValid && !razorpay_signature?.startsWith('sig_')) {
+      if (isLiveSecret) {
+        if (!isValid) {
+          throw new ApiError(400, 'Cryptographic payment signature verification failed.');
+        }
+      } else if (!isValid && !razorpay_signature?.startsWith('sig_')) {
         throw new ApiError(400, 'Cryptographic payment signature verification failed.');
       }
     }
@@ -959,8 +1013,14 @@ export class FeeService {
     const account = await this.getStudentFeeAccount(studentId);
     if (!account) throw new ApiError(404, 'Student fee account not found.');
 
+    const prevBalance = toSafeDecimal(account.balance_due);
+    if (cleanAmount > prevBalance) {
+      throw new ApiError(400, `Payment amount ₹${cleanAmount} exceeds outstanding balance ₹${prevBalance}.`);
+    }
+
     const receiptNumber = generateReceiptNumber();
-    const finalTxnRef = transaction_reference || `TXN-RZP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const finalTxnRef = transaction_reference || razorpay_payment_id || `TXN-RZP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const channelLabel = payment_channel || 'online_razorpay';
 
     // Allocation logic: apply payment to specific installment or oldest pending installment
     let remainingAllocation = cleanAmount;
@@ -971,47 +1031,43 @@ export class FeeService {
     }
 
     if (targetInstallment) {
-      const toPay = Math.min(remainingAllocation, targetInstallment.balance_amount);
-      targetInstallment.paid_amount = toSafeDecimal(targetInstallment.paid_amount + toPay);
-      targetInstallment.balance_amount = toSafeDecimal(targetInstallment.balance_amount - toPay);
+      const toPay = Math.min(remainingAllocation, toSafeDecimal(targetInstallment.balance_amount));
+      targetInstallment.paid_amount = toSafeDecimal(Number(targetInstallment.paid_amount) + toPay);
+      targetInstallment.balance_amount = toSafeDecimal(Number(targetInstallment.balance_amount) - toPay);
       targetInstallment.status = targetInstallment.balance_amount <= 0 ? 'paid' : 'partially_paid';
       remainingAllocation = toSafeDecimal(remainingAllocation - toPay);
     } else if (account.installments) {
-      // Allocate to pending/overdue installments in chronological order
       for (const inst of account.installments) {
         if (remainingAllocation <= 0) break;
-        if (inst.balance_amount > 0) {
-          const toPay = Math.min(remainingAllocation, inst.balance_amount);
-          inst.paid_amount = toSafeDecimal(inst.paid_amount + toPay);
-          inst.balance_amount = toSafeDecimal(inst.balance_amount - toPay);
+        if (Number(inst.balance_amount) > 0) {
+          const toPay = Math.min(remainingAllocation, toSafeDecimal(inst.balance_amount));
+          inst.paid_amount = toSafeDecimal(Number(inst.paid_amount) + toPay);
+          inst.balance_amount = toSafeDecimal(Number(inst.balance_amount) - toPay);
           inst.status = inst.balance_amount <= 0 ? 'paid' : 'partially_paid';
           remainingAllocation = toSafeDecimal(remainingAllocation - toPay);
         }
       }
     }
 
-    // Overpayment / student credit balance calculation
-    let excessCredit = 0.00;
-    if (remainingAllocation > 0) {
-      excessCredit = remainingAllocation;
-      account.credit_balance = toSafeDecimal(account.credit_balance + excessCredit);
-    }
-
     // Update student account totals
-    account.total_paid = toSafeDecimal(account.total_paid + cleanAmount);
-    account.balance_due = toSafeDecimal(Math.max(0, account.balance_due - (cleanAmount - excessCredit)));
-    account.status = account.balance_due <= 0 ? 'paid' : 'partially_paid';
+    const newTotalPaid = toSafeDecimal(Number(account.total_paid) + cleanAmount);
+    const newBalanceDue = toSafeDecimal(Math.max(0, prevBalance - cleanAmount));
+    const newStatus = newBalanceDue <= 0 ? 'paid' : 'partially_paid';
+
+    account.total_paid = newTotalPaid;
+    account.balance_due = newBalanceDue;
+    account.status = newStatus;
 
     const paymentRecord = {
       id: `pay-${Date.now()}`,
-      payment_order_id: razorpay_order_id || `order_manual_${Date.now()}`,
+      payment_order_id: null,
       student_id: studentId,
       student_name: account.student_name,
       student_fee_account_id: account.id,
       razorpay_payment_id: razorpay_payment_id,
       razorpay_signature: razorpay_signature,
       payment_mode: payment_mode,
-      payment_method: payment_mode === 'online_razorpay' ? 'razorpay_online' : payment_mode,
+      payment_method: channelLabel === 'online_razorpay' ? 'razorpay_online' : channelLabel,
       amount: cleanAmount,
       receipt_number: receiptNumber,
       transaction_reference: finalTxnRef,
@@ -1028,49 +1084,171 @@ export class FeeService {
       student_name: account.student_name,
       roll_number: account.roll_number,
       admission_number: account.admission_number,
-      branch_name: account.branch_name,
+      branch_name: account.branch_name || account.branch_code,
+      section_name: account.section_name,
       year_name: account.year_name,
+      academic_year_name: account.academic_year_name || '2026–2027',
       receipt_date: paymentRecord.created_at,
+      total_fee: toSafeDecimal(account.net_payable || account.total_fee),
+      previously_paid: toSafeDecimal(Number(account.total_paid) - cleanAmount),
       amount_paid: cleanAmount,
-      payment_method: payment_mode === 'online_razorpay' ? 'Online (Razorpay)' : payment_mode.toUpperCase(),
+      previous_balance: prevBalance,
+      balance_remaining: newBalanceDue,
+      payment_method: channelLabel === 'online_razorpay' ? 'Online (Razorpay)' : channelLabel.toUpperCase(),
       transaction_reference: finalTxnRef,
-      fee_installment_name: targetInstallment ? targetInstallment.installment_name : 'Academic Installment Allocation',
-      balance_remaining: account.balance_due,
+      razorpay_payment_id: razorpay_payment_id,
+      fee_installment_name: targetInstallment ? targetInstallment.installment_name : 'Student Fee Payment',
       is_cancelled: false,
     };
 
     if (isConfigured()) {
       return await withTransaction(async (client) => {
+        // Resolve payment_order UUID if present
+        let paymentOrderUuid = null;
+        let resolvedFeeHeadId = feeHeadId ? Number(feeHeadId) : null;
+        let resolvedChargeId = chargeId || null;
+
+        if (razorpay_order_id) {
+          const orderRes = await client.query(
+            'SELECT id, notes FROM payment_orders WHERE razorpay_order_id = $1 FOR UPDATE',
+            [razorpay_order_id]
+          );
+          if (orderRes.rows.length > 0) {
+            paymentOrderUuid = orderRes.rows[0].id;
+            const orderNotes = orderRes.rows[0].notes || {};
+            if (!resolvedFeeHeadId && orderNotes.feeHeadId) resolvedFeeHeadId = Number(orderNotes.feeHeadId);
+            if (!resolvedChargeId && orderNotes.chargeId) resolvedChargeId = orderNotes.chargeId;
+            await client.query(
+              "UPDATE payment_orders SET status = 'paid' WHERE id = $1",
+              [paymentOrderUuid]
+            );
+          }
+        }
+
+        // Resolve fee category name for receipt snapshot
+        let paidCategoryName = 'Fee Payment';
+        if (resolvedChargeId || resolvedFeeHeadId) {
+          const catRes = await client.query(
+            `SELECT fh.name FROM student_fee_charges sfc
+             JOIN fee_heads fh ON sfc.fee_head_id = fh.id
+             WHERE sfc.student_fee_account_id = $1 AND ($2::uuid IS NULL OR sfc.id = $2::uuid) AND ($3::int IS NULL OR sfc.fee_head_id = $3::int)
+             LIMIT 1`,
+            [account.id, resolvedChargeId, resolvedFeeHeadId]
+          );
+          if (catRes.rows[0]?.name) {
+            paidCategoryName = catRes.rows[0].name;
+            receiptRecord.fee_installment_name = paidCategoryName;
+          }
+        }
+
+        // Allocate payment to student_fee_charges (selected charge/category first, then oldest unpaid)
+        let remainingChargeAlloc = cleanAmount;
+        const chargesRes = await client.query(
+          `SELECT * FROM student_fee_charges
+           WHERE student_fee_account_id = $1 AND balance_amount > 0
+           ORDER BY
+             CASE WHEN $2::uuid IS NOT NULL AND id = $2::uuid THEN 0
+                  WHEN $3::int IS NOT NULL AND fee_head_id = $3::int THEN 1
+                  ELSE 2 END ASC,
+             created_at ASC
+           FOR UPDATE`,
+          [account.id, resolvedChargeId, resolvedFeeHeadId]
+        );
+
+        for (const ch of chargesRes.rows) {
+          if (remainingChargeAlloc <= 0) break;
+          const bal = toSafeDecimal(ch.balance_amount);
+          const toPay = Math.min(remainingChargeAlloc, bal);
+          const chNewPaid = toSafeDecimal(Number(ch.paid_amount) + toPay);
+          const chNewBal = toSafeDecimal(bal - toPay);
+
+          await client.query(
+            'UPDATE student_fee_charges SET paid_amount = $1, balance_amount = $2 WHERE id = $3',
+            [chNewPaid, chNewBal, ch.id]
+          );
+          remainingChargeAlloc = toSafeDecimal(remainingChargeAlloc - toPay);
+        }
+
+        // Update fee_installments if present
+        if (account.installments?.length > 0) {
+          for (const inst of account.installments) {
+            await client.query(
+              'UPDATE fee_installments SET paid_amount = $1, balance_amount = $2, status = $3, updated_at = NOW() WHERE id = $4',
+              [inst.paid_amount, inst.balance_amount, inst.status, inst.id]
+            );
+          }
+        }
+
+        const paymentNumber = `PAY-ONL-${Date.now().toString(36).toUpperCase()}`;
         const insPay = await client.query(
-          `INSERT INTO payments (student_id, student_fee_account_id, payment_order_id, razorpay_payment_id, razorpay_signature, payment_mode, amount, receipt_number, transaction_reference, status, verification_status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'success', 'verified') RETURNING *`,
-          [studentId, account.id, paymentRecord.payment_order_id, razorpay_payment_id, razorpay_signature, payment_mode, cleanAmount, receiptNumber, finalTxnRef]
+          `INSERT INTO payments (
+             student_id, student_fee_account_id, payment_order_id, payment_number,
+             razorpay_payment_id, razorpay_signature, payment_mode, payment_method,
+             amount, receipt_number, transaction_reference, status, verification_status, verified_at, notes
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'success', 'verified', NOW(), $12)
+           RETURNING *`,
+          [
+            studentId,
+            account.id,
+            paymentOrderUuid,
+            paymentNumber,
+            razorpay_payment_id,
+            razorpay_signature,
+            payment_mode,
+            paymentRecord.payment_method,
+            cleanAmount,
+            receiptNumber,
+            finalTxnRef,
+            paidCategoryName,
+          ]
         );
         const savedPay = insPay.rows[0];
+        receiptRecord.payment_id = savedPay.id;
 
         // Insert receipt
-        await client.query(
+        const insRec = await client.query(
           `INSERT INTO payment_receipts (receipt_number, payment_id, student_id, academic_year_id, amount_paid, payment_method, transaction_reference, snapshot_data)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [receiptNumber, savedPay.id, studentId, account.academic_year_id, cleanAmount, payment_mode, finalTxnRef, JSON.stringify(receiptRecord)]
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+          [receiptNumber, savedPay.id, studentId, account.academic_year_id, cleanAmount, paymentRecord.payment_method, finalTxnRef, JSON.stringify(receiptRecord)]
         );
 
         // Update fee account
         await client.query(
           `UPDATE student_fee_accounts
-           SET total_paid = $1, balance_due = $2, credit_balance = $3, status = $4, updated_at = NOW()
+           SET total_paid = $1, balance_due = $2, credit_balance = $3, status = $4, payment_status = $4, updated_at = NOW()
            WHERE id = $5`,
-          [account.total_paid, account.balance_due, account.credit_balance, account.status, account.id]
+          [newTotalPaid, newBalanceDue, account.credit_balance || 0, newStatus, account.id]
         );
 
         // Ledger entry for payment credit
         await client.query(
           `INSERT INTO fee_ledger_entries (student_fee_account_id, student_id, entry_type, reference_id, reference_type, debit, credit, running_balance, description)
-           VALUES ($1, $2, 'payment_received', $3, 'payment', 0.00, $4, $5, $6)`,
-          [account.id, studentId, savedPay.id, cleanAmount, account.balance_due, `Payment received via ${payment_mode} (Ref: ${finalTxnRef})`]
+           VALUES ($1, $2, 'payment_received', $3, 'payments', 0.00, $4, $5, $6)`,
+          [account.id, studentId, savedPay.id, cleanAmount, newBalanceDue, `Online payment (${paidCategoryName}) via ${channelLabel} (Ref: ${finalTxnRef})`]
         );
 
-        return { payment: savedPay, receipt: receiptRecord };
+        // Double-entry financial transaction
+        const txNumber = `TXN-ONL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        await client.query(
+          `INSERT INTO financial_transactions (
+             transaction_number, transaction_type, amount, account_debited,
+             account_credited, reference_id, student_id, description
+           ) VALUES ($1, 'BANK_COLLECTION', $2, 'BANK_ACCOUNT', 'STUDENT_RECEIVABLES', $3, $4, $5)`,
+          [txNumber, cleanAmount, savedPay.id, studentId, `Verified online payment ${receiptNumber} (${finalTxnRef})`]
+        );
+
+        return {
+          payment: savedPay,
+          receipt: {
+            ...insRec.rows[0],
+            ...receiptRecord,
+          },
+          account: {
+            total_paid: newTotalPaid,
+            balance_due: newBalanceDue,
+            payment_status: newStatus,
+          },
+        };
       });
     }
 

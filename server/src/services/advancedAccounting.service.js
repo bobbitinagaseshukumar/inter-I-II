@@ -650,16 +650,33 @@ export class AdvancedAccountingService {
       `, [account.id]);
     }
 
-    // 3. Fetch itemized charges breakdown
+    // 3. Fetch itemized charges breakdown (including due date & section applicability)
     const chargesRes = await query(`
-      SELECT sfc.*, fh.name as fee_category, fh.code as fee_code, fh.is_mandatory
+      SELECT sfc.*, fh.name as fee_category, fh.code as fee_code, fh.is_mandatory,
+             fh.description as fee_description,
+             fsa.due_date as section_due_date, fsa.section_id as assigned_section_id,
+             COALESCE(sfc.due_date, fsa.due_date) as effective_due_date,
+             sec_assign.name as assigned_section_name,
+             b_assign.code as assigned_branch_code,
+             ay.name as academic_year_name
       FROM student_fee_charges sfc
       JOIN fee_heads fh ON sfc.fee_head_id = fh.id
+      LEFT JOIN fee_section_assignments fsa ON sfc.fee_section_assignment_id = fsa.id
+      LEFT JOIN sections sec_assign ON fsa.section_id = sec_assign.id
+      LEFT JOIN branches b_assign ON fsa.branch_id = b_assign.id
+      LEFT JOIN academic_years ay ON ay.id = COALESCE(fsa.academic_year_id, $2)
       WHERE sfc.student_fee_account_id = $1
       ORDER BY fh.id ASC
+    `, [account.id, account.academic_year_id || 1]);
+
+    // 4. Fetch fee installments
+    const installmentsRes = await query(`
+      SELECT * FROM fee_installments
+      WHERE student_fee_account_id = $1
+      ORDER BY installment_number ASC
     `, [account.id]);
 
-    // 4. Fetch ledger entries
+    // 5. Fetch ledger entries
     const ledgerRes = await query(`
       SELECT fle.*, u.email as created_by_name
       FROM fee_ledger_entries fle
@@ -668,9 +685,10 @@ export class AdvancedAccountingService {
       ORDER BY fle.created_at ASC
     `, [studentId]);
 
-    // 5. Fetch confirmed payments and receipts
+    // 6. Fetch confirmed payments and receipts (including snapshot metadata)
     const paymentsRes = await query(`
       SELECT p.*, pr.receipt_number as official_receipt_number, pr.id as receipt_id,
+             pr.snapshot_data,
              u.email as verified_by_name
       FROM payments p
       LEFT JOIN payment_receipts pr ON pr.payment_id = p.id
@@ -679,7 +697,7 @@ export class AdvancedAccountingService {
       ORDER BY p.transaction_date DESC
     `, [studentId]);
 
-    // 6. Fetch pending or past offline UTR submissions
+    // 7. Fetch pending or past offline UTR submissions
     const submissionsRes = await query(`
       SELECT ops.*, fh.name as fee_category_name, u.email as verified_by_name
       FROM offline_payment_submissions ops
@@ -689,15 +707,52 @@ export class AdvancedAccountingService {
       ORDER BY ops.created_at DESC
     `, [studentId]);
 
-    // 7. Active negotiated fee agreement
+    // 8. Active negotiated fee agreement
     const agRes = await query(`
       SELECT * FROM fee_agreements WHERE student_id = $1 AND status = 'active'
     `, [studentId]);
 
+    // 9. College branding info from college_settings + login_portal_settings
+    let college = {
+      name: 'Apex Intermediate & Degree College',
+      code: '24018',
+      tagline: 'Learn • Grow • Excel',
+      address: '',
+      phone: '+91 98765-43210',
+      email: 'support@collegeportal.edu',
+      logo_url: '',
+    };
+    try {
+      const csRes = await query('SELECT college_name, tagline, code, logo_url, address, phone, email FROM college_settings ORDER BY id ASC LIMIT 1');
+      if (csRes.rows[0]) {
+        college = {
+          ...college,
+          name: csRes.rows[0].college_name || college.name,
+          tagline: csRes.rows[0].tagline || college.tagline,
+          code: csRes.rows[0].code || college.code,
+          logo_url: csRes.rows[0].logo_url || '',
+          address: csRes.rows[0].address || '',
+          phone: csRes.rows[0].phone || college.phone,
+          email: csRes.rows[0].email || college.email,
+        };
+      }
+      const lpRes = await query('SELECT college_name, logo_url, support_phone, support_email FROM login_portal_settings ORDER BY id ASC LIMIT 1');
+      if (lpRes.rows[0]) {
+        college.name = lpRes.rows[0].college_name || college.name;
+        college.logo_url = lpRes.rows[0].logo_url || college.logo_url;
+        college.phone = lpRes.rows[0].support_phone || college.phone;
+        college.email = lpRes.rows[0].support_email || college.email;
+      }
+    } catch {
+      // Safe fallback
+    }
+
     return {
       student,
       account,
+      college,
       agreement: agRes.rows[0] || null,
+      installments: installmentsRes.rows,
       charges: chargesRes.rows,
       ledgerEntries: ledgerRes.rows,
       payments: paymentsRes.rows,
@@ -924,13 +979,16 @@ export class AdvancedAccountingService {
       ]);
       const payment = insPay.rows[0];
 
-      // 4. Allocate payment to student_fee_charges (oldest unpaid charges first)
+      // 4. Allocate payment to student_fee_charges (selected fee_head_id first, then oldest unpaid charges)
       let unallocated = amount;
       const chargesRes = await client.query(`
         SELECT * FROM student_fee_charges
         WHERE student_fee_account_id = $1 AND balance_amount > 0
-        ORDER BY created_at ASC FOR UPDATE
-      `, [acc.id]);
+        ORDER BY
+          CASE WHEN $2::int IS NOT NULL AND fee_head_id = $2::int THEN 0 ELSE 1 END ASC,
+          created_at ASC
+        FOR UPDATE
+      `, [acc.id, sub.fee_head_id || null]);
 
       for (const ch of chargesRes.rows) {
         if (unallocated <= 0) break;
@@ -1162,13 +1220,16 @@ export class AdvancedAccountingService {
       ]);
       const payment = insPay.rows[0];
 
-      // 3. Allocate to student fee charges
+      // 3. Allocate to student fee charges (selected feeHeadId first, then oldest unpaid)
       let remaining = cleanAmount;
       const chargesRes = await client.query(`
         SELECT * FROM student_fee_charges
         WHERE student_fee_account_id = $1 AND balance_amount > 0
-        ORDER BY created_at ASC FOR UPDATE
-      `, [acc.id]);
+        ORDER BY
+          CASE WHEN $2::int IS NOT NULL AND fee_head_id = $2::int THEN 0 ELSE 1 END ASC,
+          created_at ASC
+        FOR UPDATE
+      `, [acc.id, feeHeadId ? Number(feeHeadId) : null]);
 
       for (const ch of chargesRes.rows) {
         if (remaining <= 0) break;
@@ -1631,6 +1692,273 @@ export class AdvancedAccountingService {
       results.push(res.rows[0]);
     }
     return results;
+  }
+
+  // =====================================================================
+  // 12. STUDENT & PARENT SELF-SERVICE DISCOVERY + GATEWAY CONFIG + REPORTS
+  // =====================================================================
+  static async getMyStudentsForFee(user) {
+    if (!isConfigured()) {
+      return [
+        {
+          id: 'stu-001',
+          first_name: 'Aarav',
+          last_name: 'Sharma',
+          admission_number: 'ADM-2026-0881',
+          roll_number: '2026-MPC-001',
+          branch_code: 'MPC',
+          branch_name: 'MPC (Mathematics, Physics, Chemistry)',
+          section_name: 'Section A',
+          year_name: '1st Year',
+          academic_year_name: '2026–2027',
+        },
+      ];
+    }
+
+    const userRole = (user?.role || '').toLowerCase();
+    const userId = user?.id || user?.userId;
+    const userEmail = (user?.email || '').toLowerCase();
+    const studentCode = user?.studentId || null;
+
+    const baseSelect = `
+      SELECT DISTINCT sp.id, sp.admission_number, sp.roll_number, sp.first_name, sp.last_name,
+             sp.profile_photo_url, sp.primary_phone, sp.college_email,
+             b.name as branch_name, b.code as branch_code,
+             sec.name as section_name, y.name as year_name, ay.name as academic_year_name,
+             COALESCE(sfa.total_fee, 0) as total_fee,
+             COALESCE(sfa.net_payable, 0) as net_payable,
+             COALESCE(sfa.total_paid, 0) as total_paid,
+             COALESCE(sfa.balance_due, 0) as balance_due,
+             COALESCE(sfa.payment_status, 'unpaid') as payment_status
+      FROM student_profiles sp
+      LEFT JOIN student_enrollments se ON se.student_id = sp.id AND se.status = 'active'
+      LEFT JOIN branches b ON se.branch_id = b.id
+      LEFT JOIN sections sec ON se.section_id = sec.id
+      LEFT JOIN years y ON se.year_id = y.id
+      LEFT JOIN academic_years ay ON se.academic_year_id = ay.id
+      LEFT JOIN student_fee_accounts sfa ON sfa.student_id = sp.id
+    `;
+
+    if (userRole === 'student') {
+      const res = await query(
+        `${baseSelect}
+         WHERE sp.user_id = $1::uuid OR LOWER(sp.college_email) = $2 OR ($3::text IS NOT NULL AND (sp.admission_number = $3 OR sp.roll_number = $3))
+         ORDER BY sp.admission_number ASC LIMIT 5`,
+        [userId || null, userEmail, studentCode]
+      ).catch(() => ({ rows: [] }));
+      if (res.rows.length > 0) return res.rows;
+    }
+
+    if (userRole === 'parent') {
+      const linkedRes = await query(
+        `${baseSelect}
+         JOIN parent_student_links psl ON psl.student_id = sp.id
+         JOIN parent_profiles pp ON psl.parent_id = pp.id
+         WHERE pp.user_id = $1::uuid OR LOWER(pp.email) = $2
+         ORDER BY sp.admission_number ASC`,
+        [userId || null, userEmail]
+      ).catch(() => ({ rows: [] }));
+      if (linkedRes.rows.length > 0) return linkedRes.rows;
+    }
+
+    // Admin / Accountant / Fallback when parent or demo student is not yet explicitly linked
+    const fallbackRes = await query(
+      `${baseSelect} ORDER BY sp.admission_number ASC LIMIT 10`
+    );
+    return fallbackRes.rows;
+  }
+
+  static async getPaymentGatewayConfig() {
+    const razorpayKeyId = process.env.RAZORPAY_KEY_ID || '';
+    const razorpaySecret = process.env.RAZORPAY_KEY_SECRET || '';
+    const isLive = Boolean(razorpayKeyId && razorpaySecret && !razorpayKeyId.includes('placeholder'));
+
+    let college = {
+      name: 'Apex Intermediate & Degree College',
+      code: '24018',
+      phone: '+91 98765-43210',
+      email: 'support@collegeportal.edu',
+      address: '',
+      logo_url: '',
+      upi_id: 'college.fees@sbi',
+      bank_name: 'State Bank of India',
+      account_number: '38920194821',
+      ifsc: 'SBIN0001234',
+    };
+
+    if (isConfigured()) {
+      try {
+        const csRes = await query('SELECT college_name, code, logo_url, address, phone, email FROM college_settings ORDER BY id ASC LIMIT 1');
+        if (csRes.rows[0]) {
+          college = {
+            ...college,
+            name: csRes.rows[0].college_name || college.name,
+            code: csRes.rows[0].code || college.code,
+            logo_url: csRes.rows[0].logo_url || '',
+            address: csRes.rows[0].address || '',
+            phone: csRes.rows[0].phone || college.phone,
+            email: csRes.rows[0].email || college.email,
+          };
+        }
+        const lpRes = await query('SELECT college_name, logo_url, support_phone, support_email FROM login_portal_settings ORDER BY id ASC LIMIT 1');
+        if (lpRes.rows[0]) {
+          college.name = lpRes.rows[0].college_name || college.name;
+          college.logo_url = lpRes.rows[0].logo_url || college.logo_url;
+          college.phone = lpRes.rows[0].support_phone || college.phone;
+          college.email = lpRes.rows[0].support_email || college.email;
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+
+    return {
+      gateway: 'razorpay',
+      gatewayLive: isLive,
+      key: isLive ? razorpayKeyId : null,
+      supportedMethods: [
+        { id: 'upi', label: 'UPI (GPay, PhonePe, Paytm, BHIM)', enabled: true },
+        { id: 'card', label: 'Debit / Credit Card', enabled: true },
+        { id: 'netbanking', label: 'Net Banking', enabled: true },
+        { id: 'wallet', label: 'Supported Wallets', enabled: true },
+      ],
+      partialPaymentAllowed: true,
+      minPaymentAmount: 100,
+      offlineProofAllowed: true,
+      college,
+    };
+  }
+
+  static async getAllTransactions({
+    search = '',
+    status = 'all',
+    method = 'all',
+    fromDate = '',
+    toDate = '',
+    limit = 50,
+    offset = 0,
+  } = {}) {
+    if (!isConfigured()) {
+      return { transactions: [], total: 0 };
+    }
+
+    let sql = `
+      SELECT p.id, p.payment_number, p.receipt_number, p.amount, p.payment_method, p.payment_mode,
+             p.transaction_date, p.transaction_reference, p.razorpay_payment_id, p.status,
+             p.verification_status, p.notes,
+             sp.id as student_id, sp.first_name, sp.last_name, sp.admission_number, sp.roll_number,
+             b.code as branch_code, sec.name as section_name,
+             u.email as verified_by_email
+      FROM payments p
+      JOIN student_profiles sp ON p.student_id = sp.id
+      LEFT JOIN student_enrollments se ON se.student_id = sp.id AND se.status = 'active'
+      LEFT JOIN branches b ON se.branch_id = b.id
+      LEFT JOIN sections sec ON se.section_id = sec.id
+      LEFT JOIN users u ON p.verified_by = u.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (status && status !== 'all') {
+      params.push(status);
+      sql += ` AND (p.status = $${params.length} OR p.verification_status = $${params.length})`;
+    }
+    if (method && method !== 'all') {
+      params.push(method);
+      sql += ` AND (p.payment_method = $${params.length} OR p.payment_mode = $${params.length})`;
+    }
+    if (fromDate) {
+      params.push(fromDate);
+      sql += ` AND DATE(p.transaction_date) >= $${params.length}`;
+    }
+    if (toDate) {
+      params.push(toDate);
+      sql += ` AND DATE(p.transaction_date) <= $${params.length}`;
+    }
+    if (search && search.trim()) {
+      params.push(`%${search.trim()}%`);
+      sql += ` AND (sp.first_name ILIKE $${params.length} OR sp.last_name ILIKE $${params.length} OR sp.admission_number ILIKE $${params.length} OR sp.roll_number ILIKE $${params.length} OR p.receipt_number ILIKE $${params.length} OR p.transaction_reference ILIKE $${params.length})`;
+    }
+
+    sql += ' ORDER BY p.transaction_date DESC';
+    params.push(Number(limit) || 50, Number(offset) || 0);
+    sql += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+
+    const res = await query(sql, params);
+    return { transactions: res.rows, total: res.rows.length };
+  }
+
+  static async getFinancialReports() {
+    if (!isConfigured()) {
+      return {
+        dailyCollection: [],
+        sectionCollection: [],
+        categoryTotals: [],
+        pendingDues: [],
+      };
+    }
+
+    const dailyRes = await query(`
+      SELECT DATE(transaction_date) as date,
+             COUNT(*) as tx_count,
+             COALESCE(SUM(amount), 0) as total_amount,
+             COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN amount ELSE 0 END), 0) as cash_amount,
+             COALESCE(SUM(CASE WHEN payment_method != 'cash' THEN amount ELSE 0 END), 0) as digital_amount
+      FROM payments
+      WHERE verification_status = 'verified'
+      GROUP BY DATE(transaction_date)
+      ORDER BY date DESC
+      LIMIT 30
+    `);
+
+    const sectionRes = await query(`
+      SELECT COALESCE(b.code, 'General') as branch_code,
+             COALESCE(sec.name, 'All Sections') as section_name,
+             COUNT(DISTINCT sfa.student_id) as student_count,
+             COALESCE(SUM(sfa.net_payable), 0) as total_assigned,
+             COALESCE(SUM(sfa.total_paid), 0) as total_collected,
+             COALESCE(SUM(sfa.balance_due), 0) as total_pending
+      FROM student_fee_accounts sfa
+      JOIN student_profiles sp ON sfa.student_id = sp.id
+      LEFT JOIN student_enrollments se ON se.student_id = sp.id AND se.status = 'active'
+      LEFT JOIN branches b ON se.branch_id = b.id
+      LEFT JOIN sections sec ON se.section_id = sec.id
+      GROUP BY b.code, sec.name
+      ORDER BY total_collected DESC
+    `);
+
+    const categoryRes = await query(`
+      SELECT fh.id, fh.name as category_name, fh.code as category_code,
+             COUNT(DISTINCT sfc.student_fee_account_id) as student_count,
+             COALESCE(SUM(sfc.net_amount), 0) as total_assigned,
+             COALESCE(SUM(sfc.paid_amount), 0) as total_collected,
+             COALESCE(SUM(sfc.balance_amount), 0) as total_pending
+      FROM student_fee_charges sfc
+      JOIN fee_heads fh ON sfc.fee_head_id = fh.id
+      GROUP BY fh.id, fh.name, fh.code
+      ORDER BY total_assigned DESC
+    `);
+
+    const pendingDuesRes = await query(`
+      SELECT sp.id as student_id, sp.first_name, sp.last_name, sp.admission_number, sp.roll_number, sp.primary_phone,
+             b.code as branch_code, sec.name as section_name,
+             sfa.net_payable, sfa.total_paid, sfa.balance_due, sfa.payment_status
+      FROM student_fee_accounts sfa
+      JOIN student_profiles sp ON sfa.student_id = sp.id
+      LEFT JOIN student_enrollments se ON se.student_id = sp.id AND se.status = 'active'
+      LEFT JOIN branches b ON se.branch_id = b.id
+      LEFT JOIN sections sec ON se.section_id = sec.id
+      WHERE sfa.balance_due > 0
+      ORDER BY sfa.balance_due DESC
+      LIMIT 50
+    `);
+
+    return {
+      dailyCollection: dailyRes.rows,
+      sectionCollection: sectionRes.rows,
+      categoryTotals: categoryRes.rows,
+      pendingDues: pendingDuesRes.rows,
+    };
   }
 }
 

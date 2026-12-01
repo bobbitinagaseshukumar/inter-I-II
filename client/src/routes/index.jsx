@@ -94,11 +94,14 @@ export const AppRouter = () => {
           <Route element={<DashboardLayout role="principal" />}>
             <Route path="/dashboard" element={<SuperAdminDashboard />} />
             <Route path="/dashboard/principal" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard/principal/fees" element={<FeeManagementPage />} />
             <Route path="/dashboard/principal/*" element={<SuperAdminDashboard />} />
           </Route>
 
           <Route element={<DashboardLayout role="student" />}>
             <Route path="/dashboard/student" element={<StudentLearningPortal />} />
+            <Route path="/dashboard/student/fees" element={<ParentFeePortal />} />
+            <Route path="/student/fees" element={<ParentFeePortal />} />
             <Route path="/student/learning-portal" element={<StudentLearningPortal />} />
             <Route path="/student/timetable" element={<StudentLearningPortal />} />
             <Route path="/student/homework" element={<StudentLearningPortal />} />
@@ -125,6 +128,7 @@ export const AppRouter = () => {
             <Route path="/accountant/dashboard" element={<AccountantDashboard />} />
             <Route path="/accountant/fees" element={<AccountantDashboard />} />
             <Route path="/dashboard/accountant" element={<AccountantDashboard />} />
+            <Route path="/dashboard/accountant/*" element={<AccountantDashboard />} />
             <Route path="/accountant/*" element={<AccountantDashboard />} />
           </Route>
 

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Calendar, Clock, BookOpen, FileCheck, Bookmark, Download,
   CheckCircle2, AlertTriangle, Eye, Send, Upload, Star,
-  Search, Filter, ChevronRight, MapPin, User, FileText, X, RefreshCw
+  Search, Filter, ChevronRight, MapPin, User, FileText, X, RefreshCw, CreditCard
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useToast } from '../../hooks';
@@ -142,13 +143,22 @@ export default function StudentLearningPortal() {
             </p>
           </div>
 
-          <button
-            onClick={fetchActiveData}
-            className="self-start md:self-auto inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-sm"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2 self-start md:self-auto">
+            <Link
+              to="/dashboard/student/fees"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Fee Management & Receipts</span>
+            </Link>
+            <button
+              onClick={fetchActiveData}
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-sm"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Tab Navigation */}

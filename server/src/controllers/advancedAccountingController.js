@@ -400,6 +400,58 @@ export const advancedAccountingController = {
       next(err);
     }
   },
+
+  async getMyStudentsForFee(req, res, next) {
+    try {
+      const students = await AdvancedAccountingService.getMyStudentsForFee(req.user);
+      res.json({
+        success: true,
+        statusCode: 200,
+        data: { students },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getPaymentGatewayConfig(req, res, next) {
+    try {
+      const config = await AdvancedAccountingService.getPaymentGatewayConfig();
+      res.json({
+        success: true,
+        statusCode: 200,
+        data: config,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getAllTransactions(req, res, next) {
+    try {
+      const data = await AdvancedAccountingService.getAllTransactions(req.query);
+      res.json({
+        success: true,
+        statusCode: 200,
+        data,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getFinancialReports(req, res, next) {
+    try {
+      const data = await AdvancedAccountingService.getFinancialReports();
+      res.json({
+        success: true,
+        statusCode: 200,
+        data,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
 };
 
 export default advancedAccountingController;
