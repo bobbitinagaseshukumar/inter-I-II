@@ -101,17 +101,21 @@ export const dashboardNavigations = {
       group: 'Supreme Governance',
       items: [
         { label: 'Chairman Command Desk', path: '/dashboard/chairman', icon: Shield },
-        { label: 'Website & Branding Settings', path: '/dashboard/chairman', icon: Settings },
-        { label: 'Security & Audit Logs', path: '/dashboard/chairman', icon: FileCheck },
+        { label: 'Admissions Control', path: '/dashboard/chairman/admissions', icon: UserCheck },
+        { label: 'Financial Control', path: '/dashboard/chairman/financial-control', icon: Building },
+        { label: 'Fee Governance', path: '/dashboard/chairman/fees', icon: DollarSign },
+        { label: 'Website & Branding Settings', path: '/dashboard/chairman/settings', icon: Settings },
+        { label: 'Security & Audit Logs', path: '/dashboard/chairman/audit', icon: FileCheck },
       ],
     },
     {
       group: 'Institutional Authority',
       items: [
-        { label: 'User Accounts Governance', path: '/dashboard/chairman', icon: Users },
-        { label: 'Reviews Moderation', path: '/dashboard/chairman', icon: MessageSquare },
-        { label: 'Admissions Control', path: '/admissions', icon: UserCheck },
-        { label: 'Fee Structures', path: '/fees', icon: DollarSign },
+        { label: 'Faculty & Students', path: '/dashboard/chairman/registrations', icon: Layers },
+        { label: 'Publications Hub', path: '/dashboard/chairman/publications', icon: Bell },
+        { label: '3D Login Portal Design', path: '/dashboard/chairman/portal-design', icon: GraduationCap },
+        { label: 'User Accounts Governance', path: '/dashboard/chairman/accounts', icon: Users },
+        { label: 'Reviews Moderation', path: '/dashboard/chairman/reviews', icon: MessageSquare },
       ],
     },
   ],
@@ -201,7 +205,7 @@ export const dashboardNavigations = {
       items: [
         { label: 'Homework Assignments', path: '/dashboard/faculty/homework', icon: FileText },
         { label: 'Study Resources', path: '/dashboard/faculty/materials', icon: FolderOpen },
-        { label: 'Library & E-Resources', path: '/library', icon: BookMarked },
+        { label: 'Library & E-Resources', path: '/dashboard/faculty/library', icon: BookMarked },
       ],
     },
   ],
@@ -220,7 +224,7 @@ export const dashboardNavigations = {
     {
       group: 'Services & Fees',
       items: [
-        { label: 'Library Self-Service', path: '/library', icon: BookMarked },
+        { label: 'Library Self-Service', path: '/dashboard/student/library', icon: BookMarked },
         { label: 'Fee Dues & Receipts', path: '/dashboard/student/fees', icon: CreditCard },
         { label: 'Study Materials', path: '/dashboard/student/materials', icon: BookOpen },
         { label: 'File Grievance', path: '/dashboard/student/complaints', icon: MessageSquare },

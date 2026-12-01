@@ -34,6 +34,10 @@ const LibraryManagementPage = lazy(() => import('../pages/library/LibraryManagem
 const SuperAdminDashboard = lazy(() => import('../pages/superadmin/SuperAdminDashboard'));
 const AccountantDashboard = lazy(() => import('../pages/accountant/AccountantDashboard'));
 const ParentFeePortal = lazy(() => import('../pages/parent/ParentFeePortal'));
+const StudentDashboard = lazy(() => import('../pages/dashboard/StudentDashboard'));
+const ParentDashboard = lazy(() => import('../pages/dashboard/ParentDashboard'));
+const FacultyDashboard = lazy(() => import('../pages/dashboard/FacultyDashboard'));
+const PortalExtrasPage = lazy(() => import('../pages/common/PortalExtrasPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
@@ -53,6 +57,30 @@ export const AppRouter = () => {
             <Route path="/branches" element={<HomePage />} />
             <Route path="/facilities" element={<HomePage />} />
             <Route path="/contact" element={<HomePage />} />
+            <Route
+              path={ROUTES.ADMISSIONS}
+              element={
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                  <AdmissionManagementPage />
+                </div>
+              }
+            />
+            <Route
+              path={ROUTES.LIBRARY}
+              element={
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                  <LibraryManagementPage />
+                </div>
+              }
+            />
+            <Route
+              path="/grievance"
+              element={
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                  <PortalExtrasPage mode="student-complaints" />
+                </div>
+              }
+            />
           </Route>
 
           {/* Development Dashboard (Developer Diagnostics & Lab Previews) */}
@@ -72,55 +100,89 @@ export const AppRouter = () => {
             <Route path={ROUTES.MARKS} element={<MarksManagementPage />} />
             <Route path={ROUTES.EXAMINATIONS} element={<ExaminationManagementPage />} />
             <Route path={ROUTES.FEES} element={<FeeManagementPage />} />
-            <Route path={ROUTES.ADMISSIONS} element={<AdmissionManagementPage />} />
             <Route path={ROUTES.STUDENTS} element={<StudentManagementPage />} />
             <Route path={ROUTES.ACADEMICS} element={<AcademicManagementPage />} />
-            <Route path={ROUTES.LIBRARY} element={<LibraryManagementPage />} />
             <Route path={ROUTES.ADMIN_LIBRARY} element={<LibraryManagementPage />} />
-            <Route path="/student/library" element={<LibraryManagementPage />} />
-            <Route path="/faculty/library" element={<LibraryManagementPage />} />
             <Route path="/admin/library/*" element={<LibraryManagementPage />} />
           </Route>
 
           {/* Chairman / Super Admin Command Center */}
           <Route element={<DashboardLayout role="chairman" />}>
-            <Route path="/dashboard/chairman" element={<SuperAdminDashboard />} />
-            <Route path="/dashboard/super-admin" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard/chairman" element={<SuperAdminDashboard defaultTab="overview" />} />
+            <Route path="/dashboard/chairman/timetables" element={<TimetableManagementPage />} />
+            <Route path="/dashboard/chairman/documents" element={<AcademicDocumentsPage />} />
+            <Route path="/dashboard/super-admin" element={<SuperAdminDashboard defaultTab="overview" />} />
             <Route path="/dashboard/chairman/*" element={<SuperAdminDashboard />} />
             <Route path="/dashboard/super-admin/*" element={<SuperAdminDashboard />} />
           </Route>
 
           {/* Principal Command Center */}
           <Route element={<DashboardLayout role="principal" />}>
-            <Route path="/dashboard" element={<SuperAdminDashboard />} />
-            <Route path="/dashboard/principal" element={<SuperAdminDashboard />} />
+            <Route path="/dashboard" element={<SuperAdminDashboard defaultTab="overview" />} />
+            <Route path="/dashboard/principal" element={<SuperAdminDashboard defaultTab="overview" />} />
+            <Route path="/dashboard/principal/attendance" element={<AttendanceManagementPage defaultTab="daily-overview" />} />
+            <Route path="/dashboard/principal/marks" element={<MarksManagementPage defaultTab="analytics" />} />
             <Route path="/dashboard/principal/fees" element={<FeeManagementPage />} />
+            <Route path="/dashboard/principal/branches" element={<AcademicManagementPage defaultTab="explorer" />} />
+            <Route path="/dashboard/principal/faculty" element={<SuperAdminDashboard defaultTab="registrations" />} />
+            <Route path="/dashboard/principal/students" element={<StudentManagementPage defaultTab="directory" />} />
+            <Route path="/dashboard/principal/admissions" element={<SuperAdminDashboard defaultTab="admissions" />} />
+            <Route path="/dashboard/principal/complaints" element={<PortalExtrasPage mode="principal-complaints" />} />
+            <Route path="/dashboard/principal/announcements" element={<SuperAdminDashboard defaultTab="publications" />} />
+            <Route path="/dashboard/principal/settings" element={<SuperAdminDashboard defaultTab="settings" />} />
+            <Route path="/dashboard/principal/timetables" element={<TimetableManagementPage />} />
+            <Route path="/dashboard/principal/documents" element={<AcademicDocumentsPage />} />
             <Route path="/dashboard/principal/*" element={<SuperAdminDashboard />} />
           </Route>
 
+          {/* Student Portal */}
           <Route element={<DashboardLayout role="student" />}>
-            <Route path="/dashboard/student" element={<StudentLearningPortal />} />
+            <Route path="/dashboard/student" element={<StudentDashboard />} />
+            <Route path="/dashboard/student/attendance" element={<AttendanceManagementPage defaultTab="student-portal" />} />
+            <Route path="/dashboard/student/marks" element={<MarksManagementPage defaultTab="student-results" />} />
             <Route path="/dashboard/student/fees" element={<ParentFeePortal />} />
             <Route path="/student/fees" element={<ParentFeePortal />} />
-            <Route path="/student/learning-portal" element={<StudentLearningPortal />} />
-            <Route path="/student/timetable" element={<StudentLearningPortal />} />
-            <Route path="/student/homework" element={<StudentLearningPortal />} />
-            <Route path="/student/answer-sheets" element={<StudentLearningPortal />} />
-            <Route path="/dashboard/student/*" element={<StudentLearningPortal />} />
+            <Route path="/student/learning-portal" element={<StudentLearningPortal defaultTab="timetable" />} />
+            <Route path="/dashboard/student/timetable" element={<StudentLearningPortal defaultTab="timetable" />} />
+            <Route path="/student/timetable" element={<StudentLearningPortal defaultTab="timetable" />} />
+            <Route path="/dashboard/student/homework" element={<StudentLearningPortal defaultTab="homework" />} />
+            <Route path="/student/homework" element={<StudentLearningPortal defaultTab="homework" />} />
+            <Route path="/dashboard/student/answersheets" element={<StudentLearningPortal defaultTab="answersheets" />} />
+            <Route path="/student/answer-sheets" element={<StudentLearningPortal defaultTab="answersheets" />} />
+            <Route path="/dashboard/student/questionpapers" element={<StudentLearningPortal defaultTab="questionpapers" />} />
+            <Route path="/dashboard/student/materials" element={<StudentLearningPortal defaultTab="materials" />} />
+            <Route path="/dashboard/student/library" element={<LibraryManagementPage defaultPerspective="student" />} />
+            <Route path="/student/library" element={<LibraryManagementPage defaultPerspective="student" />} />
+            <Route path="/dashboard/student/complaints" element={<PortalExtrasPage mode="student-complaints" />} />
+            <Route path="/dashboard/student/*" element={<StudentDashboard />} />
           </Route>
 
+          {/* Faculty Portal */}
           <Route element={<DashboardLayout role="faculty" />}>
-            <Route path="/dashboard/faculty" element={<FacultyHomeworkPage />} />
+            <Route path="/dashboard/faculty" element={<FacultyDashboard />} />
+            <Route path="/dashboard/faculty/attendance" element={<AttendanceManagementPage defaultTab="faculty-entry" />} />
+            <Route path="/dashboard/faculty/marks" element={<MarksManagementPage defaultTab="faculty-entry" />} />
+            <Route path="/dashboard/faculty/timetable" element={<TimetableManagementPage defaultTab="grid" />} />
+            <Route path="/faculty/timetable" element={<TimetableManagementPage defaultTab="grid" />} />
+            <Route path="/dashboard/faculty/homework" element={<FacultyHomeworkPage />} />
             <Route path="/faculty/homework" element={<FacultyHomeworkPage />} />
-            <Route path="/faculty/timetable" element={<TimetableManagementPage />} />
-            <Route path="/faculty/documents" element={<AcademicDocumentsPage />} />
-            <Route path="/dashboard/faculty/*" element={<FacultyHomeworkPage />} />
+            <Route path="/dashboard/faculty/materials" element={<AcademicDocumentsPage defaultTab="materials" />} />
+            <Route path="/faculty/documents" element={<AcademicDocumentsPage defaultTab="answer-sheets" />} />
+            <Route path="/dashboard/faculty/library" element={<LibraryManagementPage defaultPerspective="faculty" />} />
+            <Route path="/faculty/library" element={<LibraryManagementPage defaultPerspective="faculty" />} />
+            <Route path="/dashboard/faculty/*" element={<FacultyDashboard />} />
           </Route>
 
+          {/* Parent Portal */}
           <Route element={<DashboardLayout role="parent" />}>
-            <Route path="/dashboard/parent" element={<ParentFeePortal />} />
+            <Route path="/dashboard/parent" element={<ParentDashboard />} />
+            <Route path="/dashboard/parent/attendance" element={<AttendanceManagementPage defaultTab="student-portal" />} />
+            <Route path="/dashboard/parent/marks" element={<MarksManagementPage defaultTab="student-results" />} />
+            <Route path="/dashboard/parent/fees" element={<ParentFeePortal />} />
             <Route path="/parent/fees" element={<ParentFeePortal />} />
-            <Route path="/dashboard/parent/*" element={<ParentFeePortal />} />
+            <Route path="/dashboard/parent/remarks" element={<PortalExtrasPage mode="parent-remarks" />} />
+            <Route path="/dashboard/parent/announcements" element={<PortalExtrasPage mode="parent-announcements" />} />
+            <Route path="/dashboard/parent/*" element={<ParentDashboard />} />
           </Route>
 
           <Route element={<DashboardLayout role="accountant" />}>

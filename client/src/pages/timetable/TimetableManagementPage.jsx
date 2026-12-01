@@ -17,12 +17,16 @@ const DAYS_OF_WEEK = [
   { id: 6, name: 'Saturday', short: 'Sat' },
 ];
 
-export default function TimetableManagementPage() {
+export default function TimetableManagementPage({ defaultTab = 'grid' }) {
   const toast = useToast();
 
   // Navigation Tabs
   // 'grid' | 'generator' | 'periods' | 'requirements' | 'versions'
-  const [activeTab, setActiveTab] = useState('grid');
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
 
   // Loading States
   const [loading, setLoading] = useState(false);

@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   GraduationCap,
   ArrowRight,
@@ -61,6 +61,28 @@ export const HomePage = () => {
     achievements: [],
     calendar: [],
   });
+  const location = useLocation();
+
+  // Scroll smoothly to target section when route (/about, /branches, /facilities, /contact) or hash changes
+  useEffect(() => {
+    const pathToSection = {
+      '/about': 'about',
+      '/branches': 'programs',
+      '/facilities': 'facilities',
+      '/contact': 'contact',
+    };
+    const hashId = location.hash ? location.hash.replace('#', '') : '';
+    const targetId = hashId || pathToSection[location.pathname];
+    if (targetId) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [location.pathname, location.hash]);
 
   useEffect(() => {
     const fetchLiveContent = async () => {
@@ -261,7 +283,12 @@ export const HomePage = () => {
                   </Button>
                 </Link>
 
-                <a href="#about">
+                <button
+                  type="button"
+                  onClick={() => {
+                    document.getElementById('about')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
                   <Button
                     size="lg"
                     variant="secondary"
@@ -269,7 +296,7 @@ export const HomePage = () => {
                   >
                     <span>Discover Our Campus</span>
                   </Button>
-                </a>
+                </button>
               </div>
 
               {/* Key Value Points */}
@@ -429,7 +456,7 @@ export const HomePage = () => {
       {/* =========================================================================
           SECTION 03: ABOUT OUR INSTITUTION — EDITORIAL WHITE UI
           ========================================================================= */}
-      <section id="about" className="py-20 lg:py-24 bg-white border-b border-[#E8EAED]">
+      <section id="about" className="scroll-mt-20 py-20 lg:py-24 bg-white border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             {/* Left Image */}
@@ -504,7 +531,7 @@ export const HomePage = () => {
       {/* =========================================================================
           SECTION 04: ACADEMIC PROGRAMS — WHITE CARD DESIGN
           ========================================================================= */}
-      <section id="programs" className="py-20 bg-white border-b border-[#E8EAED]">
+      <section id="programs" className="scroll-mt-20 py-20 bg-white border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
@@ -579,7 +606,7 @@ export const HomePage = () => {
       {/* =========================================================================
           SECTION 05: WHY CHOOSE US — LIGHT GRAY SECTION (#F7F8FA)
           ========================================================================= */}
-      <section id="why-choose" className="py-20 lg:py-24 bg-[#F7F8FA] border-b border-[#E8EAED]">
+      <section id="why-choose" className="scroll-mt-20 py-20 lg:py-24 bg-[#F7F8FA] border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
             {/* Left Pillar */}
@@ -655,7 +682,7 @@ export const HomePage = () => {
       {/* =========================================================================
           SECTION 06: CAMPUS FACILITIES — EDITORIAL IMAGE GRID
           ========================================================================= */}
-      <section id="facilities" className="py-20 bg-white border-b border-[#E8EAED]">
+      <section id="facilities" className="scroll-mt-20 py-20 bg-white border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
             <div>
@@ -791,7 +818,7 @@ export const HomePage = () => {
       {/* =========================================================================
           SECTION 08: LIVE COLLEGE PUBLICATIONS & DISPATCHES (DYNAMIC DATABASE BACKED)
           ========================================================================= */}
-      <section id="news" className="py-20 bg-white border-b border-[#E8EAED]">
+      <section id="news" className="scroll-mt-20 py-20 bg-white border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
             <div>
@@ -1136,7 +1163,7 @@ export const HomePage = () => {
       {/* =========================================================================
           SECTION 10: ADMISSIONS CALL TO ACTION — PURE WHITE DESIGN
           ========================================================================= */}
-      <section id="admissions-cta" className="py-20 bg-white border-b border-[#E8EAED]">
+      <section id="admissions-cta" className="scroll-mt-20 py-20 bg-white border-b border-[#E8EAED]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="p-8 sm:p-12 rounded-2xl border border-[#E8EAED] bg-[#F7F8FA]">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -1187,7 +1214,7 @@ export const HomePage = () => {
       {/* =========================================================================
           SECTION 11: CONTACT & CAMPUS VISIT — WHITE & LIGHT GRAY
           ========================================================================= */}
-      <section id="contact" className="py-20 bg-white">
+      <section id="contact" className="scroll-mt-20 py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-xl mx-auto mb-12">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
@@ -1339,7 +1366,7 @@ export const HomePage = () => {
           LIVE PUBLICATION & CIRCULAR READER MODAL
           ========================================================================= */}
       {selectedPublication && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[1600] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-xs z-10">
               <div className="flex items-center gap-2">

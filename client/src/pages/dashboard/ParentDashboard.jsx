@@ -1,6 +1,16 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Users, CalendarCheck, Award, CreditCard, CheckCircle2, Phone, ShieldCheck } from 'lucide-react';
+import {
+  CalendarCheck,
+  Award,
+  CreditCard,
+  Phone,
+  ShieldCheck,
+  ArrowRight,
+  MessageSquare,
+  Bell,
+} from 'lucide-react';
 import Card from '../../components/common/Card';
 import Badge from '../../components/common/Badge';
 
@@ -28,67 +38,101 @@ export const ParentDashboard = () => {
         </div>
       </div>
 
-      {/* Child Performance Summary Cards */}
+      {/* Clickable Child Performance Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <Card className="border-l-4 border-l-emerald-500">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-semibold uppercase">Ward Attendance</p>
-              <h3 className="text-3xl font-extrabold text-emerald-600 mt-1">92.4%</h3>
-              <p className="text-xs text-emerald-700 font-medium mt-1">Present Today • Verified</p>
+        <Link to="/dashboard/parent/attendance" className="block group">
+          <Card className="border-l-4 border-l-emerald-500 hover:shadow-md transition-shadow h-full">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Ward Attendance</p>
+                <h3 className="text-3xl font-extrabold text-emerald-600 mt-1">92.4%</h3>
+                <p className="text-xs text-emerald-700 font-medium mt-1 flex items-center gap-1">
+                  <span>Open Attendance History</span>
+                  <ArrowRight className="w-3 h-3" />
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <CalendarCheck className="w-5 h-5" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CalendarCheck className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </Link>
 
-        <Card className="border-l-4 border-l-indigo-500">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-semibold uppercase">Midterm Exam Score</p>
-              <h3 className="text-3xl font-extrabold text-indigo-600 mt-1">474 / 500</h3>
-              <p className="text-xs text-slate-500 mt-1">Class Rank: 3rd in Section A</p>
+        <Link to="/dashboard/parent/marks" className="block group">
+          <Card className="border-l-4 border-l-indigo-500 hover:shadow-md transition-shadow h-full">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Midterm Exam Score</p>
+                <h3 className="text-3xl font-extrabold text-indigo-600 mt-1">474 / 500</h3>
+                <p className="text-xs text-indigo-700 font-medium mt-1 flex items-center gap-1">
+                  <span>View Full Performance Report</span>
+                  <ArrowRight className="w-3 h-3" />
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <Award className="w-5 h-5" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <Award className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </Link>
 
-        <Card className="border-l-4 border-l-amber-500">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-slate-500 font-semibold uppercase">Annual Fee Ledger</p>
-              <h3 className="text-3xl font-extrabold text-slate-900 mt-1">Cleared</h3>
-              <p className="text-xs text-emerald-600 font-medium mt-1">Receipt #RCP-2026-8821 Generated</p>
+        <Link to="/dashboard/parent/fees" className="block group">
+          <Card className="border-l-4 border-l-amber-500 hover:shadow-md transition-shadow h-full">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-slate-500 font-semibold uppercase">Online Fee Ledger</p>
+                <h3 className="text-3xl font-extrabold text-slate-900 mt-1">Pay / Dues</h3>
+                <p className="text-xs text-amber-700 font-medium mt-1 flex items-center gap-1">
+                  <span>Manage Payments & Receipts</span>
+                  <ArrowRight className="w-3 h-3" />
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <CreditCard className="w-5 h-5" />
+              </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <CreditCard className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </Link>
       </div>
 
-      {/* Direct Contact with Principal & Class Teacher */}
-      <Card title="Institutional Direct Support" subtitle="Official channels for parent inquiries">
+      {/* Direct Contact & Parent Sections */}
+      <Card title="Communication & Institutional Updates" subtitle="Direct channels for parent inquiries, teacher remarks & campus circulars">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-            <p className="font-bold text-slate-800 text-sm">Class Teacher: Prof. K. Satyanarayana</p>
-            <p className="text-slate-500 mt-1">Senior Lecturer in Mathematics</p>
+          <Link
+            to="/dashboard/parent/remarks"
+            className="p-4 bg-slate-50 hover:bg-blue-50/40 rounded-xl border border-slate-200 hover:border-blue-300 transition-colors block"
+          >
+            <div className="flex items-center justify-between">
+              <p className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                <MessageSquare className="w-4 h-4 text-indigo-600" />
+                Teacher & Counselor Remarks
+              </p>
+              <ArrowRight className="w-4 h-4 text-slate-400" />
+            </div>
+            <p className="text-slate-500 mt-1">Prof. K. Satyanarayana • Senior Lecturer in Mathematics</p>
             <p className="text-indigo-600 font-medium mt-2 flex items-center">
               <Phone className="w-3.5 h-3.5 mr-1" />
-              <span>Office Hours: 04:30 PM - 05:30 PM Weekdays</span>
+              <span>View feedback & PTM schedule</span>
             </p>
-          </div>
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-            <p className="font-bold text-slate-800 text-sm">Principal's Grievance Cell</p>
-            <p className="text-slate-500 mt-1">Direct escalation of academic or facility issues</p>
+          </Link>
+
+          <Link
+            to="/dashboard/parent/announcements"
+            className="p-4 bg-slate-50 hover:bg-emerald-50/40 rounded-xl border border-slate-200 hover:border-emerald-300 transition-colors block"
+          >
+            <div className="flex items-center justify-between">
+              <p className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                <Bell className="w-4 h-4 text-emerald-600" />
+                Official College Announcements
+              </p>
+              <ArrowRight className="w-4 h-4 text-slate-400" />
+            </div>
+            <p className="text-slate-500 mt-1">Live examination circulars, holidays & parent notices</p>
             <p className="text-emerald-600 font-medium mt-2 flex items-center">
               <ShieldCheck className="w-3.5 h-3.5 mr-1" />
-              <span>Direct confidential ticket response within 24 hours</span>
+              <span>Browse latest circulars</span>
             </p>
-          </div>
+          </Link>
         </div>
       </Card>
     </div>

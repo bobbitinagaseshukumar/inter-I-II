@@ -3,7 +3,7 @@
  * Module 08: Centralized Academic Organization, Hierarchical Explorer, Curriculum & Workloads
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Layers,
   Calendar,
@@ -39,8 +39,12 @@ import {
   Tabs,
 } from '../../components/ui';
 
-export default function AcademicManagementPage() {
-  const [activeTab, setActiveTab] = useState('explorer');
+export default function AcademicManagementPage({ defaultTab = 'explorer' }) {
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
   const [rolePerspective, setRolePerspective] = useState('admin'); // 'admin', 'coordinator', 'branch_head', 'faculty'
   const [searchQuery, setSearchQuery] = useState('');
   const [notification, setNotification] = useState(null);

@@ -8,11 +8,15 @@ import {
 import apiClient from '../../api/client';
 import { useToast } from '../../hooks';
 
-export default function AcademicDocumentsPage() {
+export default function AcademicDocumentsPage({ defaultTab = 'answer-sheets' }) {
   const toast = useToast();
 
   // Tabs: 'answer-sheets' | 'question-papers' | 'materials' | 'audit-logs'
-  const [activeTab, setActiveTab] = useState('answer-sheets');
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
   const [loading, setLoading] = useState(false);
 
   // Core Data

@@ -5,7 +5,7 @@
  *            ID Cards, Certificates, Bulk Import & Auditing
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Users,
   UserCheck,
@@ -53,8 +53,12 @@ import {
 } from '../../components/ui';
 import { PageHeader } from '../../components/common';
 
-export default function StudentManagementPage() {
-  const [activeTab, setActiveTab] = useState('directory');
+export default function StudentManagementPage({ defaultTab = 'directory' }) {
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
   const [rolePerspective, setRolePerspective] = useState('admin'); // 'admin', 'student_admin', 'student', 'parent'
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('ALL');

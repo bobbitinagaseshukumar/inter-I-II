@@ -32,11 +32,15 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../hooks';
 import apiClient from '../../api/client';
 
-export default function AttendanceManagementPage() {
+export default function AttendanceManagementPage({ defaultTab = 'faculty-entry' }) {
   const toast = useToast();
 
   // Navigation Tabs: 'faculty-entry' | 'daily-overview' | 'student-portal' | 'shortage' | 'leaves-corrections' | 'excel'
-  const [activeTab, setActiveTab] = useState('faculty-entry');
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
 
   // Scope state
   const [selectedStream, setSelectedStream] = useState('MPC');

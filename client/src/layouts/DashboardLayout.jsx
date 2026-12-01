@@ -62,6 +62,7 @@ export const DashboardLayout = ({
           breadcrumbs={breadcrumbs}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           currentUser={activeUser}
+          role={role}
           onLogout={handleLogout}
         />
 

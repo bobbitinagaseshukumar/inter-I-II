@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Wallet,
   CreditCard,
@@ -31,9 +32,43 @@ import { FeeReceiptModal } from '../../components/fees/FeeReceiptModal';
  * Covers financial overview, verification queue, cash collection, student accounts,
  * fee categories, reports, cash register, and official receipt management.
  */
-export const AccountantDashboard = () => {
-  const [activeTab, setActiveTab] = useState('verification'); // 'verification', 'cash', 'transactions', 'students', 'categories', 'reports'
+const ACCOUNTANT_SLUG_TO_TAB = {
+  '': 'verification',
+  dashboard: 'verification',
+  fees: 'verification',
+  collect: 'cash',
+  dues: 'students',
+  reconciliation: 'transactions',
+  reports: 'reports',
+  categories: 'categories',
+};
+
+const ACCOUNTANT_TAB_TO_ROUTE = {
+  verification: '/dashboard/accountant',
+  cash: '/dashboard/accountant/collect',
+  students: '/dashboard/accountant/dues',
+  transactions: '/dashboard/accountant/reconciliation',
+  reports: '/dashboard/accountant/reports',
+  categories: '/dashboard/accountant/categories',
+};
+
+export const AccountantDashboard = ({ defaultTab = 'verification' }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const resolveAccountantTab = (pathname, fallback) => {
+    const clean = pathname.replace(/\/+$/, '');
+    const segment = clean.split('/').pop() || '';
+    if (clean === '/accountant' || clean === '/dashboard/accountant') return 'verification';
+    return ACCOUNTANT_SLUG_TO_TAB[segment] || fallback;
+  };
+
+  const [activeTab, setActiveTab] = useState(() => resolveAccountantTab(location.pathname, defaultTab));
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setActiveTab(resolveAccountantTab(location.pathname, defaultTab));
+  }, [location.pathname, defaultTab]);
   const [dashboardData, setDashboardData] = useState(null);
   const [chairmanOverview, setChairmanOverview] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -398,7 +433,12 @@ export const AccountantDashboard = () => {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                setActiveTab(tab.id);
+                if (location.pathname.startsWith('/dashboard/accountant') && ACCOUNTANT_TAB_TO_ROUTE[tab.id]) {
+                  navigate(ACCOUNTANT_TAB_TO_ROUTE[tab.id]);
+                }
+              }}
               className={`px-4 py-2.5 border-b-2 whitespace-nowrap transition-colors ${
                 activeTab === tab.id
                   ? 'border-blue-600 text-blue-600'

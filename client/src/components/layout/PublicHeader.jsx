@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
   Menu,
@@ -31,6 +31,44 @@ export const PublicHeader = () => {
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const location = useLocation();
+  const navigate = useNavigate();
+  const academicsRef = useRef(null);
+  const admissionsRef = useRef(null);
+
+  const isHomeRoute = ['/', '/home', '/about', '/branches', '/facilities', '/contact'].includes(location.pathname);
+
+  const scrollToSection = (sectionId) => {
+    setAcademicsOpen(false);
+    setAdmissionsOpen(false);
+    setMobileMenuOpen(false);
+    setSearchModalOpen(false);
+
+    if (isHomeRoute) {
+      const target = document.getElementById(sectionId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (window.location.hash !== `#${sectionId}`) {
+          window.history.replaceState(null, '', `/#${sectionId}`);
+        }
+        return;
+      }
+    }
+    navigate(`/#${sectionId}`);
+  };
+
+  // Close desktop dropdowns when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (academicsRef.current && !academicsRef.current.contains(e.target)) {
+        setAcademicsOpen(false);
+      }
+      if (admissionsRef.current && !admissionsRef.current.contains(e.target)) {
+        setAdmissionsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Sticky border & shadow on scroll
   useEffect(() => {
@@ -70,7 +108,8 @@ export const PublicHeader = () => {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      window.location.href = `/library?search=${encodeURIComponent(searchQuery.trim())}`;
+      setSearchModalOpen(false);
+      navigate(`/library?search=${encodeURIComponent(searchQuery.trim())}`);
     }
   };
 
@@ -127,7 +166,7 @@ export const PublicHeader = () => {
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-18">
+          <div className="flex items-center justify-between h-[72px] sm:h-18">
             {/* Left: College Logo & Name */}
             <Link
               to="/"
@@ -158,38 +197,50 @@ export const PublicHeader = () => {
             >
               <Link
                 to="/"
+                onClick={() => {
+                  setAcademicsOpen(false);
+                  setAdmissionsOpen(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 className="px-3.5 py-2 rounded-md hover:text-[#2563EB] hover:bg-[#F7F8FA] transition-colors"
               >
                 Home
               </Link>
 
-              <a
-                href="#about"
+              <button
+                type="button"
+                onClick={() => scrollToSection('about')}
                 className="px-3.5 py-2 rounded-md hover:text-[#2563EB] hover:bg-[#F7F8FA] transition-colors"
               >
                 About
-              </a>
+              </button>
 
               {/* Academics Dropdown */}
               <div
+                ref={academicsRef}
                 className="relative"
                 onMouseEnter={() => setAcademicsOpen(true)}
                 onMouseLeave={() => setAcademicsOpen(false)}
               >
                 <button
                   type="button"
+                  onClick={() => {
+                    setAdmissionsOpen(false);
+                    setAcademicsOpen((prev) => !prev);
+                  }}
                   className="flex items-center gap-1 px-3.5 py-2 rounded-md hover:text-[#2563EB] hover:bg-[#F7F8FA] transition-colors focus:outline-none"
                   aria-expanded={academicsOpen}
                 >
                   <span>Academics</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#626A73]" />
+                  <ChevronDown className={`w-3.5 h-3.5 text-[#626A73] transition-transform ${academicsOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {academicsOpen && (
-                  <div className="absolute top-full left-0 w-64 bg-white rounded-xl shadow-lg border border-[#E8EAED] p-2 z-50 animate-in fade-in-50 duration-150">
-                    <a
-                      href="#programs"
-                      className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-[#F7F8FA] transition-colors text-left"
+                  <div className="absolute top-full left-0 w-64 bg-white rounded-xl shadow-lg border border-[#E8EAED] p-2 z-50">
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('programs')}
+                      className="w-full flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-[#F7F8FA] transition-colors text-left"
                     >
                       <div className="p-1.5 rounded-md bg-[#2563EB]/10 text-[#2563EB] mt-0.5">
                         <FlaskConical className="w-4 h-4" />
@@ -198,10 +249,11 @@ export const PublicHeader = () => {
                         <div className="text-xs font-semibold text-[#171717]">MPC Stream</div>
                         <div className="text-[11px] text-[#626A73]">Maths, Physics, Chem • IIT-JEE Track</div>
                       </div>
-                    </a>
-                    <a
-                      href="#programs"
-                      className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-[#F7F8FA] transition-colors text-left"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('programs')}
+                      className="w-full flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-[#F7F8FA] transition-colors text-left"
                     >
                       <div className="p-1.5 rounded-md bg-[#0F766E]/10 text-[#0F766E] mt-0.5">
                         <Stethoscope className="w-4 h-4" />
@@ -210,10 +262,11 @@ export const PublicHeader = () => {
                         <div className="text-xs font-semibold text-[#171717]">BiPC Stream</div>
                         <div className="text-[11px] text-[#626A73]">Biology, Physics, Chem • NEET Track</div>
                       </div>
-                    </a>
-                    <a
-                      href="#programs"
-                      className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-[#F7F8FA] transition-colors text-left"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('programs')}
+                      className="w-full flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-[#F7F8FA] transition-colors text-left"
                     >
                       <div className="p-1.5 rounded-md bg-[#2563EB]/10 text-[#2563EB] mt-0.5">
                         <Building2 className="w-4 h-4" />
@@ -222,15 +275,16 @@ export const PublicHeader = () => {
                         <div className="text-xs font-semibold text-[#171717]">MA / CEC Stream</div>
                         <div className="text-[11px] text-[#626A73]">Commerce & Arts • CA & UPSC Track</div>
                       </div>
-                    </a>
+                    </button>
                     <div className="border-t border-[#E8EAED] mt-1 pt-1">
-                      <a
-                        href="#facilities"
-                        className="flex items-center gap-2 p-2 rounded-lg text-xs font-medium text-[#2563EB] hover:bg-[#F7F8FA] transition-colors"
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection('facilities')}
+                        className="w-full flex items-center gap-2 p-2 rounded-lg text-xs font-medium text-[#2563EB] hover:bg-[#F7F8FA] transition-colors text-left"
                       >
                         <Layers className="w-3.5 h-3.5" />
                         Science Laboratories & Practical Training
-                      </a>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -238,63 +292,74 @@ export const PublicHeader = () => {
 
               {/* Admissions Dropdown */}
               <div
+                ref={admissionsRef}
                 className="relative"
                 onMouseEnter={() => setAdmissionsOpen(true)}
                 onMouseLeave={() => setAdmissionsOpen(false)}
               >
                 <button
                   type="button"
+                  onClick={() => {
+                    setAcademicsOpen(false);
+                    setAdmissionsOpen((prev) => !prev);
+                  }}
                   className="flex items-center gap-1 px-3.5 py-2 rounded-md hover:text-[#2563EB] hover:bg-[#F7F8FA] transition-colors focus:outline-none"
                   aria-expanded={admissionsOpen}
                 >
                   <span>Admissions</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#626A73]" />
+                  <ChevronDown className={`w-3.5 h-3.5 text-[#626A73] transition-transform ${admissionsOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {admissionsOpen && (
-                  <div className="absolute top-full left-0 w-60 bg-white rounded-xl shadow-lg border border-[#E8EAED] p-2 z-50 animate-in fade-in-50 duration-150">
+                  <div className="absolute top-full left-0 w-60 bg-white rounded-xl shadow-lg border border-[#E8EAED] p-2 z-50">
                     <Link
                       to="/admissions"
+                      onClick={() => setAdmissionsOpen(false)}
                       className="block p-2.5 rounded-lg text-xs font-semibold text-[#171717] hover:bg-[#F7F8FA] transition-colors text-left"
                     >
                       Admissions 2026–27 Overview
                     </Link>
-                    <a
-                      href="#admissions-cta"
-                      className="block p-2 rounded-lg text-xs text-[#626A73] hover:bg-[#F7F8FA] transition-colors text-left"
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('admissions-cta')}
+                      className="w-full block p-2 rounded-lg text-xs text-[#626A73] hover:bg-[#F7F8FA] transition-colors text-left"
                     >
                       Eligibility & Application Steps
-                    </a>
-                    <a
-                      href="#why-choose"
-                      className="block p-2 rounded-lg text-xs text-[#626A73] hover:bg-[#F7F8FA] transition-colors text-left"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('why-choose')}
+                      className="w-full block p-2 rounded-lg text-xs text-[#626A73] hover:bg-[#F7F8FA] transition-colors text-left"
                     >
                       Merit Scholarships (up to 100%)
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>
 
-              <a
-                href="#facilities"
+              <button
+                type="button"
+                onClick={() => scrollToSection('facilities')}
                 className="px-3.5 py-2 rounded-md hover:text-[#2563EB] hover:bg-[#F7F8FA] transition-colors"
               >
                 Campus
-              </a>
+              </button>
 
-              <a
-                href="#news"
+              <button
+                type="button"
+                onClick={() => scrollToSection('news')}
                 className="px-3.5 py-2 rounded-md hover:text-[#2563EB] hover:bg-[#F7F8FA] transition-colors"
               >
                 News
-              </a>
+              </button>
 
-              <a
-                href="#contact"
+              <button
+                type="button"
+                onClick={() => scrollToSection('contact')}
                 className="px-3.5 py-2 rounded-md hover:text-[#2563EB] hover:bg-[#F7F8FA] transition-colors"
               >
                 Contact
-              </a>
+              </button>
             </nav>
 
             {/* Right: Actions */}
@@ -441,53 +506,56 @@ export const PublicHeader = () => {
             <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
               <Link
                 to="/"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
               >
                 Home
               </Link>
-              <a
-                href="#about"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
+              <button
+                type="button"
+                onClick={() => scrollToSection('about')}
+                className="w-full text-left flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
               >
                 About
-              </a>
-              <a
-                href="#programs"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('programs')}
+                className="w-full text-left flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
               >
                 Academics (MPC, BiPC, MA)
-              </a>
-              <a
-                href="#why-choose"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('why-choose')}
+                className="w-full text-left flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
               >
                 Why Choose Us
-              </a>
-              <a
-                href="#facilities"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('facilities')}
+                className="w-full text-left flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
               >
                 Campus Facilities
-              </a>
-              <a
-                href="#news"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('news')}
+                className="w-full text-left flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
               >
                 News & Events
-              </a>
-              <a
-                href="#contact"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('contact')}
+                className="w-full text-left flex items-center px-3 py-2 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F7F8FA]"
               >
                 Contact
-              </a>
+              </button>
             </nav>
 
             {/* Bottom Actions */}

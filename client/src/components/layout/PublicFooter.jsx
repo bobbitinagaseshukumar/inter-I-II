@@ -130,24 +130,24 @@ export const PublicFooter = () => {
             </h4>
             <ul className="space-y-2 text-xs text-[#626A73]">
               <li>
-                <a href="#programs" className="hover:text-[#2563EB] transition-colors">
+                <Link to="/#programs" className="hover:text-[#2563EB] transition-colors">
                   MPC (Mathematics, Physics, Chemistry)
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#programs" className="hover:text-[#2563EB] transition-colors">
+                <Link to="/#programs" className="hover:text-[#2563EB] transition-colors">
                   BiPC (Biology, Physics, Chemistry)
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#programs" className="hover:text-[#2563EB] transition-colors">
+                <Link to="/#programs" className="hover:text-[#2563EB] transition-colors">
                   MA / CEC (Commerce & Economics)
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#facilities" className="hover:text-[#2563EB] transition-colors">
+                <Link to="/#facilities" className="hover:text-[#2563EB] transition-colors">
                   Practical Science Laboratories
-                </a>
+                </Link>
               </li>
               <li>
                 <Link to="/library" className="hover:text-[#2563EB] transition-colors">
@@ -232,17 +232,17 @@ export const PublicFooter = () => {
           </p>
 
           <div className="flex items-center space-x-4 text-xs">
-            <a href="#about" className="hover:text-[#171717] transition-colors">
+            <Link to="/#about" className="hover:text-[#171717] transition-colors">
               Privacy Policy
-            </a>
+            </Link>
             <span>•</span>
-            <a href="#about" className="hover:text-[#171717] transition-colors">
+            <Link to="/#about" className="hover:text-[#171717] transition-colors">
               Terms of Admission
-            </a>
+            </Link>
             <span>•</span>
-            <a href="#about" className="hover:text-[#171717] transition-colors">
+            <Link to="/#about" className="hover:text-[#171717] transition-colors">
               Anti-Ragging Undertaking
-            </a>
+            </Link>
           </div>
 
           <button

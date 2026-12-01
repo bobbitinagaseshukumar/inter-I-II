@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Shield,
   Users,
@@ -43,9 +44,75 @@ import { RegistrationPlacementTab } from './tabs/RegistrationPlacementTab';
 import { PublicationsHubTab } from './tabs/PublicationsHubTab';
 import { LoginPortalDesignTab } from './tabs/LoginPortalDesignTab';
 
-export const SuperAdminDashboard = () => {
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview', 'accounts', 'settings', 'admissions', 'fees', 'reviews', 'audit'
+const TAB_TO_SLUG = {
+  overview: '',
+  admissions: 'admissions',
+  financial_control: 'financial-control',
+  fees: 'fees',
+  registrations: 'registrations',
+  publications: 'publications',
+  portal_design: 'portal-design',
+  accounts: 'accounts',
+  settings: 'settings',
+  reviews: 'reviews',
+  audit: 'audit',
+};
+
+const SLUG_TO_TAB = {
+  '': 'overview',
+  overview: 'overview',
+  admissions: 'admissions',
+  'financial-control': 'financial_control',
+  financial_control: 'financial_control',
+  fees: 'fees',
+  registrations: 'registrations',
+  faculty: 'registrations',
+  publications: 'publications',
+  announcements: 'publications',
+  'portal-design': 'portal_design',
+  portal_design: 'portal_design',
+  accounts: 'accounts',
+  users: 'accounts',
+  settings: 'settings',
+  reviews: 'reviews',
+  complaints: 'reviews',
+  audit: 'audit',
+  'audit-logs': 'audit',
+};
+
+export const SuperAdminDashboard = ({ defaultTab = 'overview' }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const resolveBasePath = (pathname) => {
+    if (pathname.startsWith('/dashboard/chairman')) return '/dashboard/chairman';
+    if (pathname.startsWith('/dashboard/super-admin')) return '/dashboard/super-admin';
+    if (pathname.startsWith('/dashboard/principal')) return '/dashboard/principal';
+    return null;
+  };
+
+  const resolveTabFromLocation = (pathname, fallback) => {
+    const base = resolveBasePath(pathname);
+    if (!base) return fallback;
+    const suffix = pathname.slice(base.length).replace(/^\/+|\/+$/g, '').split('/')[0] || '';
+    return SLUG_TO_TAB[suffix] || fallback;
+  };
+
+  const [activeTab, setActiveTab] = useState(() => resolveTabFromLocation(location.pathname, defaultTab));
   const [metrics, setMetrics] = useState(null);
+
+  useEffect(() => {
+    setActiveTab(resolveTabFromLocation(location.pathname, defaultTab));
+  }, [location.pathname, defaultTab]);
+
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    const base = resolveBasePath(location.pathname);
+    if (base) {
+      const slug = TAB_TO_SLUG[tabId] || '';
+      navigate(slug ? `${base}/${slug}` : base);
+    }
+  };
   const [loadingMetrics, setLoadingMetrics] = useState(true);
 
   // Accounts state
@@ -346,7 +413,8 @@ export const SuperAdminDashboard = () => {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              type="button"
+              onClick={() => handleSelectTab(tab.id)}
               className={`
                 flex items-center gap-2 px-4 py-2.5 rounded-lg whitespace-nowrap transition-all
                 ${isSelected ? 'bg-[#2563EB] text-white shadow-xs' : 'text-[#64748B] hover:text-[#0F172A] hover:bg-slate-50'}
@@ -396,7 +464,8 @@ export const SuperAdminDashboard = () => {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <button
-                onClick={() => setActiveTab('admissions')}
+                type="button"
+                onClick={() => handleSelectTab('admissions')}
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
@@ -407,7 +476,8 @@ export const SuperAdminDashboard = () => {
               </button>
 
               <button
-                onClick={() => setActiveTab('fees')}
+                type="button"
+                onClick={() => handleSelectTab('fees')}
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
@@ -418,7 +488,8 @@ export const SuperAdminDashboard = () => {
               </button>
 
               <button
-                onClick={() => setActiveTab('registrations')}
+                type="button"
+                onClick={() => handleSelectTab('registrations')}
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
@@ -429,7 +500,8 @@ export const SuperAdminDashboard = () => {
               </button>
 
               <button
-                onClick={() => setActiveTab('publications')}
+                type="button"
+                onClick={() => handleSelectTab('publications')}
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
@@ -440,7 +512,8 @@ export const SuperAdminDashboard = () => {
               </button>
 
               <button
-                onClick={() => setActiveTab('portal_design')}
+                type="button"
+                onClick={() => handleSelectTab('portal_design')}
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-amber-400 bg-white hover:bg-amber-50/30 transition-all shadow-2xs"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
@@ -450,8 +523,8 @@ export const SuperAdminDashboard = () => {
                 <p className="text-2xs text-[#64748B] mt-1.5">Customize college name, welcome cards, high-res campus background, and lighting accents.</p>
               </button>
 
-              <a
-                href="/timetables"
+              <Link
+                to={location.pathname.startsWith('/dashboard/principal') ? '/dashboard/principal/timetables' : '/dashboard/chairman/timetables'}
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs block"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
@@ -459,10 +532,10 @@ export const SuperAdminDashboard = () => {
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
                 <p className="text-2xs text-[#64748B] mt-1.5">Configure period hours, run AI timetable generator, and publish semester schedules.</p>
-              </a>
+              </Link>
 
-              <a
-                href="/academic-documents"
+              <Link
+                to={location.pathname.startsWith('/dashboard/principal') ? '/dashboard/principal/documents' : '/dashboard/chairman/documents'}
                 className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-400 bg-white hover:bg-blue-50/30 transition-all shadow-2xs block"
               >
                 <div className="font-bold text-xs text-[#0F172A] flex items-center justify-between">
@@ -470,7 +543,7 @@ export const SuperAdminDashboard = () => {
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
                 <p className="text-2xs text-[#64748B] mt-1.5">Review evaluated digital answer sheets, schedule question papers, and study resources.</p>
-              </a>
+              </Link>
             </div>
           </div>
         </div>

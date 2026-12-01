@@ -5,7 +5,8 @@
  *            Acquisitions, Periodicals, Digital Library, Inventory Audits & Self-Service
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
   BookMarked,
@@ -53,12 +54,26 @@ import {
   Tabs,
 } from '../../components/ui';
 
-export default function LibraryManagementPage() {
+export default function LibraryManagementPage({ defaultPerspective = 'librarian', defaultTab = 'dashboard' }) {
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
   // Perspective Switcher: 'librarian' (Operations), 'student' (Self-Service), 'faculty' (Self-Service)
-  const [rolePerspective, setRolePerspective] = useState('librarian');
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [rolePerspective, setRolePerspective] = useState(defaultPerspective);
+  const [activeTab, setActiveTab] = useState(initialSearch ? 'catalogue' : defaultTab);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [notification, setNotification] = useState(null);
+
+  useEffect(() => {
+    setRolePerspective(defaultPerspective);
+  }, [defaultPerspective]);
+
+  useEffect(() => {
+    const q = searchParams.get('search');
+    if (q) {
+      setSearchQuery(q);
+      setActiveTab('catalogue');
+    }
+  }, [searchParams]);
 
   // Modals
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);

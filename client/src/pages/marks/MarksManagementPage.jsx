@@ -30,11 +30,15 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../hooks';
 import apiClient from '../../api/client';
 
-export default function MarksManagementPage() {
+export default function MarksManagementPage({ defaultTab = 'faculty-entry' }) {
   const toast = useToast();
 
   // Navigation Tabs: 'faculty-entry' | 'workflow' | 'student-results' | 'report-card' | 'analytics' | 'config-lab' | 'excel'
-  const [activeTab, setActiveTab] = useState('faculty-entry');
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
 
   // Scope & Selection
   const [sessions, setSessions] = useState([]);

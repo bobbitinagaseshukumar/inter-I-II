@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Calendar, Clock, BookOpen, FileCheck, Bookmark, Download,
   CheckCircle2, AlertTriangle, Eye, Send, Upload, Star,
@@ -17,12 +17,36 @@ const DAYS_OF_WEEK = [
   { id: 6, name: 'Saturday', short: 'Sat' },
 ];
 
-export default function StudentLearningPortal() {
+const STUDENT_PORTAL_TAB_ROUTES = {
+  timetable: '/dashboard/student/timetable',
+  homework: '/dashboard/student/homework',
+  answersheets: '/dashboard/student/answersheets',
+  questionpapers: '/dashboard/student/questionpapers',
+  materials: '/dashboard/student/materials',
+};
+
+export default function StudentLearningPortal({ defaultTab = 'timetable' }) {
   const toast = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const resolveTabFromPath = (pathname, fallback) => {
+    const clean = pathname.replace(/\/+$/, '');
+    if (clean.endsWith('/homework')) return 'homework';
+    if (clean.endsWith('/answersheets') || clean.endsWith('/answer-sheets')) return 'answersheets';
+    if (clean.endsWith('/questionpapers') || clean.endsWith('/question-papers')) return 'questionpapers';
+    if (clean.endsWith('/materials')) return 'materials';
+    if (clean.endsWith('/timetable')) return 'timetable';
+    return fallback;
+  };
 
   // Tabs: 'timetable' | 'homework' | 'answersheets' | 'questionpapers' | 'materials'
-  const [activeTab, setActiveTab] = useState('timetable');
+  const [activeTab, setActiveTab] = useState(() => resolveTabFromPath(location.pathname, defaultTab));
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(resolveTabFromPath(location.pathname, defaultTab));
+  }, [location.pathname, defaultTab]);
 
   // Data States
   const [timetableData, setTimetableData] = useState({ entries: [], section: null });
@@ -175,7 +199,12 @@ export default function StudentLearningPortal() {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  if (location.pathname.startsWith('/dashboard/student') && STUDENT_PORTAL_TAB_ROUTES[tab.id]) {
+                    navigate(STUDENT_PORTAL_TAB_ROUTES[tab.id]);
+                  }
+                }}
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-sm'
