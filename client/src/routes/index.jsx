@@ -52,6 +52,17 @@ const ChairmanComplaintsCentre = lazy(() => import('../pages/chairman/ChairmanCo
 const ChairmanPublicationsCentre = lazy(() => import('../pages/chairman/ChairmanPublicationsCentre'));
 const ChairmanWebsiteControlPage = lazy(() => import('../pages/chairman/ChairmanWebsiteControlPage'));
 const ChairmanGovernanceCentre = lazy(() => import('../pages/chairman/ChairmanGovernanceCentre'));
+const AcademicYearDashboardPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearDashboardPage'));
+const AcademicYearWizardPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearWizardPage'));
+const AcademicYearCalendarPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearCalendarPage'));
+const AcademicYearConfigPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearConfigPage'));
+const AcademicYearTransitionPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearTransitionPage'));
+const AcademicYearCompareArchivesPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearCompareArchivesPage'));
+const BranchDashboardPage = lazy(() => import('../pages/chairman/branches/BranchDashboardPage'));
+const BranchWizardPage = lazy(() => import('../pages/chairman/branches/BranchWizardPage'));
+const BranchDetailsPage = lazy(() => import('../pages/chairman/branches/BranchDetailsPage'));
+const BranchConfigWorkspacePage = lazy(() => import('../pages/chairman/branches/BranchConfigWorkspacePage'));
+const BranchAnalyticsComparePage = lazy(() => import('../pages/chairman/branches/BranchAnalyticsComparePage'));
 const PortalExtrasPage = lazy(() => import('../pages/common/PortalExtrasPage'));
 const PortalProfileSettingsPage = lazy(() => import('../pages/common/PortalProfileSettingsPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
@@ -128,10 +139,45 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/activity" element={<ChairmanExecutiveDashboard mode="activity" />} />
             <Route path="/dashboard/chairman/legacy-overview" element={<ChairmanDashboard />} />
 
-            {/* 2. Academic Institution Setup */}
-            <Route path="/dashboard/chairman/academic-years" element={<ChairmanAcademicSetupPage mode="years" />} />
-            <Route path="/dashboard/chairman/branches" element={<ChairmanAcademicSetupPage mode="branches" />} />
+            {/* 2. Complete Academic Year Management System + Master Institution Setup */}
+            <Route path="/dashboard/chairman/academic-years" element={<AcademicYearDashboardPage mode="dashboard" />} />
+            <Route path="/dashboard/chairman/academic-years/all" element={<AcademicYearDashboardPage mode="all" />} />
+            <Route path="/dashboard/chairman/academic-years/create" element={<AcademicYearWizardPage />} />
+            <Route path="/dashboard/chairman/academic-years/calendar" element={<AcademicYearCalendarPage mode="calendar" />} />
+            <Route path="/dashboard/chairman/academic-years/periods" element={<AcademicYearCalendarPage mode="periods" />} />
+            <Route path="/dashboard/chairman/academic-years/admissions-calendar" element={<AcademicYearCalendarPage mode="admissions-calendar" />} />
+            <Route path="/dashboard/chairman/academic-years/examinations-calendar" element={<AcademicYearCalendarPage mode="examinations-calendar" />} />
+            <Route path="/dashboard/chairman/academic-years/fee-calendar" element={<AcademicYearCalendarPage mode="fee-calendar" />} />
+            <Route path="/dashboard/chairman/academic-years/holidays" element={<AcademicYearCalendarPage mode="holidays" />} />
+            <Route path="/dashboard/chairman/academic-years/events" element={<AcademicYearCalendarPage mode="events" />} />
+            <Route path="/dashboard/chairman/academic-years/configuration" element={<AcademicYearConfigPage />} />
+            <Route path="/dashboard/chairman/academic-years/transition" element={<AcademicYearTransitionPage />} />
+            <Route path="/dashboard/chairman/academic-years/comparison" element={<AcademicYearCompareArchivesPage mode="comparison" />} />
+            <Route path="/dashboard/chairman/academic-years/archives" element={<AcademicYearCompareArchivesPage mode="archives" />} />
             <Route path="/dashboard/chairman/sections" element={<ChairmanAcademicSetupPage mode="sections" />} />
+
+            {/* 2B. Complete Branch Management System (20 Modules + Branch Details 16-Tab View) */}
+            <Route path="/dashboard/chairman/branches" element={<BranchDashboardPage mode="dashboard" />} />
+            <Route path="/dashboard/chairman/branches/all" element={<BranchDashboardPage mode="all" />} />
+            <Route path="/dashboard/chairman/branches/create" element={<BranchWizardPage />} />
+            <Route path="/dashboard/chairman/branches/details" element={<BranchDetailsPage />} />
+            <Route path="/dashboard/chairman/branches/configuration" element={<BranchConfigWorkspacePage mode="configuration" />} />
+            <Route path="/dashboard/chairman/branches/coordinators" element={<BranchConfigWorkspacePage mode="coordinators" />} />
+            <Route path="/dashboard/chairman/branches/faculty" element={<BranchConfigWorkspacePage mode="faculty" />} />
+            <Route path="/dashboard/chairman/branches/subjects" element={<BranchConfigWorkspacePage mode="subjects" />} />
+            <Route path="/dashboard/chairman/branches/sections" element={<BranchConfigWorkspacePage mode="sections" />} />
+            <Route path="/dashboard/chairman/branches/capacity" element={<BranchConfigWorkspacePage mode="capacity" />} />
+            <Route path="/dashboard/chairman/branches/admissions" element={<BranchConfigWorkspacePage mode="admissions" />} />
+            <Route path="/dashboard/chairman/branches/year-mapping" element={<BranchConfigWorkspacePage mode="year-mapping" />} />
+            <Route path="/dashboard/chairman/branches/students" element={<BranchAnalyticsComparePage mode="students" />} />
+            <Route path="/dashboard/chairman/branches/attendance" element={<BranchAnalyticsComparePage mode="attendance" />} />
+            <Route path="/dashboard/chairman/branches/examinations" element={<BranchAnalyticsComparePage mode="examinations" />} />
+            <Route path="/dashboard/chairman/branches/fees" element={<BranchAnalyticsComparePage mode="fees" />} />
+            <Route path="/dashboard/chairman/branches/comparison" element={<BranchAnalyticsComparePage mode="comparison" />} />
+            <Route path="/dashboard/chairman/branches/reports" element={<BranchAnalyticsComparePage mode="reports" />} />
+            <Route path="/dashboard/chairman/branches/archived" element={<BranchDashboardPage mode="archived" />} />
+            <Route path="/dashboard/chairman/branches/custom-fields" element={<BranchAnalyticsComparePage mode="custom-fields" />} />
+            <Route path="/dashboard/chairman/branches/:branchId" element={<BranchDetailsPage />} />
 
             {/* 3. Admissions Management */}
             <Route path="/dashboard/chairman/admissions/campaigns" element={<ChairmanAdmissionsCentre mode="campaigns" />} />

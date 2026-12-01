@@ -4,6 +4,7 @@ import { db } from '../database/index.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendTransactionalEmail } from './email.service.js';
 import { env } from '../config/env.js';
+import { cache } from '../utils/cache.js';
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -14,23 +15,19 @@ export class SuperadminService {
   static async logAdminAudit({ actorId, actorName, actorRole, action, entityType, entityId, previousState, newState, reason, ipAddress }) {
     if (db.pool) {
       try {
-        await db.query(
-          `INSERT INTO admin_audit_logs
-           (actor_id, actor_name, actor_role, action, entity_type, entity_id, previous_state, new_state, reason, ip_address)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-          [
-            actorId || null,
-            actorName || 'Super Admin',
-            actorRole || 'chairman',
-            action,
-            entityType,
-            entityId ? String(entityId) : null,
-            previousState ? JSON.stringify(previousState) : null,
-            newState ? JSON.stringify(newState) : null,
-            reason || null,
-            ipAddress || null,
-          ]
-        );
+        await AuditRepository.record({
+          userId: actorId,
+          actorName: actorName || 'Super Admin',
+          actorRole: actorRole || 'chairman',
+          action,
+          module: entityType || 'admin',
+          entityType,
+          entityId,
+          previousValues: previousState,
+          newValues: newState,
+          reason,
+          ipAddress,
+        });
       } catch (err) {
         // Logging fail safe
       }
@@ -473,6 +470,9 @@ export class SuperadminService {
    * 11. Get College Website Settings (from Database)
    */
   static async getCollegeSettings() {
+    const cached = cache.get('settings:college');
+    if (cached) return cached;
+
     let settings = {
       collegeName: 'Apex Intermediate & Degree College',
       tagline: 'Excellence in Intermediate & Higher Secondary Education',
@@ -562,6 +562,7 @@ export class SuperadminService {
       } catch (err) {}
     }
 
+    cache.set('settings:college', settings, 30_000);
     return settings;
   }
 
@@ -668,6 +669,8 @@ export class SuperadminService {
       ];
 
       const updateRes = await db.query(query, values);
+      cache.invalidatePrefix('settings:');
+      cache.invalidatePrefix('public:');
 
       await this.logAdminAudit({
         actorId: actor?.userId,

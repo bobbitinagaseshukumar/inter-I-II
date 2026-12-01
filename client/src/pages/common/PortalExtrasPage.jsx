@@ -114,13 +114,30 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
     const loadFeed = async () => {
       setLoadingFeed(true);
       try {
-        const res = await apiClient.get('/public/homepage-bundle');
-        if (res?.success && res?.data) {
+        const [res, curRes] = await Promise.allSettled([
+          apiClient.get('/public/homepage-bundle'),
+          apiClient.get('/academic-years/current'),
+        ]);
+        const curYearId = curRes.status === 'fulfilled' ? curRes.value?.data?.id : null;
+        let calEvents = [];
+        if (curYearId) {
+          const calRes = await apiClient.get(`/academic-years/${curYearId}/calendar`).catch(() => null);
+          calEvents = (calRes?.data || []).map((ev) => ({
+            id: `ay-cal-${ev.id}`,
+            title: ev.event_title,
+            summary: ev.event_description || `${ev.event_type} • ${String(ev.start_date).slice(0, 10)}`,
+            publish_at: ev.start_date,
+            _kind: ev.is_holiday ? 'holidays' : 'events',
+          }));
+        }
+        if (res.status === 'fulfilled' && res.value?.success && res.value?.data) {
+          const d = res.value.data;
           const tagged = [
-            ...(res.data.notices || []).map((x) => ({ ...x, _kind: 'notices' })),
-            ...(res.data.events || []).map((x) => ({ ...x, _kind: 'events' })),
-            ...(res.data.holidays || []).map((x) => ({ ...x, _kind: 'holidays' })),
-            ...(res.data.news || []).map((x) => ({ ...x, _kind: 'notices' })),
+            ...calEvents,
+            ...(d.notices || []).map((x) => ({ ...x, _kind: 'notices' })),
+            ...(d.events || []).map((x) => ({ ...x, _kind: 'events' })),
+            ...(d.holidays || []).map((x) => ({ ...x, _kind: 'holidays' })),
+            ...(d.news || []).map((x) => ({ ...x, _kind: 'notices' })),
           ];
           setBundleItems(tagged);
         }

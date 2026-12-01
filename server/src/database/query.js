@@ -25,6 +25,12 @@ export const query = async (text, params = []) => {
     });
     return res;
   } catch (error) {
+    // Retry once on transient cloud DNS/socket glitches
+    if (['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT'].includes(error.code)) {
+      await new Promise((r) => setTimeout(r, 250));
+      const res = await pool.query(text, params);
+      return res;
+    }
     const durationMs = Date.now() - start;
     logger.error('Database query execution error', {
       text,

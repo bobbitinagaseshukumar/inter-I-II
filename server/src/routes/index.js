@@ -19,8 +19,13 @@ import chairmanControlRoutes from './chairmanControlRoutes.js';
 import publicContentRoutes from './publicContentRoutes.js';
 import accountingRoutes from './accountingRoutes.js';
 import academicDocumentRoutes from './academicDocumentRoutes.js';
+import storageRoutes from './storageRoutes.js';
+import academicYearRoutes from './academicYearRoutes.js';
 
 const router = Router();
+
+router.use('/', academicYearRoutes);
+router.use('/storage', storageRoutes);
 
 router.use('/', superadminRoutes);
 router.use('/', accountingRoutes);

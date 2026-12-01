@@ -3,6 +3,8 @@ import { db, withTransaction } from '../database/index.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendTransactionalEmail } from './email.service.js';
 import { SuperadminService } from './superadmin.service.js';
+import { cache } from '../utils/cache.js';
+import { AuditRepository } from '../repositories/index.js';
 
 /**
  * Chairman Control Centre Unified Service

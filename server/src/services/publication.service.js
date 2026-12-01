@@ -1,6 +1,7 @@
 import { db } from '../database/index.js';
 import { ApiError } from '../utils/apiError.js';
 import { SuperadminService } from './superadmin.service.js';
+import { cache } from '../utils/cache.js';
 
 function slugify(text) {
   const base = text
@@ -235,6 +236,7 @@ export class PublicationService {
       reason: `Published new ${contentType}: ${title}`,
     });
 
+    cache.invalidatePrefix('public:');
     return {
       message: 'Publication created successfully',
       publication: pub,
@@ -272,6 +274,7 @@ export class PublicationService {
       );
     }
 
+    cache.invalidatePrefix('public:');
     return { message: 'Publication updated successfully' };
   }
 
@@ -287,6 +290,7 @@ export class PublicationService {
     );
 
     if (res.rows.length === 0) throw ApiError.notFound('Publication not found');
+    cache.invalidatePrefix('public:');
 
     return { message: `Publication status changed to ${newStatus}`, status: newStatus };
   }
@@ -310,6 +314,7 @@ export class PublicationService {
       reason: 'Publication deleted by administrator',
     });
 
+    cache.invalidatePrefix('public:');
     return { message: 'Publication deleted successfully' };
   }
 
@@ -341,6 +346,7 @@ export class PublicationService {
     );
 
     if (res.rows.length === 0) throw ApiError.notFound('Section setting not found');
+    cache.invalidatePrefix('public:');
     return { message: 'Section settings updated', section: res.rows[0] };
   }
 
@@ -352,20 +358,21 @@ export class PublicationService {
    * Fetches unified live dataset for the college homepage
    */
   static async getPublicHomepageBundle() {
-    const [
-      sectionsRes,
-      noticesRes,
-      newsRes,
-      timetablesRes,
-      examsRes,
-      holidaysRes,
-      eventsRes,
-      achievementsRes,
-      calendarRes,
-      toppersRes,
-      galleryRes,
-      branchesRes,
-    ] = await Promise.all([
+    return cache.wrap('public:homepage:bundle', 30_000, async () => {
+      const [
+        sectionsRes,
+        noticesRes,
+        newsRes,
+        timetablesRes,
+        examsRes,
+        holidaysRes,
+        eventsRes,
+        achievementsRes,
+        calendarRes,
+        toppersRes,
+        galleryRes,
+        branchesRes,
+      ] = await Promise.all([
       db.query(`SELECT * FROM homepage_section_settings WHERE is_visible = TRUE ORDER BY display_order ASC`),
       db.query(`
         SELECT p.*, cn.notice_number, cn.category as notice_category, cn.is_urgent as notice_is_urgent
@@ -453,5 +460,6 @@ export class PublicationService {
       gallery: galleryRes.rows,
       branches: branchesRes.rows,
     };
+    });
   }
 }

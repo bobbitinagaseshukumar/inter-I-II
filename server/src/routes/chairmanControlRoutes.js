@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { ChairmanControlController } from '../controllers/chairmanControlController.js';
 import { authenticateToken, authorizeRole } from '../middleware/auth.js';
+import { validateRequest } from '../middleware/validate.js';
+import { enforceIdempotency } from '../middleware/idempotency.js';
+import { createFullStudentSchema, complaintCreateSchema } from '../validators/erp.schemas.js';
 import { ROLES } from '../config/roles.js';
 
 const router = Router();
@@ -19,7 +22,7 @@ const requireChairmanOnly = [
 router.get('/overview', ...requireExecutive, ChairmanControlController.getExecutiveOverview);
 
 // Complete Student Enrollment & Full Dossier
-router.post('/students', ...requireExecutive, ChairmanControlController.createFullStudent);
+router.post('/students', ...requireExecutive, enforceIdempotency(), validateRequest(createFullStudentSchema), ChairmanControlController.createFullStudent);
 router.get('/students/:id/dossier', ...requireExecutive, ChairmanControlController.getStudentFullDossier);
 
 // Faculty & Staff
@@ -40,7 +43,7 @@ router.post('/emails/:id/retry', ...requireExecutive, ChairmanControlController.
 
 // Complaints (Authenticated multi-role create & view own; Executive view all + resolve)
 router.get('/complaints', authenticateToken, ChairmanControlController.listComplaints);
-router.post('/complaints', authenticateToken, ChairmanControlController.createComplaint);
+router.post('/complaints', authenticateToken, validateRequest(complaintCreateSchema), ChairmanControlController.createComplaint);
 router.patch('/complaints/:id', ...requireExecutive, ChairmanControlController.updateComplaint);
 
 // Toppers & Achievements
