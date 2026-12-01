@@ -98,6 +98,19 @@ export default {
         xl: '16px',
         '2xl': '24px',
       },
+      fontSize: {
+        '2xs': ['0.6875rem', { lineHeight: '1rem' }],
+        '3xs': ['0.625rem', { lineHeight: '0.875rem' }],
+        '4xs': ['0.5625rem', { lineHeight: '0.75rem' }],
+      },
+      spacing: {
+        '0.2': '0.0625rem',
+        '13': '3.25rem',
+        '18': '4.5rem',
+      },
+      scale: {
+        '102': '1.02',
+      },
     },
   },
   plugins: [],

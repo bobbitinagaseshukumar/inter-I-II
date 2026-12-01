@@ -135,12 +135,47 @@
   transform: scale(0.98);
 }
 
+/* 3D Rotating College Portal Animations */
+@keyframes portal3DRotateInNext {
+  0% {
+    opacity: 0.45;
+    transform: perspective(1400px) rotateY(-24deg) translateX(65px) translateZ(-90px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) translateX(0) translateZ(0) scale(1);
+  }
+}
+
+@keyframes portal3DRotateInPrev {
+  0% {
+    opacity: 0.45;
+    transform: perspective(1400px) rotateY(24deg) translateX(-65px) translateZ(-90px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) translateX(0) translateZ(0) scale(1);
+  }
+}
+
+.portal-3d-enter-next {
+  animation: portal3DRotateInNext 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.portal-3d-enter-prev {
+  animation: portal3DRotateInPrev 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 /* Accessibility: Strict Reduced Motion Override */
 @media (prefers-reduced-motion: reduce) {
   .motion-page-enter,
   .motion-pop-in,
   .motion-drawer-slide,
-  .motion-skeleton-shimmer {
+  .motion-skeleton-shimmer,
+  .portal-3d-enter-next,
+  .portal-3d-enter-prev {
     animation: none !important;
   }
   .motion-card-interactive:hover {

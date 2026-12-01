@@ -39,13 +39,25 @@ export const AuthProvider = ({ children }) => {
     verifyUser();
   }, []);
 
+  const setSession = (loggedInUser, accessToken) => {
+    setUser(loggedInUser);
+    if (loggedInUser) {
+      localStorage.setItem('user', JSON.stringify(loggedInUser));
+    } else {
+      localStorage.removeItem('user');
+    }
+    if (accessToken) {
+      localStorage.setItem('accessToken', accessToken);
+    } else if (!loggedInUser) {
+      localStorage.removeItem('accessToken');
+    }
+  };
+
   const login = async (email, password) => {
     const response = await apiClient.post('/auth/login', { email, password });
     if (response.success && response.data) {
       const { user: loggedInUser, accessToken } = response.data;
-      setUser(loggedInUser);
-      localStorage.setItem('user', JSON.stringify(loggedInUser));
-      localStorage.setItem('accessToken', accessToken);
+      setSession(loggedInUser, accessToken);
       return loggedInUser;
     }
     throw new Error(response.message || 'Login failed');
@@ -57,14 +69,12 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // Continue client cleanup even if backend is unreachable
     } finally {
-      setUser(null);
-      localStorage.removeItem('user');
-      localStorage.removeItem('accessToken');
+      setSession(null, null);
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, setSession, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );

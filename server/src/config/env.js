@@ -32,6 +32,7 @@ export const env = {
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '1d',
   JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   COOKIE_SECRET: process.env.COOKIE_SECRET || 'college_management_secure_cookie_secret_2026',
+  FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID || 'inter-i-ii',
 
   // Integrations (Optional in initial foundation)
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID || '',

@@ -13,6 +13,7 @@ export const DashboardTopbar = ({
   breadcrumbs = [],
   onOpenMobileSidebar,
   currentUser = { name: 'Principal Desk', email: 'principal@college.edu', role: 'Principal' },
+  onLogout,
   className = '',
 }) => {
   return (
@@ -97,7 +98,14 @@ export const DashboardTopbar = ({
 
               <DropdownDivider />
 
-              <DropdownItem icon={LogOut} destructive onClick={close}>
+              <DropdownItem
+                icon={LogOut}
+                destructive
+                onClick={() => {
+                  close();
+                  onLogout?.();
+                }}
+              >
                 Sign Out from Portal
               </DropdownItem>
             </>

@@ -79,14 +79,84 @@ const hashToken = (token) => {
   return crypto.createHash('sha256').update(token).digest('hex');
 };
 
+// Cached Google public x509 certificates for Firebase ID token verification
+let cachedGoogleCerts = null;
+let cachedGoogleCertsExpiry = 0;
+
+const fetchGooglePublicCerts = async () => {
+  if (cachedGoogleCerts && Date.now() < cachedGoogleCertsExpiry) {
+    return cachedGoogleCerts;
+  }
+  const response = await fetch(
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+  );
+  if (!response.ok) {
+    throw new Error('Unable to fetch Google security certificates');
+  }
+  const cacheControl = response.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
+  const ttlMs = maxAgeMatch ? parseInt(maxAgeMatch[1], 10) * 1000 : 3600 * 1000;
+  cachedGoogleCerts = await response.json();
+  cachedGoogleCertsExpiry = Date.now() + ttlMs;
+  return cachedGoogleCerts;
+};
+
+const verifyFirebaseIdToken = async (idToken) => {
+  if (!idToken || typeof idToken !== 'string') {
+    throw ApiError.badRequest('A valid Google authentication token (idToken) is required.');
+  }
+
+  const decoded = jwt.decode(idToken, { complete: true });
+  const kid = decoded?.header?.kid;
+  if (!kid) {
+    throw ApiError.unauthorized('Invalid Google ID token header.');
+  }
+
+  const certs = await fetchGooglePublicCerts();
+  let publicKey = certs[kid];
+  if (!publicKey) {
+    // Force refresh certificates once on key rotation
+    cachedGoogleCertsExpiry = 0;
+    const freshCerts = await fetchGooglePublicCerts();
+    publicKey = freshCerts[kid];
+  }
+
+  if (!publicKey) {
+    throw ApiError.unauthorized('Unable to verify Google ID token signature key.');
+  }
+
+  const projectId = env.FIREBASE_PROJECT_ID || 'inter-i-ii';
+  try {
+    const verifiedPayload = jwt.verify(idToken, publicKey, {
+      algorithms: ['RS256'],
+      audience: projectId,
+      issuer: `https://securetoken.google.com/${projectId}`,
+    });
+
+    if (!verifiedPayload.email) {
+      throw ApiError.unauthorized('Verified Google account did not return an email address.');
+    }
+
+    return {
+      email: verifiedPayload.email,
+      name: verifiedPayload.name || verifiedPayload.email.split('@')[0],
+      emailVerified: verifiedPayload.email_verified !== false,
+      uid: verifiedPayload.sub,
+    };
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw ApiError.unauthorized('Google authentication token expired or invalid. Please try again.');
+  }
+};
+
 const generateTokens = (user) => {
   const payload = {
     userId: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
-    roleId: user.roleId,
-    studentId: user.studentId || null,
+    roleId: user.roleId || user.role_id || null,
+    studentId: user.studentId || user.student_id || null,
   };
 
   const accessToken = jwt.sign(payload, env.JWT_SECRET, {
@@ -393,11 +463,9 @@ export class AuthService {
    * 1b. Google OAuth Institutional Login & Account Binding
    */
   static async googleLogin({ idToken, email, name, role, ipAddress, userAgent }) {
-    if (!email) {
-      throw ApiError.badRequest('Verified email is required from Google authentication.');
-    }
-
-    const cleanEmail = email.toLowerCase().trim();
+    const verifiedGoogleUser = await verifyFirebaseIdToken(idToken);
+    const cleanEmail = verifiedGoogleUser.email.toLowerCase().trim();
+    const displayName = verifiedGoogleUser.name || name || cleanEmail.split('@')[0];
     const targetRole = (role || 'student').toLowerCase().trim();
 
     let user = null;
@@ -446,25 +514,38 @@ export class AuthService {
         try {
           const studentRoleRes = await db.query("SELECT id FROM roles WHERE name = 'student' LIMIT 1");
           const roleId = studentRoleRes.rows[0]?.id || 5;
-          const tempStudentId = 'STU-G-' + Math.floor(1000 + Math.random() * 9000);
+          const tempStudentId = 'STU-G-' + Math.floor(100000 + Math.random() * 900000);
+          const uniqueUsername = `${cleanEmail.split('@')[0].slice(0, 40)}_${crypto.randomBytes(3).toString('hex')}`;
+          const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+
           const insertRes = await db.query(`
-            INSERT INTO users (email, username, role_id, student_id, is_active, is_email_verified)
-            VALUES ($1, $2, $3, $4, TRUE, TRUE)
+            INSERT INTO users (email, username, password_hash, role_id, student_id, is_active, is_email_verified)
+            VALUES ($1, $2, $3, $4, $5, TRUE, TRUE)
             RETURNING id, email, username, student_id
-          `, [cleanEmail, cleanEmail.split('@')[0], roleId, tempStudentId]);
+          `, [cleanEmail, uniqueUsername, randomPasswordHash, roleId, tempStudentId]);
 
           const newUser = insertRes.rows[0];
-          const nameParts = (name || cleanEmail.split('@')[0]).split(' ');
+          const nameParts = displayName.trim().split(/\s+/);
           await db.query(`
-            INSERT INTO student_profiles (user_id, first_name, last_name, admission_number)
-            VALUES ($1, $2, $3, $4)
+            INSERT INTO student_profiles (
+              user_id, admission_number, roll_number, first_name, last_name, date_of_birth, primary_phone
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             ON CONFLICT DO NOTHING
-          `, [newUser.id, nameParts[0] || 'Student', nameParts.slice(1).join(' ') || 'User', tempStudentId]);
+          `, [
+            newUser.id,
+            tempStudentId,
+            tempStudentId,
+            nameParts[0] || 'Student',
+            nameParts.slice(1).join(' ') || 'User',
+            '2005-01-01',
+            '0000000000',
+          ]);
 
           user = {
             id: newUser.id,
             email: newUser.email,
-            name: name || cleanEmail,
+            name: displayName,
             student_id: tempStudentId,
             role: 'student',
             role_id: roleId,

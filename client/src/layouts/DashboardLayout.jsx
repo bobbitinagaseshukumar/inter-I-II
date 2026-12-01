@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { DashboardTopbar } from '../components/layout/DashboardTopbar';
+import { useAuth } from '../context/AuthContext';
 
 /**
  * Global Authenticated Dashboard Shell
@@ -15,6 +16,8 @@ export const DashboardLayout = ({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   // Generate dynamic breadcrumbs based on URL path
   const pathSegments = location.pathname.split('/').filter(Boolean);
@@ -24,10 +27,15 @@ export const DashboardLayout = ({
     return { label, path };
   });
 
-  const defaultUser = currentUser || {
+  const activeUser = currentUser || user || {
     name: role === 'principal' ? 'Dr. V. Ramanathan (Principal)' : 'Portal User',
     email: `${role}@collegeportal.edu`,
     role: role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' '),
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
   };
 
   return (
@@ -39,7 +47,7 @@ export const DashboardLayout = ({
         onToggleCollapse={() => setIsCollapsed((prev) => !prev)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
-        currentUser={defaultUser}
+        currentUser={activeUser}
       />
 
       {/* Main Workspace Frame */}
@@ -53,7 +61,8 @@ export const DashboardLayout = ({
         <DashboardTopbar
           breadcrumbs={breadcrumbs}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-          currentUser={defaultUser}
+          currentUser={activeUser}
+          onLogout={handleLogout}
         />
 
         {/* Content Viewport */}
