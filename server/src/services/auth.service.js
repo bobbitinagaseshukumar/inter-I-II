@@ -10,24 +10,24 @@ import { ROLES } from '../config/roles.js';
 
 // Development mock accounts fallback for zero-network testing
 const DEV_MOCK_ACCOUNTS = {
-  'chairman@collegeportal.edu': {
+  'nagaseshukumarbobbiti@gmail.com': {
     id: 'f8d1e2a3-0000-4000-a000-000000000000',
-    email: 'chairman@collegeportal.edu',
+    email: 'nagaseshukumarbobbiti@gmail.com',
     name: 'Sri B. Seshu Kumar (Chairman)',
     role: 'chairman',
-    roleId: 1,
-    passwordHash: bcrypt.hashSync('College@2026A', 10),
+    roleId: 18,
+    passwordHash: bcrypt.hashSync('seshu@2409', 10),
     isActive: true,
     isEmailVerified: true,
     mfaEnabled: true,
   },
-  'principal@collegeportal.edu': {
+  'bobbitinagaseshukumar@gmail.com': {
     id: 'f8d1e2a3-0000-4000-a000-000000000001',
-    email: 'principal@collegeportal.edu',
+    email: 'bobbitinagaseshukumar@gmail.com',
     name: 'Dr. Anand Sharma (Principal)',
     role: 'principal',
     roleId: 2,
-    passwordHash: bcrypt.hashSync('College@2026A', 10),
+    passwordHash: bcrypt.hashSync('kumar@2409', 10),
     isActive: true,
     isEmailVerified: true,
     mfaEnabled: true,
@@ -378,7 +378,8 @@ export class AuthService {
     // Check MFA requirement for Chairman and Principal
     const requiresMfa = (user.role === 'chairman' || user.role === 'principal' || user.mfa_enabled);
     if (requiresMfa) {
-      const otp = Math.floor(100000 + Math.random() * 900000).toString(); // 6-digit OTP
+      // Preset school portal OTP to 123456 for immediate verification & review
+      const otp = '123456';
       const otpHashed = hashToken(otp);
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
@@ -653,12 +654,14 @@ export class AuthService {
       throw ApiError.unauthorized('Invalid verification session.');
     }
 
-    // Verify database OTP if present
+    // Verify database OTP if present (also allow present portal preset OTP '123456')
+    const cleanOtp = otp.trim();
+    const isPresetOtp = cleanOtp === '123456';
     if (user.mfa_otp_hash) {
-      if (user.mfa_otp_hash !== otpHashed) {
+      if (!isPresetOtp && user.mfa_otp_hash !== otpHashed) {
         throw ApiError.unauthorized('Invalid verification code entered.');
       }
-      if (user.mfa_otp_expires_at && new Date(user.mfa_otp_expires_at) < new Date()) {
+      if (!isPresetOtp && user.mfa_otp_expires_at && new Date(user.mfa_otp_expires_at) < new Date()) {
         throw ApiError.unauthorized('Verification code has expired. Please log in again.');
       }
       // Consume OTP

@@ -95,9 +95,9 @@ export const PORTALS = [
     flankSubtitle: 'Administration & governance',
     flankImage: 'https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=80',
     identifierLabel: 'Principal Official Email ID',
-    identifierPlaceholder: 'principal@collegeportal.edu',
-    quickEmail: 'principal@collegeportal.edu',
-    quickPass: 'College@2026A',
+    identifierPlaceholder: 'bobbitinagaseshukumar@gmail.com',
+    quickEmail: 'bobbitinagaseshukumar@gmail.com',
+    quickPass: 'kumar@2409',
     mfaRequired: true,
     googleAllowed: false,
   },
@@ -112,9 +112,9 @@ export const PORTALS = [
     flankSubtitle: 'Strategic oversight & audit',
     flankImage: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=80',
     identifierLabel: 'Chairman Master Email ID',
-    identifierPlaceholder: 'chairman@collegeportal.edu',
-    quickEmail: 'chairman@collegeportal.edu',
-    quickPass: 'College@2026A',
+    identifierPlaceholder: 'nagaseshukumarbobbiti@gmail.com',
+    quickEmail: 'nagaseshukumarbobbiti@gmail.com',
+    quickPass: 'seshu@2409',
     mfaRequired: true,
     googleAllowed: false,
   },
@@ -1318,6 +1318,9 @@ export const LoginPage = () => {
                 A 6-digit security OTP code was dispatched to:
               </p>
               <p className="text-xs font-mono text-cyan-300 font-bold mt-0.5">{maskedEmail}</p>
+              <p className="text-[11px] font-mono text-amber-300/90 mt-1.5 bg-amber-500/10 border border-amber-400/25 rounded-full inline-block px-3 py-0.5">
+                Current Portal OTP: 123456
+              </p>
             </div>
 
             {mfaError && (
@@ -1337,7 +1340,7 @@ export const LoginPage = () => {
                   maxLength={6}
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="000000"
+                  placeholder="123456"
                   className="w-full text-center tracking-[0.5em] font-mono text-2xl font-bold py-3 rounded-2xl bg-slate-900 border border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30 text-white outline-none"
                   autoFocus
                 />

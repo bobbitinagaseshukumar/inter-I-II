@@ -9,8 +9,8 @@ async function testAllRolesLogin() {
   const testAccounts = [
     { role: 'student', identifier: 'student@collegeportal.edu', pass: 'College@2026A', expectedMfa: false },
     { role: 'faculty', identifier: 'faculty@collegeportal.edu', pass: 'College@2026A', expectedMfa: false },
-    { role: 'principal', identifier: 'principal@collegeportal.edu', pass: 'College@2026A', expectedMfa: true },
-    { role: 'chairman', identifier: 'chairman@collegeportal.edu', pass: 'College@2026A', expectedMfa: true },
+    { role: 'principal', identifier: 'bobbitinagaseshukumar@gmail.com', pass: 'kumar@2409', expectedMfa: true },
+    { role: 'chairman', identifier: 'nagaseshukumarbobbiti@gmail.com', pass: 'seshu@2409', expectedMfa: true },
     { role: 'parent', identifier: 'parent@collegeportal.edu', pass: 'College@2026A', expectedMfa: false },
     { role: 'accountant', identifier: 'accountant@collegeportal.edu', pass: 'College@2026A', expectedMfa: false },
   ];
@@ -30,8 +30,18 @@ async function testAllRolesLogin() {
 
       if (acc.expectedMfa) {
         if (result.requireMfa && result.mfaToken) {
-          console.log(`  ✅ PASS: Privileged MFA triggered correctly for ${acc.role}.`);
-          passed++;
+          const mfaRes = await AuthService.verifyMfa({
+            mfaToken: result.mfaToken,
+            otp: '123456',
+            ipAddress: '127.0.0.1',
+            userAgent: 'TestRunner/1.0',
+          });
+          if (mfaRes.user && mfaRes.accessToken) {
+            console.log(`  ✅ PASS: Privileged MFA triggered & OTP 123456 verified for ${acc.role} (${mfaRes.user.email}).`);
+            passed++;
+          } else {
+            console.error(`  ❌ FAIL: MFA OTP 123456 verification failed for ${acc.role}.`, mfaRes);
+          }
         } else {
           console.error(`  ❌ FAIL: Expected MFA for ${acc.role}, but received direct login.`);
         }

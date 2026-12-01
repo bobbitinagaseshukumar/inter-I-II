@@ -226,8 +226,8 @@ export class SuperadminService {
 
     // Dev fallback list
     const mockAccounts = [
-      { id: 'f8d1e2a3-0000-4000-a000-000000000000', email: 'chairman@collegeportal.edu', name: 'Sri B. Seshu Kumar', role: 'chairman', role_display: 'Chairman', is_active: true, is_email_verified: true, is_locked: false, created_at: new Date() },
-      { id: 'f8d1e2a3-0000-4000-a000-000000000001', email: 'principal@collegeportal.edu', name: 'Dr. Anand Sharma', role: 'principal', role_display: 'Principal', is_active: true, is_email_verified: true, is_locked: false, created_at: new Date() },
+      { id: 'f8d1e2a3-0000-4000-a000-000000000000', email: 'nagaseshukumarbobbiti@gmail.com', name: 'Sri B. Seshu Kumar', role: 'chairman', role_display: 'Chairman', is_active: true, is_email_verified: true, is_locked: false, created_at: new Date() },
+      { id: 'f8d1e2a3-0000-4000-a000-000000000001', email: 'bobbitinagaseshukumar@gmail.com', name: 'Dr. Anand Sharma', role: 'principal', role_display: 'Principal', is_active: true, is_email_verified: true, is_locked: false, created_at: new Date() },
       { id: 'f8d1e2a3-0000-4000-a000-000000000004', email: 'faculty@collegeportal.edu', name: 'Prof. Meenakshi Rao', role: 'faculty', role_display: 'Faculty Member', is_active: true, is_email_verified: true, is_locked: false, created_at: new Date() },
       { id: 'f8d1e2a3-0000-4000-a000-000000000002', email: 'student@collegeportal.edu', name: 'Rahul Varma', student_id: 'STU-2026-001', role: 'student', role_display: 'Student', is_active: true, is_email_verified: true, is_locked: false, created_at: new Date() },
       { id: 'f8d1e2a3-0000-4000-a000-000000000003', email: 'parent@collegeportal.edu', name: 'Suresh Varma', role: 'parent', role_display: 'Parent / Guardian', is_active: true, is_email_verified: true, is_locked: false, created_at: new Date() },
