@@ -30,15 +30,31 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../hooks';
 import apiClient from '../../api/client';
 
-export default function MarksManagementPage({ defaultTab = 'faculty-entry' }) {
+export default function MarksManagementPage({ defaultTab = 'faculty-entry', portalMode = 'admin' }) {
   const toast = useToast();
+  const isStudentOrParent = portalMode === 'student' || portalMode === 'parent';
+  const isFaculty = portalMode === 'faculty';
 
   // Navigation Tabs: 'faculty-entry' | 'workflow' | 'student-results' | 'report-card' | 'analytics' | 'config-lab' | 'excel'
   const [activeTab, setActiveTab] = useState(defaultTab);
+  const [authorizedWards, setAuthorizedWards] = useState([]);
 
   useEffect(() => {
     if (defaultTab) setActiveTab(defaultTab);
   }, [defaultTab]);
+
+  useEffect(() => {
+    if (isStudentOrParent) {
+      apiClient
+        .get('/fees/my-students')
+        .then((res) => {
+          const list = res?.data?.students || [];
+          setAuthorizedWards(list);
+          if (list.length > 0) setSelectedStudentId(list[0].id);
+        })
+        .catch(() => {});
+    }
+  }, [isStudentOrParent]);
 
   // Scope & Selection
   const [sessions, setSessions] = useState([]);
@@ -348,58 +364,71 @@ export default function MarksManagementPage({ defaultTab = 'faculty-entry' }) {
 
   return (
     <PageTransition>
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Module Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border mb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-                Module 03
-              </span>
-              <span className="text-xs font-medium text-muted-foreground">
-                Supabase PostgreSQL Academic Architecture
-              </span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
-              Student Marks Entry & Academic Performance System
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 block mb-1">
+              {isStudentOrParent
+                ? portalMode === 'parent'
+                  ? 'Parent Monitoring • Academic Results'
+                  : 'Student Digital Campus • Marks & Results'
+                : 'Academic Operations • Marks & Grading'}
+            </span>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              {isStudentOrParent
+                ? portalMode === 'parent'
+                  ? 'Ward Performance & Report Card'
+                  : 'Examination Marks & Transcript'
+                : 'Marks Entry & Performance System'}
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Assessment configuration, faculty marks recording, multi-stage approval, grade calculations & official report cards
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              {isStudentOrParent
+                ? 'Official published examination results, subject grades & printable progress report'
+                : 'Assessment configuration, faculty marks recording, multi-stage approval & grade calculations'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsConfigModalOpen(true)}
-              className="gap-1.5"
-            >
-              <Plus className="w-4 h-4 text-primary" />
-              Configure Assessment
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsCorrectionModalOpen(true)}
-              className="gap-1.5"
-            >
-              <FileText className="w-4 h-4 text-warning" />
-              Request Correction
-            </Button>
-          </div>
+          {!isStudentOrParent && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsConfigModalOpen(true)}
+                className="gap-1.5"
+              >
+                <Plus className="w-4 h-4 text-primary" />
+                Configure Assessment
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCorrectionModalOpen(true)}
+                className="gap-1.5"
+              >
+                <FileText className="w-4 h-4 text-warning" />
+                Request Correction
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-border pb-3 mb-6">
+        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
           {[
             { id: 'faculty-entry', label: 'Faculty Marks Entry', icon: Award },
             { id: 'workflow', label: 'Verification & Approval', icon: ShieldCheck },
-            { id: 'student-results', label: 'Student & Parent Transcript', icon: Eye },
+            { id: 'student-results', label: isStudentOrParent ? 'Published Results' : 'Student & Parent Transcript', icon: Eye },
             { id: 'report-card', label: 'Official Report Card', icon: GraduationCap },
             { id: 'analytics', label: 'Performance Analytics', icon: BarChart3 },
             { id: 'excel', label: 'Excel Import / Export', icon: Upload },
-          ].map((tab) => {
+          ]
+            .filter((tab) => {
+              if (isStudentOrParent) return ['student-results', 'report-card'].includes(tab.id);
+              if (isFaculty) return ['faculty-entry', 'workflow', 'student-results', 'excel'].includes(tab.id);
+              return true;
+            })
+            .map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -812,10 +841,20 @@ export default function MarksManagementPage({ defaultTab = 'faculty-entry' }) {
                 onChange={(e) => setSelectedStudentId(e.target.value)}
                 className="px-3 py-1.5 text-sm bg-background border border-border rounded-lg text-foreground focus:ring-2 focus:ring-primary focus:outline-none"
               >
-                <option value="stu-101">260101 - Aarav Sharma</option>
-                <option value="stu-102">260102 - Bhavna Reddy</option>
-                <option value="stu-103">260103 - Chaitanya Varma</option>
-                <option value="stu-104">260104 - Divya Nair</option>
+                {isStudentOrParent && authorizedWards.length > 0 ? (
+                  authorizedWards.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.roll_number || w.admission_number || 'Student'} - {w.name || `${w.first_name || ''} ${w.last_name || ''}`.trim()}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="stu-101">260101 - Aarav Sharma</option>
+                    <option value="stu-102">260102 - Bhavna Reddy</option>
+                    <option value="stu-103">260103 - Chaitanya Varma</option>
+                    <option value="stu-104">260104 - Divya Nair</option>
+                  </>
+                )}
               </select>
             </div>
 

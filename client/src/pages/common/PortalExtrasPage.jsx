@@ -1,26 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import {
   MessageSquare,
-  Bell,
   CheckCircle2,
-  Clock,
   Send,
   Calendar,
-  AlertCircle,
   UserCheck,
   Megaphone,
+  Paperclip,
+  Search,
+  Award,
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import Card from '../../components/common/Card';
-import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
+import { StatusBadge } from '../../components/ui/Badge/StatusBadge';
+import { ConfirmDialog } from '../../components/ui/Modal/ConfirmDialog';
+import { EmptyState } from '../../components/common/EmptyState/EmptyState';
 
 /**
- * Shared Interactive Role Sub-Pages:
- * - student-complaints: Student Grievance Submission & Status Tracker
- * - principal-complaints: Principal / Chairman Complaints Redressal Queue
- * - parent-remarks: Parent View of Ward Teacher Remarks & Direct Inquiry
- * - parent-announcements: Live Announcements & Circulars Feed
+ * Unified Role-Specific Auxiliary Workflows:
+ * - student-complaints / parent-complaints
+ * - principal-complaints
+ * - parent-remarks
+ * - parent-announcements (Notices + Events + Holidays)
+ * - faculty-performance
+ * - faculty-announcements
  */
 export default function PortalExtrasPage({ mode = 'student-complaints' }) {
   const [tickets, setTickets] = useState([
@@ -30,7 +34,8 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
       category: 'Academic / Timetable',
       subject: 'Physics Lab Practical Group Allocation',
       description: 'Requesting batch alignment with Section A Physics lab afternoon slot.',
-      status: 'Resolved',
+      attachment: 'lab_batch_request.pdf',
+      status: 'resolved',
       reply: 'Updated lab roster in Physics Block B. Approved by HOD.',
       createdAt: '2026-11-24',
     },
@@ -40,7 +45,8 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
       category: 'Library & Infrastructure',
       subject: 'Digital Question Bank Access',
       description: 'Previous year NEET practice sets in e-library need PDF download permission.',
-      status: 'Open',
+      attachment: '',
+      status: 'open',
       reply: '',
       createdAt: '2026-11-29',
     },
@@ -50,12 +56,15 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
     category: 'Academic / Classes',
     subject: '',
     description: '',
+    attachmentName: '',
   });
   const [submittedNotice, setSubmittedNotice] = useState('');
   const [replyDrafts, setReplyDrafts] = useState({});
+  const [confirmResolve, setConfirmResolve] = useState(null);
 
-  const [announcements, setAnnouncements] = useState([]);
-  const [loadingAnnouncements, setLoadingAnnouncements] = useState(false);
+  const [bundleItems, setBundleItems] = useState([]);
+  const [feedFilter, setFeedFilter] = useState('all');
+  const [loadingFeed, setLoadingFeed] = useState(false);
 
   const [remarksList, setRemarksList] = useState([
     {
@@ -82,56 +91,91 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
   ]);
   const [parentNote, setParentNote] = useState('');
 
+  // Faculty Performance & Announcements State
+  const [facultyStudents, setFacultyStudents] = useState([]);
+  const [perfSearch, setPerfSearch] = useState('');
+  const [facultyNoticeForm, setFacultyNoticeForm] = useState({
+    section: '1st Year MPC - Section A',
+    title: '',
+    message: '',
+  });
+  const [sentNotices, setSentNotices] = useState([
+    {
+      id: 'fn-1',
+      section: '1st Year MPC - Section A',
+      title: 'Weekly Physics Problem Sheet Uploaded',
+      message: 'Solve Questions 1–15 from Electrostatics before Wednesday morning lecture.',
+      date: '2026-11-30',
+    },
+  ]);
+
   useEffect(() => {
-    if (mode !== 'parent-announcements') return;
+    if (mode !== 'parent-announcements' && mode !== 'faculty-announcements') return;
     const loadFeed = async () => {
-      setLoadingAnnouncements(true);
+      setLoadingFeed(true);
       try {
         const res = await apiClient.get('/public/homepage-bundle');
-        if (res.success && res.data) {
-          const combined = [
-            ...(res.data.notices || []),
-            ...(res.data.news || []),
-            ...(res.data.exams || []),
-            ...(res.data.holidays || []),
+        if (res?.success && res?.data) {
+          const tagged = [
+            ...(res.data.notices || []).map((x) => ({ ...x, _kind: 'notices' })),
+            ...(res.data.events || []).map((x) => ({ ...x, _kind: 'events' })),
+            ...(res.data.holidays || []).map((x) => ({ ...x, _kind: 'holidays' })),
+            ...(res.data.news || []).map((x) => ({ ...x, _kind: 'notices' })),
           ];
-          setAnnouncements(combined);
+          setBundleItems(tagged);
         }
       } catch {
-        // Fallback announcements displayed below
+        // Fallback shown seamlessly
       } finally {
-        setLoadingAnnouncements(false);
+        setLoadingFeed(false);
       }
     };
     loadFeed();
   }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'faculty-performance') return;
+    apiClient
+      .get('/attendance/students/enrolled', { params: { stream: 'MPC', academic_year: '1st Year', section: 'A' } })
+      .then((res) => {
+        const rows = res?.data?.data || res?.data || [];
+        setFacultyStudents(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {});
+  }, [mode]);
+
+  const notify = (msg) => {
+    setSubmittedNotice(msg);
+    setTimeout(() => setSubmittedNotice(''), 5000);
+  };
 
   const handleSubmitComplaint = (e) => {
     e.preventDefault();
     if (!form.subject.trim() || !form.description.trim()) return;
     const newTicket = {
       id: `GRV-2026-${Math.floor(200 + Math.random() * 799)}`,
-      student: 'Current Portal Student',
+      student: 'Authenticated Portal Member',
       category: form.category,
       subject: form.subject.trim(),
       description: form.description.trim(),
-      status: 'Open',
+      attachment: form.attachmentName,
+      status: 'open',
       reply: '',
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setTickets((prev) => [newTicket, ...prev]);
-    setForm({ category: 'Academic / Classes', subject: '', description: '' });
-    setSubmittedNotice(`Grievance ticket ${newTicket.id} submitted to Principal Grievance Cell.`);
-    setTimeout(() => setSubmittedNotice(''), 5000);
+    setForm({ category: 'Academic / Classes', subject: '', description: '', attachmentName: '' });
+    notify(`Ticket ${newTicket.id} submitted to Principal Grievance Cell.`);
   };
 
-  const handleResolveTicket = (ticketId) => {
-    const replyText = (replyDrafts[ticketId] || 'Reviewed by Principal Desk and resolved.').trim();
+  const handleConfirmResolve = () => {
+    if (!confirmResolve) return;
+    const replyText = (replyDrafts[confirmResolve] || 'Reviewed by Principal Desk and resolved.').trim();
     setTickets((prev) =>
-      prev.map((t) => (t.id === ticketId ? { ...t, status: 'Resolved', reply: replyText } : t))
+      prev.map((t) => (t.id === confirmResolve ? { ...t, status: 'resolved', reply: replyText } : t))
     );
-    setSubmittedNotice(`Ticket ${ticketId} marked as Resolved.`);
-    setTimeout(() => setSubmittedNotice(''), 4000);
+    notify(`Ticket ${confirmResolve} marked as Resolved.`);
+    setConfirmResolve(null);
   };
 
   const handleParentMessage = (e) => {
@@ -140,39 +184,60 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
     setRemarksList((prev) => [
       {
         id: `rem-${Date.now()}`,
-        teacher: 'Parent Inquiry Sent to Class Mentor',
+        teacher: 'Parent Message Sent to Class Mentor',
         date: new Date().toISOString().slice(0, 10),
-        type: 'Parent Note',
+        type: 'Inquiry',
         note: parentNote.trim(),
       },
       ...prev,
     ]);
     setParentNote('');
-    setSubmittedNotice('Message delivered to your ward’s Class Mentor.');
-    setTimeout(() => setSubmittedNotice(''), 4000);
+    notify('Message delivered to your ward’s Class Mentor.');
   };
 
+  const handleSendFacultyNotice = (e) => {
+    e.preventDefault();
+    if (!facultyNoticeForm.title.trim() || !facultyNoticeForm.message.trim()) return;
+    setSentNotices((prev) => [
+      {
+        id: `fn-${Date.now()}`,
+        ...facultyNoticeForm,
+        date: new Date().toISOString().slice(0, 10),
+      },
+      ...prev,
+    ]);
+    setFacultyNoticeForm({ ...facultyNoticeForm, title: '', message: '' });
+    notify('Section announcement published to student & parent feeds.');
+  };
+
+  const filteredFeed =
+    feedFilter === 'all' ? bundleItems : bundleItems.filter((item) => item._kind === feedFilter);
+
+  const filteredPerfStudents = facultyStudents.filter((s) =>
+    `${s.name || ''} ${s.roll_number || ''}`.toLowerCase().includes(perfSearch.toLowerCase())
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6">
       {submittedNotice && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
           <span>{submittedNotice}</span>
         </div>
       )}
 
-      {mode === 'student-complaints' && (
+      {(mode === 'student-complaints' || mode === 'parent-complaints') && (
         <>
-          <div className="bg-white rounded-2xl border border-slate-200 p-6">
-            <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">Student Support</span>
-            <h1 className="text-2xl font-bold text-slate-900 mt-1">Grievance & Redressal Desk</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Submit academic, examination, transport, library, or hostel feedback directly to the Principal’s Office.
+          <div className="pb-4 border-b border-slate-200">
+            <span className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Support & Redressal</span>
+            <h1 className="text-2xl font-bold text-slate-900 mt-1">Complaints & Support Requests</h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Submit academic, examination, transport, or fee requests directly to college administration.
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-            <Card title="Submit New Grievance" subtitle="Confidential ticket logged with timestamp" className="lg:col-span-2">
+            <Card title="Submit Request" subtitle="Confidential ticket with tracking ID" className="lg:col-span-2">
               <form onSubmit={handleSubmitComplaint} className="space-y-4 text-xs">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Category</label>
@@ -185,7 +250,7 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
                     <option>Examinations & Marks</option>
                     <option>Fee Receipt / Scholarship</option>
                     <option>Library & Infrastructure</option>
-                    <option>Transport / Canteen</option>
+                    <option>Transport / Campus Facilities</option>
                   </select>
                 </div>
                 <div>
@@ -195,41 +260,62 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
                     required
                     value={form.subject}
                     onChange={(e) => setForm((p) => ({ ...p, subject: e.target.value }))}
-                    placeholder="Brief summary of the issue"
+                    placeholder="Short summary of your request"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Detailed Description</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Description</label>
                   <textarea
                     rows={4}
                     required
                     value={form.description}
                     onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="Explain details clearly so the concerned department can act quickly..."
+                    placeholder="Provide clear details so administration can resolve it promptly..."
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900"
                   />
                 </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Optional Supporting Evidence</label>
+                  <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 text-slate-600 cursor-pointer hover:bg-slate-50">
+                    <Paperclip className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="truncate">{form.attachmentName || 'Attach screenshot or PDF reference'}</span>
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={(e) =>
+                        setForm((p) => ({ ...p, attachmentName: e.target.files?.[0]?.name || '' }))
+                      }
+                    />
+                  </label>
+                </div>
                 <Button type="submit" size="sm" className="w-full flex items-center justify-center gap-1.5">
                   <Send className="w-3.5 h-3.5" />
-                  <span>Submit Grievance Ticket</span>
+                  <span>Submit Request</span>
                 </Button>
               </form>
             </Card>
 
-            <Card title="My Grievance Tickets" subtitle="Real-time resolution tracking" className="lg:col-span-3">
+            <Card title="Ticket Status History" subtitle="Track administrative responses" className="lg:col-span-3">
               <div className="space-y-3 text-xs">
                 {tickets.map((t) => (
                   <div key={t.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-slate-700">{t.id} • {t.category}</span>
-                      <Badge variant={t.status === 'Resolved' ? 'success' : 'warning'}>{t.status}</Badge>
+                      <span className="font-mono font-bold text-slate-700">
+                        {t.id} • {t.category}
+                      </span>
+                      <StatusBadge status={t.status} size="sm" />
                     </div>
                     <h4 className="font-bold text-sm text-slate-900">{t.subject}</h4>
                     <p className="text-slate-600">{t.description}</p>
+                    {t.attachment && (
+                      <p className="text-[11px] text-blue-600 flex items-center gap-1">
+                        <Paperclip className="w-3 h-3" /> {t.attachment}
+                      </p>
+                    )}
                     {t.reply && (
                       <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
-                        <strong>Official Response:</strong> {t.reply}
+                        <strong>Response:</strong> {t.reply}
                       </div>
                     )}
                     <p className="text-[11px] text-slate-400">Logged on {t.createdAt}</p>
@@ -243,17 +329,18 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
 
       {mode === 'principal-complaints' && (
         <>
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="pb-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-semibold text-amber-700 uppercase tracking-wider">Executive Redressal</span>
+              <span className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Executive Redressal</span>
               <h1 className="text-2xl font-bold text-slate-900 mt-1">Student & Parent Complaints Queue</h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Review open institutional grievances, post official resolution notes, and close escalated tickets.
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Review open institutional grievances, post resolution notes, and close resolved cases.
               </p>
             </div>
-            <Badge variant="primary">
-              {tickets.filter((t) => t.status === 'Open').length} Open Tickets
-            </Badge>
+            <StatusBadge
+              status={tickets.some((t) => t.status === 'open') ? 'open' : 'resolved'}
+              label={`${tickets.filter((t) => t.status === 'open').length} Open Cases`}
+            />
           </div>
 
           <div className="space-y-4">
@@ -268,13 +355,13 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
                       <span className="text-slate-400 mx-2">•</span>
                       <span className="text-slate-500">{t.category}</span>
                     </div>
-                    <Badge variant={t.status === 'Resolved' ? 'success' : 'warning'}>{t.status}</Badge>
+                    <StatusBadge status={t.status} size="sm" />
                   </div>
 
                   <h3 className="text-base font-bold text-slate-900">{t.subject}</h3>
                   <p className="text-slate-600">{t.description}</p>
 
-                  {t.status === 'Resolved' ? (
+                  {t.status === 'resolved' ? (
                     <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
                       <strong>Resolution:</strong> {t.reply}
                     </div>
@@ -284,11 +371,11 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
                         type="text"
                         value={replyDrafts[t.id] || ''}
                         onChange={(e) => setReplyDrafts((p) => ({ ...p, [t.id]: e.target.value }))}
-                        placeholder="Write official Principal resolution remarks..."
+                        placeholder="Write official resolution note..."
                         className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-slate-900"
                       />
-                      <Button size="sm" onClick={() => handleResolveTicket(t.id)}>
-                        Mark Resolved
+                      <Button size="sm" onClick={() => setConfirmResolve(t.id)}>
+                        Resolve Ticket
                       </Button>
                     </div>
                   )}
@@ -301,10 +388,10 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
 
       {mode === 'parent-remarks' && (
         <>
-          <div className="bg-white rounded-2xl border border-slate-200 p-6">
-            <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Faculty Communication</span>
-            <h1 className="text-2xl font-bold text-slate-900 mt-1">Teacher Remarks & Mentor Notes</h1>
-            <p className="text-xs text-slate-500 mt-1">
+          <div className="pb-4 border-b border-slate-200">
+            <span className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Faculty Communication</span>
+            <h1 className="text-2xl font-bold text-slate-900 mt-1">Teacher Remarks & Parent Communication</h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
               Academic progress observations, classroom conduct notes, and parent-mentor correspondence.
             </p>
           </div>
@@ -316,10 +403,10 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
                   <div className="space-y-2 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                        <UserCheck className="w-4 h-4 text-indigo-600" />
+                        <UserCheck className="w-4 h-4 text-blue-600" />
                         {r.teacher}
                       </span>
-                      <Badge variant="primary">{r.type}</Badge>
+                      <StatusBadge status="active" label={r.type} size="sm" />
                     </div>
                     <p className="text-slate-700 leading-relaxed">{r.note}</p>
                     <p className="text-[11px] text-slate-400 flex items-center gap-1">
@@ -330,7 +417,7 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
               ))}
             </div>
 
-            <Card title="Message Class Mentor" subtitle="Request callback or PTM appointment">
+            <Card title="Message Class Mentor" subtitle="Request callback or PTM slot">
               <form onSubmit={handleParentMessage} className="space-y-3 text-xs">
                 <textarea
                   rows={4}
@@ -342,7 +429,7 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
                 />
                 <Button type="submit" size="sm" className="w-full flex items-center justify-center gap-1.5">
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send Message to Mentor</span>
+                  <span>Send Message</span>
                 </Button>
               </form>
             </Card>
@@ -352,43 +439,55 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
 
       {mode === 'parent-announcements' && (
         <>
-          <div className="bg-white rounded-2xl border border-slate-200 p-6">
-            <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">Campus Circulars</span>
-            <h1 className="text-2xl font-bold text-slate-900 mt-1">Official Announcements & Exam Circulars</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Live dispatches, examination timetables, and holiday notifications from the Principal & Chairman Office.
-            </p>
+          <div className="pb-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Campus Updates</span>
+              <h1 className="text-2xl font-bold text-slate-900 mt-1">Announcements, Events & Academic Calendar</h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Live dispatches, upcoming events, examination schedules, and declared holidays.
+              </p>
+            </div>
+            <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+              {[
+                { id: 'all', label: 'All Updates' },
+                { id: 'notices', label: 'Circulars' },
+                { id: 'events', label: 'Events' },
+                { id: 'holidays', label: 'Holidays' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFeedFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg transition-colors ${
+                    feedFilter === tab.id ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {loadingAnnouncements ? (
-            <Card>
-              <p className="text-xs text-slate-500">Loading latest institutional announcements...</p>
-            </Card>
+          {loadingFeed ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-32 bg-white border border-slate-200 rounded-xl animate-pulse" />
+              ))}
+            </div>
+          ) : filteredFeed.length === 0 ? (
+            <EmptyState
+              title="No matching notices in this category"
+              description="Try switching back to All Updates to view active college circulars and upcoming events."
+              actionLabel="Show All Updates"
+              onAction={() => setFeedFilter('all')}
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(announcements.length > 0
-                ? announcements
-                : [
-                    {
-                      id: 'ann-1',
-                      content_type: 'Circular',
-                      title: 'Intermediate Annual Board Exam Schedule & Fee Deadlines',
-                      summary: 'All 1st & 2nd Year students should verify examination nominal rolls before the end of the month.',
-                      created_at: new Date().toISOString(),
-                    },
-                    {
-                      id: 'ann-2',
-                      content_type: 'Notice',
-                      title: 'Monthly Parent-Teacher Interaction (PTM)',
-                      summary: 'Parents are invited to meet subject faculty on Saturday between 10:00 AM and 12:30 PM.',
-                      created_at: new Date().toISOString(),
-                    },
-                  ]
-              ).map((item) => (
+              {filteredFeed.map((item) => (
                 <Card key={item.id} className="border-l-4 border-l-blue-600">
                   <div className="space-y-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <Badge variant="primary">{item.content_type || 'Announcement'}</Badge>
+                      <StatusBadge status="active" label={item.content_type || item._kind} size="sm" />
                       <span className="text-slate-400">
                         {new Date(item.publish_at || item.created_at || Date.now()).toLocaleDateString('en-IN')}
                       </span>
@@ -405,6 +504,145 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
           )}
         </>
       )}
+
+      {mode === 'faculty-performance' && (
+        <>
+          <div className="pb-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Faculty Insights</span>
+              <h1 className="text-2xl font-bold text-slate-900 mt-1">Student Performance Roster</h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Review assigned student attendance standing and assessment progress across your classes.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={perfSearch}
+                onChange={(e) => setPerfSearch(e.target.value)}
+                placeholder="Search student or roll no..."
+                className="w-full pl-8 pr-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+              />
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                  <tr>
+                    <th className="py-3 px-4">Roll Number</th>
+                    <th className="py-3 px-4">Student Name</th>
+                    <th className="py-3 px-4">Branch / Section</th>
+                    <th className="py-3 px-4">Attendance</th>
+                    <th className="py-3 px-4">Standing</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredPerfStudents.map((s) => (
+                    <tr key={s.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono font-semibold text-slate-900">{s.roll_number || 'STU'}</td>
+                      <td className="py-3 px-4 font-medium text-slate-900">{s.name}</td>
+                      <td className="py-3 px-4 text-slate-600">{s.stream || 'MPC'} • Sec {s.section || 'A'}</td>
+                      <td className="py-3 px-4 font-semibold text-emerald-700">{s.attendance_percentage || '92%'}</td>
+                      <td className="py-3 px-4">
+                        <StatusBadge status="active" label="On Track" size="sm" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredPerfStudents.length === 0 && (
+                <div className="p-6">
+                  <EmptyState icon={Award} title="No student records matched" description="Try clearing the search query." />
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {mode === 'faculty-announcements' && (
+        <>
+          <div className="pb-4 border-b border-slate-200">
+            <span className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Classroom Broadcast</span>
+            <h1 className="text-2xl font-bold text-slate-900 mt-1">Class Announcements & Notices</h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Publish homework reminders and class updates directly to assigned sections.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <Card title="Compose Class Notice" subtitle="Delivered to students & guardians" className="lg:col-span-2">
+              <form onSubmit={handleSendFacultyNotice} className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Target Section</label>
+                  <select
+                    value={facultyNoticeForm.section}
+                    onChange={(e) => setFacultyNoticeForm((p) => ({ ...p, section: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                  >
+                    <option>1st Year MPC - Section A</option>
+                    <option>1st Year MPC - Section B</option>
+                    <option>2nd Year BiPC - Section A</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Notice Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={facultyNoticeForm.title}
+                    onChange={(e) => setFacultyNoticeForm((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="e.g., Practical Record Submission Tomorrow"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Instructions</label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={facultyNoticeForm.message}
+                    onChange={(e) => setFacultyNoticeForm((p) => ({ ...p, message: e.target.value }))}
+                    placeholder="Write notice details..."
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                </div>
+                <Button type="submit" size="sm" className="w-full">
+                  Publish Class Notice
+                </Button>
+              </form>
+            </Card>
+
+            <Card title="Recent Class Dispatches & Circulars" className="lg:col-span-3">
+              <div className="space-y-3 text-xs">
+                {sentNotices.map((n) => (
+                  <div key={n.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-blue-700">{n.section}</span>
+                      <span className="text-slate-400">{n.date}</span>
+                    </div>
+                    <p className="font-bold text-slate-900">{n.title}</p>
+                    <p className="text-slate-600">{n.message}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
+
+      <ConfirmDialog
+        isOpen={!!confirmResolve}
+        onClose={() => setConfirmResolve(null)}
+        onConfirm={handleConfirmResolve}
+        type="success"
+        title="Resolve Grievance Ticket"
+        message={`Confirm marking ticket ${confirmResolve} as Resolved and notifying the submitter?`}
+        confirmText="Confirm Resolve"
+      />
     </div>
   );
 }

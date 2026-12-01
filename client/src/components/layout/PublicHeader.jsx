@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../ui/Button/Button';
 import { IconButton } from '../ui/Button/IconButton';
+import { useSettings } from '../../context/SettingsContext';
 
 /**
  * PURE WHITE NAVIGATION HEADER — MINIMALIST UNIVERSITY DESIGN
@@ -32,8 +33,11 @@ export const PublicHeader = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
+  const { settings } = useSettings();
   const academicsRef = useRef(null);
   const admissionsRef = useRef(null);
+  const collegeShortName = settings?.short_name || settings?.college_name || 'Apex College';
+  const collegeTagline = settings?.tagline || 'Intermediate & Degree College';
 
   const isHomeRoute = ['/', '/home', '/about', '/branches', '/facilities', '/contact'].includes(location.pathname);
 
@@ -178,14 +182,14 @@ export const PublicHeader = () => {
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-[#171717] text-lg tracking-tight leading-none">
-                    Apex College
+                    {collegeShortName}
                   </span>
                   <span className="text-[10px] font-medium bg-[#F7F8FA] text-[#626A73] border border-[#E8EAED] px-1.5 py-0.5 rounded">
                     ESTD. 1998
                   </span>
                 </div>
                 <span className="text-[11px] text-[#626A73] mt-0.5">
-                  Intermediate & Degree College
+                  {collegeTagline}
                 </span>
               </div>
             </Link>

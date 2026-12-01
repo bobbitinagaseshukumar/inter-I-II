@@ -95,27 +95,29 @@ export const publicFooterConfig = {
  * Role-Based Dashboard Navigation Groups
  */
 export const dashboardNavigations = {
-  // 0. Chairman (Supreme Institutional Command)
+  // 0. Chairman (Board-Level Executive Oversight)
   chairman: [
     {
-      group: 'Supreme Governance',
+      group: 'Executive Oversight',
       items: [
-        { label: 'Chairman Command Desk', path: '/dashboard/chairman', icon: Shield },
-        { label: 'Admissions Control', path: '/dashboard/chairman/admissions', icon: UserCheck },
-        { label: 'Financial Control', path: '/dashboard/chairman/financial-control', icon: Building },
-        { label: 'Fee Governance', path: '/dashboard/chairman/fees', icon: DollarSign },
-        { label: 'Website & Branding Settings', path: '/dashboard/chairman/settings', icon: Settings },
-        { label: 'Security & Audit Logs', path: '/dashboard/chairman/audit', icon: FileCheck },
+        { label: 'Executive Dashboard', path: '/dashboard/chairman', icon: Shield },
+        { label: 'Financial Ledgers', path: '/dashboard/chairman/financial-control', icon: DollarSign },
+        { label: 'Fee Governance', path: '/dashboard/chairman/fees', icon: CreditCard },
+        { label: 'Transactions & Receipts', path: '/dashboard/chairman/receipts', icon: FileCheck },
+        { label: 'Security & Audit Logs', path: '/dashboard/chairman/audit', icon: FileText },
       ],
     },
     {
-      group: 'Institutional Authority',
+      group: 'Institutional Governance',
       items: [
-        { label: 'Faculty & Students', path: '/dashboard/chairman/registrations', icon: Layers },
+        { label: 'Admissions & Students', path: '/dashboard/chairman/admissions', icon: UserCheck },
+        { label: 'Faculty & Staff', path: '/dashboard/chairman/registrations', icon: Layers },
+        { label: 'Academics & Timetable', path: '/dashboard/chairman/timetables', icon: Clock },
         { label: 'Publications Hub', path: '/dashboard/chairman/publications', icon: Bell },
-        { label: '3D Login Portal Design', path: '/dashboard/chairman/portal-design', icon: GraduationCap },
-        { label: 'User Accounts Governance', path: '/dashboard/chairman/accounts', icon: Users },
+        { label: 'User Accounts', path: '/dashboard/chairman/accounts', icon: Users },
         { label: 'Reviews Moderation', path: '/dashboard/chairman/reviews', icon: MessageSquare },
+        { label: 'Website & Settings', path: '/dashboard/chairman/settings', icon: Settings },
+        { label: '3D Login Design', path: '/dashboard/chairman/portal-design', icon: GraduationCap },
       ],
     },
   ],
@@ -139,32 +141,34 @@ export const dashboardNavigations = {
     },
   ],
 
-  // 2. Principal (Central Executive Authority)
+  // 2. Principal (College Operational Command)
   principal: [
     {
-      group: 'Central Command',
+      group: 'Operations Overview',
       items: [
-        { label: 'Executive Dashboard', path: '/dashboard/principal', icon: Home },
-        { label: 'Daily Attendance KPI', path: '/dashboard/principal/attendance', icon: CheckSquare },
-        { label: 'Academic Performance', path: '/dashboard/principal/marks', icon: Award },
-        { label: 'Revenue & Fee Summary', path: '/dashboard/principal/fees', icon: DollarSign },
-      ],
-    },
-    {
-      group: 'Academics & Branches',
-      items: [
-        { label: 'Branch Management', path: '/dashboard/principal/branches', icon: Layers },
-        { label: 'Faculty Directory', path: '/dashboard/principal/faculty', icon: Users },
+        { label: 'Principal Dashboard', path: '/dashboard/principal', icon: Home },
         { label: 'Student Directory', path: '/dashboard/principal/students', icon: GraduationCap },
-        { label: 'Admissions Review', path: '/dashboard/principal/admissions', icon: UserCheck, badge: 'New' },
+        { label: 'Admissions Review', path: '/dashboard/principal/admissions', icon: UserCheck, badge: 'Queue' },
+        { label: 'Faculty Directory', path: '/dashboard/principal/faculty', icon: Users },
+        { label: 'Branches & Sections', path: '/dashboard/principal/branches', icon: Layers },
       ],
     },
     {
-      group: 'Communication',
+      group: 'Academics & Finance',
+      items: [
+        { label: 'Timetable Management', path: '/dashboard/principal/timetables', icon: Clock },
+        { label: 'Attendance Monitoring', path: '/dashboard/principal/attendance', icon: CheckSquare },
+        { label: 'Marks & Examinations', path: '/dashboard/principal/marks', icon: Award },
+        { label: 'Fees Management', path: '/dashboard/principal/fees', icon: DollarSign },
+      ],
+    },
+    {
+      group: 'Administration',
       items: [
         { label: 'Complaints Redressal', path: '/dashboard/principal/complaints', icon: MessageSquare },
-        { label: 'Official Announcements', path: '/dashboard/principal/announcements', icon: Bell },
-        { label: 'Institutional Settings', path: '/dashboard/principal/settings', icon: Settings },
+        { label: 'Announcements & Events', path: '/dashboard/principal/announcements', icon: Bell },
+        { label: 'College Reviews', path: '/dashboard/principal/reviews', icon: BookOpen },
+        { label: 'Website Settings', path: '/dashboard/principal/settings', icon: Settings },
       ],
     },
   ],
@@ -192,20 +196,24 @@ export const dashboardNavigations = {
   // 4. Faculty / Lecturer
   faculty: [
     {
-      group: 'Classroom & Teaching',
+      group: 'Teaching & Classroom',
       items: [
-        { label: 'Faculty Workspace', path: '/dashboard/faculty', icon: Home },
-        { label: 'Mark Attendance', path: '/dashboard/faculty/attendance', icon: CheckSquare },
-        { label: 'Marks & Grading', path: '/dashboard/faculty/marks', icon: Award },
-        { label: 'Timetable', path: '/dashboard/faculty/timetable', icon: Clock },
+        { label: 'Faculty Dashboard', path: '/dashboard/faculty', icon: Home },
+        { label: 'Classes & Timetable', path: '/dashboard/faculty/timetable', icon: Clock },
+        { label: 'Attendance Entry', path: '/dashboard/faculty/attendance', icon: CheckSquare },
+        { label: 'Marks Entry', path: '/dashboard/faculty/marks', icon: Award },
+        { label: 'Assignments', path: '/dashboard/faculty/homework', icon: FileText },
       ],
     },
     {
-      group: 'Coursework',
+      group: 'Academic Tools',
       items: [
-        { label: 'Homework Assignments', path: '/dashboard/faculty/homework', icon: FileText },
-        { label: 'Study Resources', path: '/dashboard/faculty/materials', icon: FolderOpen },
-        { label: 'Library & E-Resources', path: '/dashboard/faculty/library', icon: BookMarked },
+        { label: 'Student Performance', path: '/dashboard/faculty/performance', icon: Users },
+        { label: 'Study Materials', path: '/dashboard/faculty/materials', icon: FolderOpen },
+        { label: 'Exam Invigilation', path: '/dashboard/faculty/exams', icon: Calendar },
+        { label: 'Announcements', path: '/dashboard/faculty/announcements', icon: Bell },
+        { label: 'Library E-Resources', path: '/dashboard/faculty/library', icon: BookMarked },
+        { label: 'Profile & Password', path: '/dashboard/faculty/profile', icon: Settings },
       ],
     },
   ],
@@ -213,41 +221,51 @@ export const dashboardNavigations = {
   // 5. Student Portal
   student: [
     {
-      group: 'My Academics',
+      group: 'Digital Campus',
       items: [
-        { label: 'Student Dashboard', path: '/dashboard/student', icon: Home },
-        { label: 'My Attendance', path: '/dashboard/student/attendance', icon: CheckSquare },
-        { label: 'Examination Marks', path: '/dashboard/student/marks', icon: Award },
-        { label: 'Class Timetable', path: '/dashboard/student/timetable', icon: Clock },
+        { label: 'Dashboard', path: '/dashboard/student', icon: Home },
+        { label: 'My Profile & ID', path: '/dashboard/student/profile', icon: Users },
+        { label: 'Attendance', path: '/dashboard/student/attendance', icon: CheckSquare },
+        { label: 'Timetable', path: '/dashboard/student/timetable', icon: Clock },
+        { label: 'Marks & Results', path: '/dashboard/student/marks', icon: Award },
+        { label: 'Assignments', path: '/dashboard/student/homework', icon: FileText },
+        { label: 'Exams & Hall Ticket', path: '/dashboard/student/exams', icon: Calendar },
       ],
     },
     {
-      group: 'Services & Fees',
+      group: 'Campus Services',
       items: [
-        { label: 'Library Self-Service', path: '/dashboard/student/library', icon: BookMarked },
-        { label: 'Fee Dues & Receipts', path: '/dashboard/student/fees', icon: CreditCard },
+        { label: 'Fees & Payments', path: '/dashboard/student/fees', icon: CreditCard },
+        { label: 'Library', path: '/dashboard/student/library', icon: BookMarked },
         { label: 'Study Materials', path: '/dashboard/student/materials', icon: BookOpen },
-        { label: 'File Grievance', path: '/dashboard/student/complaints', icon: MessageSquare },
+        { label: 'Announcements & Events', path: '/dashboard/student/announcements', icon: Bell },
+        { label: 'Documents & Certs', path: '/dashboard/student/documents', icon: FolderOpen },
+        { label: 'Complaints / Requests', path: '/dashboard/student/complaints', icon: MessageSquare },
+        { label: 'Settings', path: '/dashboard/student/settings', icon: Settings },
       ],
     },
   ],
 
-  // 6. Parent Portal
+  // 6. Parent Portal (Simple & Easy to Use)
   parent: [
     {
-      group: 'Ward Monitoring',
+      group: 'Child Progress',
       items: [
-        { label: 'Parent Dashboard', path: '/dashboard/parent', icon: Home },
-        { label: 'Ward Attendance', path: '/dashboard/parent/attendance', icon: CheckSquare },
-        { label: 'Performance Report', path: '/dashboard/parent/marks', icon: Award },
+        { label: 'Dashboard', path: '/dashboard/parent', icon: Home },
+        { label: 'Child Profile', path: '/dashboard/parent/profile', icon: Users },
+        { label: 'Attendance', path: '/dashboard/parent/attendance', icon: CheckSquare },
+        { label: 'Marks & Results', path: '/dashboard/parent/marks', icon: Award },
+        { label: 'Timetable & Tasks', path: '/dashboard/parent/timetable', icon: Clock },
       ],
     },
     {
-      group: 'Financials & Communication',
+      group: 'Fees & School Updates',
       items: [
-        { label: 'Online Fee Payment', path: '/dashboard/parent/fees', icon: CreditCard },
+        { label: 'Fees & Receipts', path: '/dashboard/parent/fees', icon: CreditCard },
+        { label: 'Announcements & Events', path: '/dashboard/parent/announcements', icon: Bell },
         { label: 'Teacher Remarks', path: '/dashboard/parent/remarks', icon: MessageSquare },
-        { label: 'Announcements', path: '/dashboard/parent/announcements', icon: Bell },
+        { label: 'Requests & Docs', path: '/dashboard/parent/documents', icon: FolderOpen },
+        { label: 'Settings', path: '/dashboard/parent/settings', icon: Settings },
       ],
     },
   ],
@@ -255,13 +273,21 @@ export const dashboardNavigations = {
   // 7. Accountant
   accountant: [
     {
-      group: 'Finance & Accounting',
+      group: 'Treasury & Operations',
       items: [
-        { label: 'Accountant Overview', path: '/dashboard/accountant', icon: Home },
-        { label: 'Collect Fees', path: '/dashboard/accountant/collect', icon: DollarSign },
-        { label: 'Outstanding Dues', path: '/dashboard/accountant/dues', icon: CreditCard },
-        { label: 'Payment Reconciliation', path: '/dashboard/accountant/reconciliation', icon: FileCheck },
-        { label: 'Financial Reports', path: '/dashboard/accountant/reports', icon: FileText },
+        { label: 'Accountant Dashboard', path: '/dashboard/accountant', icon: Home },
+        { label: 'Payment Verification', path: '/dashboard/accountant/verification', icon: CheckSquare },
+        { label: 'Cash Payments', path: '/dashboard/accountant/collect', icon: DollarSign },
+        { label: 'Student Accounts', path: '/dashboard/accountant/dues', icon: Users },
+      ],
+    },
+    {
+      group: 'Ledgers & Reports',
+      items: [
+        { label: 'Transactions & Receipts', path: '/dashboard/accountant/reconciliation', icon: FileCheck },
+        { label: 'Fee Categories', path: '/dashboard/accountant/categories', icon: Layers },
+        { label: 'Reports & Cash Register', path: '/dashboard/accountant/reports', icon: FileText },
+        { label: 'Account Settings', path: '/dashboard/accountant/settings', icon: Settings },
       ],
     },
   ],

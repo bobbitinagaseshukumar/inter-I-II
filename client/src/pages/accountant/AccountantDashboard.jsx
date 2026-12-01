@@ -26,6 +26,7 @@ import {
   exportRowsToCSV,
 } from '../../components/fees/feeUtils';
 import { FeeReceiptModal } from '../../components/fees/FeeReceiptModal';
+import { ConfirmDialog } from '../../components/ui/Modal/ConfirmDialog';
 
 /**
  * Clean Fintech Accountant Portal
@@ -39,6 +40,7 @@ const ACCOUNTANT_SLUG_TO_TAB = {
   collect: 'cash',
   dues: 'students',
   reconciliation: 'transactions',
+  receipts: 'transactions',
   reports: 'reports',
   categories: 'categories',
 };
@@ -113,8 +115,9 @@ export const AccountantDashboard = ({ defaultTab = 'verification' }) => {
   const [depositSlipNumber, setDepositSlipNumber] = useState('');
   const [submittingDeposit, setSubmittingDeposit] = useState(false);
 
-  // Receipt Modal
+  // Receipt Modal & Confirmation Dialog
   const [activeReceipt, setActiveReceipt] = useState(null);
+  const [confirmState, setConfirmState] = useState(null); // { type: 'cash' | 'verify', id?, payload? }
 
   const notify = (message, type = 'success') => {
     setFeedback({ type, message });
@@ -217,8 +220,13 @@ export const AccountantDashboard = ({ defaultTab = 'verification' }) => {
     }
   };
 
-  const handleCollectCash = async (e) => {
+  const handleCollectCash = (e) => {
     e.preventDefault();
+    if (!selectedStudent || !cashAmount || Number(cashAmount) <= 0) return;
+    setConfirmState({ type: 'cash' });
+  };
+
+  const executeCashCollection = async () => {
     if (!selectedStudent || !cashAmount || Number(cashAmount) <= 0) return;
 
     setSubmittingCash(true);
@@ -237,6 +245,7 @@ export const AccountantDashboard = ({ defaultTab = 'verification' }) => {
       setCashRemarks('');
       setRefreshKey((k) => k + 1);
       handleSelectStudent(selectedStudent);
+      setConfirmState(null);
     } catch (err) {
       notify(err.message || 'Cash collection failed.', 'error');
     } finally {
@@ -351,8 +360,8 @@ export const AccountantDashboard = ({ defaultTab = 'verification' }) => {
   const onlineTotal = Number(chairmanOverview?.totalOnlinePayments ?? 0);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6">
+      <div className="bg-white border border-slate-200 rounded-2xl px-4 sm:px-6 lg:px-8 py-6 space-y-6 shadow-2xs">
         {feedback.message && (
           <div
             className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 ${
@@ -531,7 +540,7 @@ export const AccountantDashboard = ({ defaultTab = 'verification' }) => {
                           <button
                             type="button"
                             disabled={actionLoading}
-                            onClick={() => handleVerifyUtr(sub.id)}
+                            onClick={() => setConfirmState({ type: 'verify', id: sub.id, student: sub.student_name, amount: sub.amount })}
                             className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                           >
                             Verify & Issue Receipt
@@ -1116,6 +1125,30 @@ export const AccountantDashboard = ({ defaultTab = 'verification' }) => {
       {activeReceipt && (
         <FeeReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
       )}
+
+      {/* Critical Transaction Confirmation */}
+      <ConfirmDialog
+        isOpen={!!confirmState}
+        onClose={() => setConfirmState(null)}
+        loading={submittingCash || actionLoading}
+        type={confirmState?.type === 'verify' ? 'success' : 'info'}
+        title={confirmState?.type === 'verify' ? 'Verify Offline Payment Proof' : 'Confirm Counter Cash Payment'}
+        message={
+          confirmState?.type === 'verify'
+            ? `Verify offline UTR payment of ${formatINR(confirmState?.amount || 0)} and issue an official ledger receipt?`
+            : `Record authorized cash payment of ${formatINR(cashAmount || 0)} for ${selectedStudent?.first_name || 'student'} and generate receipt?`
+        }
+        confirmText={confirmState?.type === 'verify' ? 'Verify & Issue Receipt' : 'Collect & Issue Receipt'}
+        onConfirm={() => {
+          if (confirmState?.type === 'verify') {
+            const targetId = confirmState.id;
+            setConfirmState(null);
+            handleVerifyUtr(targetId);
+          } else {
+            executeCashCollection();
+          }
+        }}
+      />
     </div>
   );
 };

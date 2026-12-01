@@ -36,6 +36,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import apiClient from '../../api/client';
+import { useSettings } from '../../context/SettingsContext';
 import { ChangePasswordModal } from '../../components/auth/ChangePasswordModal';
 import { AdmissionApprovalTab } from './tabs/AdmissionApprovalTab';
 import { FeeGovernanceTab } from './tabs/FeeGovernanceTab';
@@ -83,6 +84,7 @@ const SLUG_TO_TAB = {
 export const SuperAdminDashboard = ({ defaultTab = 'overview' }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { refreshSettings } = useSettings();
 
   const resolveBasePath = (pathname) => {
     if (pathname.startsWith('/dashboard/chairman')) return '/dashboard/chairman';
@@ -321,6 +323,7 @@ export const SuperAdminDashboard = ({ defaultTab = 'overview' }) => {
       const res = await apiClient.put('/admin/college-settings', settings);
       if (res.success) {
         setSettingsSuccess(true);
+        refreshSettings();
         showNotification('College settings and website content successfully saved to database!');
         setTimeout(() => setSettingsSuccess(false), 4000);
       }

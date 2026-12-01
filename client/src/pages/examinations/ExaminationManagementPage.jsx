@@ -33,11 +33,17 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../hooks';
 import apiClient from '../../api/client';
 
-export default function ExaminationManagementPage() {
+export default function ExaminationManagementPage({ portalMode = 'admin', defaultTab = 'exam-timetables' }) {
   const toast = useToast();
+  const isStudentOrParent = portalMode === 'student' || portalMode === 'parent';
+  const isFaculty = portalMode === 'faculty';
 
   // Navigation Tabs: 'exam-timetables' | 'hall-seating' | 'registration-eligibility' | 'hall-tickets' | 'invigilators' | 'exam-day-ops' | 'incidents'
-  const [activeTab, setActiveTab] = useState('exam-timetables');
+  const [activeTab, setActiveTab] = useState(defaultTab);
+
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab);
+  }, [defaultTab]);
 
   // Core Data States
   const [examinations, setExaminations] = useState([]);
@@ -352,49 +358,49 @@ export default function ExaminationManagementPage() {
 
   return (
     <PageTransition>
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Module Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border mb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-                Module 04
-              </span>
-              <span className="text-xs font-medium text-muted-foreground">
-                Collegiate Examination Operations Architecture
-              </span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
-              Examination Management & Operations System
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 block mb-1">
+              {isStudentOrParent ? 'Examinations & Hall Tickets' : 'Academic Operations • Examinations'}
+            </span>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              {isStudentOrParent ? 'Exam Schedule & Hall Tickets' : 'Examination Operations'}
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Examination scheduling, conflict auditing, automatic hall allocation, seating plans, verifiable hall tickets & exam-day operations
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              {isStudentOrParent
+                ? 'View upcoming examination schedules, room seating & downloadable digital hall tickets'
+                : 'Examination scheduling, conflict auditing, hall allocation, seating plans & exam-day operations'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleValidateSchedule}
-              className="gap-1.5"
-            >
-              <ShieldAlert className="w-4 h-4 text-primary" />
-              Audit Schedule Conflicts
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleGenerateAllTickets}
-              className="gap-1.5 bg-primary text-primary-foreground font-semibold"
-            >
-              <QrCode className="w-4 h-4" />
-              Generate Hall Tickets
-            </Button>
-          </div>
+          {!isStudentOrParent && !isFaculty && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleValidateSchedule}
+                className="gap-1.5"
+              >
+                <ShieldAlert className="w-4 h-4 text-primary" />
+                Audit Schedule Conflicts
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleGenerateAllTickets}
+                className="gap-1.5 bg-primary text-primary-foreground font-semibold"
+              >
+                <QrCode className="w-4 h-4" />
+                Generate Hall Tickets
+              </Button>
+            </div>
+          )}
         </div>
 
-        {/* Executive KPI Stats Banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mb-6">
+        {/* Executive KPI Stats Banner (Admin / Faculty Only) */}
+        {!isStudentOrParent && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div className="bg-card border border-border rounded-xl p-3.5 text-center shadow-xs">
             <span className="text-xs text-muted-foreground font-medium">Total Examinations</span>
             <p className="text-2xl font-bold text-foreground mt-0.5">{dashboardStats?.totalExaminations || 2}</p>
@@ -420,6 +426,7 @@ export default function ExaminationManagementPage() {
             <p className="text-2xl font-bold text-rose-700 dark:text-rose-300 mt-0.5">{dashboardStats?.openIncidents || 1}</p>
           </div>
         </div>
+        )}
 
         {/* Global Examination Selector */}
         <div className="bg-card border border-border rounded-xl p-4 mb-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -456,14 +463,20 @@ export default function ExaminationManagementPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-border pb-3 mb-6">
+        <div className="flex flex-wrap gap-2 border-b border-border pb-3">
           {[
             { id: 'exam-timetables', label: 'Examination Timetable', icon: Calendar },
             { id: 'hall-seating', label: 'Halls & Seating Plan', icon: Building },
             { id: 'hall-tickets', label: 'Official Hall Ticket', icon: QrCode },
             { id: 'invigilators', label: 'Invigilator Assignments', icon: UserCheck },
             { id: 'incidents', label: 'Malpractice & Incidents', icon: AlertTriangle },
-          ].map((tab) => {
+          ]
+            .filter((tab) => {
+              if (isStudentOrParent) return ['exam-timetables', 'hall-tickets', 'hall-seating'].includes(tab.id);
+              if (isFaculty) return ['exam-timetables', 'hall-seating', 'invigilators', 'incidents'].includes(tab.id);
+              return true;
+            })
+            .map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
