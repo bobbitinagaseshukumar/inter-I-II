@@ -43,14 +43,16 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button/Button';
 import apiClient from '../../api/client';
+import { useSettings } from '../../context/SettingsContext';
 
 export const HomePage = () => {
+  const { settings } = useSettings();
   const [facilitiesFilter, setFacilitiesFilter] = useState('all');
   const [visitSubmitted, setVisitSubmitted] = useState(false);
   const [activeMediaTab, setActiveMediaTab] = useState('news'); // 'news', 'timetables', 'exams', 'holidays'
   const [selectedPublication, setSelectedPublication] = useState(null);
 
-  // Live Publications from Database
+  // Live Publications, Toppers, Branches & Media Gallery from Database
   const [liveBundle, setLiveBundle] = useState({
     notices: [],
     news: [],
@@ -60,6 +62,9 @@ export const HomePage = () => {
     events: [],
     achievements: [],
     calendar: [],
+    toppers: [],
+    gallery: [],
+    branches: [],
   });
   const location = useLocation();
 
@@ -256,19 +261,18 @@ export const HomePage = () => {
               {/* Institutional Badge */}
               <div className="inline-flex items-center gap-2 bg-[#F7F8FA] border border-[#E8EAED] px-3.5 py-1.5 rounded-full text-xs font-medium text-[#626A73]">
                 <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
-                <span>EXCELLENCE IN EDUCATION • ESTD. 1998</span>
+                <span>{(settings?.tagline || 'EXCELLENCE IN EDUCATION').toUpperCase()} • ESTD. {settings?.estd_year || '1998'}</span>
               </div>
 
               {/* Main Headline */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#171717] leading-[1.12]">
-                Building Knowledge. <br />
-                <span className="text-[#2563EB]">Shaping Futures.</span>
+                {settings?.hero_title || 'Building Knowledge. Shaping Futures.'}
               </h1>
 
               {/* Supporting Paragraph */}
               <p className="text-base sm:text-lg text-[#626A73] max-w-xl leading-relaxed">
-                A modern learning environment where intermediate students grow, excel in board examinations, and prepare
-                for premier university entrance across engineering, medicine, and commerce.
+                {settings?.hero_subtitle ||
+                  'A modern learning environment where intermediate students grow, excel in board examinations, and prepare for premier university entrance across engineering, medicine, and commerce.'}
               </p>
 
               {/* CTA Buttons */}
@@ -320,8 +324,8 @@ export const HomePage = () => {
             <div className="lg:col-span-5 relative">
               <div className="relative rounded-2xl overflow-hidden border border-[#E8EAED] shadow-sm bg-[#F7F8FA]">
                 <img
-                  src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1000&auto=format&fit=crop&q=80"
-                  alt="Apex College Campus Building and Lawns"
+                  src={settings?.hero_image_url || 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1000&auto=format&fit=crop&q=80'}
+                  alt={`${settings?.college_name || 'Apex College'} Campus Building and Lawns`}
                   className="w-full h-[420px] sm:h-[460px] object-cover"
                 />
               </div>
@@ -545,9 +549,27 @@ export const HomePage = () => {
             </p>
           </div>
 
-          {/* 3 Program Cards */}
+          {/* Dynamic + Default Academic Stream Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {academicPrograms.map((program) => (
+            {(liveBundle.branches?.length > 0
+              ? liveBundle.branches.map((br) => {
+                  const preset = academicPrograms.find(
+                    (p) => p.code.toLowerCase().includes(String(br.code || '').toLowerCase()) || String(br.code || '').toLowerCase() === p.id
+                  );
+                  return {
+                    id: br.id,
+                    code: br.code,
+                    name: br.name,
+                    badge: preset?.badge || 'Recognized Stream',
+                    badgeColor: preset?.badgeColor || 'bg-blue-50 text-[#2563EB] border-blue-200',
+                    description: br.description || preset?.description || 'Board-accredited academic stream with structured laboratory and coaching integration.',
+                    subjects: preset?.subjects || ['Core Stream Theory Modules', 'Practical Laboratory Sessions', 'Weekly Evaluation Tests', 'Personal Faculty Mentorship'],
+                    seats: br.seat_capacity ? `${br.seat_capacity} Seats` : preset?.seats || '120 Seats',
+                    image: preset?.image || 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&auto=format&fit=crop&q=80',
+                  };
+                })
+              : academicPrograms
+            ).map((program) => (
               <div
                 key={program.id}
                 className="group rounded-2xl bg-white border border-[#E8EAED] overflow-hidden shadow-xs hover:border-[#2563EB]/40 hover:shadow-md transition-all flex flex-col justify-between"
@@ -816,6 +838,55 @@ export const HomePage = () => {
       </section>
 
       {/* =========================================================================
+          SECTION 07B: PUBLISHED CAMPUS MEDIA GALLERY (DYNAMIC MEDIA LIBRARY)
+          ========================================================================= */}
+      {liveBundle.gallery?.length > 0 && (
+        <section className="py-16 bg-[#F7F8FA] border-b border-[#E8EAED]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-3">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                  Campus Visual Gallery
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#171717] tracking-tight mt-1">
+                  Life at {settings?.short_name || 'Apex College'}
+                </h2>
+              </div>
+              <span className="text-xs text-[#626A73]">{liveBundle.gallery.length} Published Media Assets</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {liveBundle.gallery.slice(0, 8).map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl overflow-hidden border border-[#E8EAED] bg-white shadow-xs group"
+                >
+                  <div className="h-44 overflow-hidden bg-slate-100">
+                    {item.media_type === 'video' ? (
+                      <video src={item.media_url} controls className="w-full h-full object-cover" />
+                    ) : (
+                      <img
+                        src={item.media_url}
+                        alt={item.alt_text || item.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    )}
+                  </div>
+                  <div className="p-3.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#2563EB]">
+                      {item.category || 'Campus'}
+                    </span>
+                    <h4 className="text-xs font-bold text-[#171717] mt-0.5 truncate">{item.title}</h4>
+                    {item.caption && <p className="text-[11px] text-[#626A73] mt-0.5 line-clamp-1">{item.caption}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* =========================================================================
           SECTION 08: LIVE COLLEGE PUBLICATIONS & DISPATCHES (DYNAMIC DATABASE BACKED)
           ========================================================================= */}
       <section id="news" className="scroll-mt-20 py-20 bg-white border-b border-[#E8EAED]">
@@ -1075,42 +1146,55 @@ export const HomePage = () => {
             </p>
           </div>
 
-          {/* Student Hall of Fame Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
-            {(liveBundle.achievements?.length > 0 ? liveBundle.achievements : [
-              {
-                id: 'ach-1',
-                recipient_name: 'K. Harshitha',
-                achievement_title: 'All India Rank 14 in JEE Advanced',
-                rank_or_score: 'AIR 14 (342/360 Marks)',
-                achieve_category: 'IIT-JEE Excellence',
-                photo_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80',
-              },
-              {
-                id: 'ach-2',
-                recipient_name: 'R. Varun Kumar',
-                achievement_title: 'State 1st Rank in NEET-UG',
-                rank_or_score: '715 / 720 Score',
-                achieve_category: 'NEET-UG Excellence',
-                photo_url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&auto=format&fit=crop&q=80',
-              },
-              {
-                id: 'ach-3',
-                recipient_name: 'P. Sai Teja',
-                achievement_title: 'State 3rd Rank in BIE Board Exams',
-                rank_or_score: '992 / 1000 Marks',
-                achieve_category: 'MPC Stream Topper',
-                photo_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80',
-              },
-              {
-                id: 'ach-4',
-                recipient_name: 'M. Divya Sree',
-                achievement_title: 'AIR 42 in CA Foundation',
-                rank_or_score: '356 / 400 Marks',
-                achieve_category: 'Commerce Stream',
-                photo_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=800&auto=format&fit=crop&q=80',
-              }
-            ]).map((ach) => (
+          {/* Student Hall of Fame & Toppers Cards */}
+          {settings?.show_toppers_on_homepage !== false && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+              {(liveBundle.toppers?.length > 0
+                ? liveBundle.toppers.map((t) => ({
+                    id: `top-${t.id}`,
+                    recipient_name: t.student_name,
+                    achievement_title: `${t.exam_name || 'Board Exam'} • ${t.branch_name || 'Merit'}`,
+                    rank_or_score: t.rank_title || `${t.marks_obtained || ''}${t.percentage ? ` (${t.percentage}%)` : ''}`,
+                    achieve_category: t.academic_year_label || 'Official Topper',
+                    photo_url: t.photo_url,
+                  }))
+                : liveBundle.achievements?.length > 0
+                ? liveBundle.achievements
+                : [
+                    {
+                      id: 'ach-1',
+                      recipient_name: 'K. Harshitha',
+                      achievement_title: 'All India Rank 14 in JEE Advanced',
+                      rank_or_score: 'AIR 14 (342/360 Marks)',
+                      achieve_category: 'IIT-JEE Excellence',
+                      photo_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80',
+                    },
+                    {
+                      id: 'ach-2',
+                      recipient_name: 'R. Varun Kumar',
+                      achievement_title: 'State 1st Rank in NEET-UG',
+                      rank_or_score: '715 / 720 Score',
+                      achieve_category: 'NEET-UG Excellence',
+                      photo_url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&auto=format&fit=crop&q=80',
+                    },
+                    {
+                      id: 'ach-3',
+                      recipient_name: 'P. Sai Teja',
+                      achievement_title: 'State 3rd Rank in BIE Board Exams',
+                      rank_or_score: '992 / 1000 Marks',
+                      achieve_category: 'MPC Stream Topper',
+                      photo_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80',
+                    },
+                    {
+                      id: 'ach-4',
+                      recipient_name: 'M. Divya Sree',
+                      achievement_title: 'AIR 42 in CA Foundation',
+                      rank_or_score: '356 / 400 Marks',
+                      achieve_category: 'Commerce Stream',
+                      photo_url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=800&auto=format&fit=crop&q=80',
+                    },
+                  ]
+              ).map((ach) => (
               <div key={ach.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:shadow-xs transition-shadow text-center">
                 <div className="w-20 h-20 mx-auto rounded-full overflow-hidden border-2 border-blue-500 mb-3 bg-slate-100">
                   <img
@@ -1129,7 +1213,8 @@ export const HomePage = () => {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
 
           {/* Statistical Highlights Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
@@ -1237,18 +1322,18 @@ export const HomePage = () => {
                 <div className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
                   <span>
-                    Apex Intermediate & Degree College, Educational Enclave, Road No. 12, Banjara Hills, Hyderabad, Telangana — 500034
+                    {settings?.college_name || 'Apex Intermediate & Degree College'}, {settings?.address || 'Educational Enclave, Road No. 12, Banjara Hills, Hyderabad, Telangana — 500034'}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2.5">
                   <Phone className="w-4 h-4 text-[#2563EB] shrink-0" />
-                  <span>+91 (040) 2345-6789 / 6790</span>
+                  <span>{settings?.phone || '+91 (040) 2345-6789 / 6790'}</span>
                 </div>
 
                 <div className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4 text-[#2563EB] shrink-0" />
-                  <span>admissions@apexcollege.edu.in</span>
+                  <span>{settings?.email || 'admissions@apexcollege.edu.in'}</span>
                 </div>
 
                 <div className="flex items-center gap-2.5">

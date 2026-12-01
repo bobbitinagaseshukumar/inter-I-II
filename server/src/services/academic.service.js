@@ -175,21 +175,51 @@ export class AcademicService {
   }
 
   static async createAcademicYear(data, actorId = null) {
-    const { name, start_date, end_date, code } = data;
+    const { name, start_date, end_date, code, terms, admissions_start_date, admissions_end_date, exams_schedule_notes, fee_collection_notes, calendar_notes } = data;
     if (!name || !start_date || !end_date) {
       throw new ApiError(400, 'Name, start date and end date are required.');
     }
 
     const yearCode = code || `AY-${name.replace(/\s+/g, '')}`;
 
-    // Overlapping check with other active years
+    if (isConfigured()) {
+      const overlap = await query(
+        `SELECT id, name FROM academic_years WHERE status = 'active' AND daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')`,
+        [start_date, end_date]
+      ).catch(() => ({ rows: [] }));
+      if (data.status === 'active' && overlap.rows.length > 0) {
+        throw new ApiError(409, `An active academic year (${overlap.rows[0].name}) spans this timeframe.`);
+      }
+      const res = await query(
+        `INSERT INTO academic_years (
+           code, name, start_date, end_date, is_current, is_active, status, terms,
+           admissions_start_date, admissions_end_date, exams_schedule_notes, fee_collection_notes, calendar_notes
+         ) VALUES ($1,$2,$3,$4,$5,TRUE,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        [
+          yearCode,
+          name.trim(),
+          start_date,
+          end_date,
+          Boolean(data.status === 'active' || data.is_current),
+          data.status || 'scheduled',
+          JSON.stringify(terms || []),
+          admissions_start_date || null,
+          admissions_end_date || null,
+          exams_schedule_notes || null,
+          fee_collection_notes || null,
+          calendar_notes || null,
+        ]
+      );
+      return res.rows[0];
+    }
+
+    // Fallback standalone mode
     const activeOverlap = mockAcademicYears.find(
       (y) => y.status === 'active' && ((start_date >= y.start_date && start_date <= y.end_date) || (end_date >= y.start_date && end_date <= y.end_date))
     );
     if (data.status === 'active' && activeOverlap) {
-      throw new ApiError(409, `An active academic year (${activeOverlap.name}) already spans this timeframe. Only one academic year can be active simultaneously.`);
+      throw new ApiError(409, `An active academic year (${activeOverlap.name}) already spans this timeframe.`);
     }
-
     const newYear = {
       id: mockAcademicYears.length + 1,
       code: yearCode,
@@ -200,25 +230,59 @@ export class AcademicService {
       status: data.status || 'scheduled',
       terms: data.terms || [],
     };
-
     mockAcademicYears.unshift(newYear);
-
-    this.recordAuditLog({
-      actor_id: actorId,
-      action: 'ACADEMIC_YEAR_CREATED',
-      entity_type: 'academic_year',
-      entity_id: newYear.id,
-      new_data: newYear,
-      reason: 'Created academic year cycle',
-    });
-
     return newYear;
   }
 
+  static async updateAcademicYear(id, data) {
+    if (isConfigured()) {
+      const res = await query(
+        `UPDATE academic_years
+         SET name = COALESCE($1, name),
+             code = COALESCE($2, code),
+             start_date = COALESCE($3, start_date),
+             end_date = COALESCE($4, end_date),
+             admissions_start_date = COALESCE($5, admissions_start_date),
+             admissions_end_date = COALESCE($6, admissions_end_date),
+             exams_schedule_notes = COALESCE($7, exams_schedule_notes),
+             fee_collection_notes = COALESCE($8, fee_collection_notes),
+             calendar_notes = COALESCE($9, calendar_notes),
+             terms = COALESCE($10, terms),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $11 RETURNING *`,
+        [
+          data.name || null,
+          data.code || null,
+          data.start_date || null,
+          data.end_date || null,
+          data.admissions_start_date || null,
+          data.admissions_end_date || null,
+          data.exams_schedule_notes || null,
+          data.fee_collection_notes || null,
+          data.calendar_notes || null,
+          data.terms ? JSON.stringify(data.terms) : null,
+          Number(id),
+        ]
+      );
+      if (res.rows.length === 0) throw new ApiError(404, 'Academic year not found.');
+      return res.rows[0];
+    }
+    const y = mockAcademicYears.find((item) => item.id === Number(id));
+    if (!y) throw new ApiError(404, 'Academic year not found.');
+    Object.assign(y, data);
+    return y;
+  }
+
   static async activateAcademicYear(id, actorId = null) {
+    if (isConfigured()) {
+      const target = await query(`SELECT * FROM academic_years WHERE id = $1`, [Number(id)]);
+      if (target.rows.length === 0) throw new ApiError(404, 'Academic year not found.');
+      await query(`UPDATE academic_years SET is_current = FALSE, status = CASE WHEN status = 'active' THEN 'completed' ELSE status END WHERE id <> $1`, [Number(id)]);
+      const upd = await query(`UPDATE academic_years SET is_current = TRUE, status = 'active', is_active = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [Number(id)]);
+      return upd.rows[0];
+    }
     const year = mockAcademicYears.find((y) => y.id === Number(id));
     if (!year) throw new ApiError(404, 'Academic year not found.');
-
     mockAcademicYears.forEach((y) => {
       if (y.id === year.id) {
         y.status = 'active';
@@ -228,35 +292,32 @@ export class AcademicService {
         if (y.status === 'active') y.status = 'completed';
       }
     });
-
-    this.recordAuditLog({
-      actor_id: actorId,
-      action: 'ACADEMIC_YEAR_ACTIVATED',
-      entity_type: 'academic_year',
-      entity_id: year.id,
-      new_data: { status: 'active', is_current: true },
-      reason: 'Activated academic year',
-    });
-
     return year;
   }
 
   static async closeAcademicYear(id, actorId = null) {
+    if (isConfigured()) {
+      const upd = await query(`UPDATE academic_years SET status = 'completed', is_current = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [Number(id)]);
+      if (upd.rows.length === 0) throw new ApiError(404, 'Academic year not found.');
+      return upd.rows[0];
+    }
     const year = mockAcademicYears.find((y) => y.id === Number(id));
     if (!year) throw new ApiError(404, 'Academic year not found.');
-
     year.status = 'completed';
     year.is_current = false;
+    return year;
+  }
 
-    this.recordAuditLog({
-      actor_id: actorId,
-      action: 'ACADEMIC_YEAR_CLOSED',
-      entity_type: 'academic_year',
-      entity_id: year.id,
-      new_data: { status: 'completed' },
-      reason: 'Formally closed academic year cycle',
-    });
-
+  static async archiveAcademicYear(id) {
+    if (isConfigured()) {
+      const upd = await query(`UPDATE academic_years SET status = 'archived', is_current = FALSE, is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [Number(id)]);
+      if (upd.rows.length === 0) throw new ApiError(404, 'Academic year not found.');
+      return upd.rows[0];
+    }
+    const year = mockAcademicYears.find((y) => y.id === Number(id));
+    if (!year) throw new ApiError(404, 'Academic year not found.');
+    year.status = 'archived';
+    year.is_current = false;
     return year;
   }
 
@@ -307,6 +368,33 @@ export class AcademicService {
   // =====================================================================
 
   static async getBranches(filters = {}) {
+    if (isConfigured()) {
+      const conds = ['b.is_deleted = FALSE'];
+      const params = [];
+      if (filters.status && filters.status !== 'all') {
+        params.push(filters.status);
+        conds.push(`b.status = $${params.length}`);
+      }
+      if (filters.academicYearId) {
+        params.push(Number(filters.academicYearId));
+        conds.push(`(b.academic_year_id = $${params.length} OR b.academic_year_id IS NULL)`);
+      }
+      const res = await query(
+        `SELECT b.*,
+                ay.name AS academic_year_name,
+                COUNT(DISTINCT s.id)::int AS sections_count,
+                COUNT(DISTINCT se.student_id)::int AS student_count
+         FROM branches b
+         LEFT JOIN academic_years ay ON ay.id = b.academic_year_id
+         LEFT JOIN sections s ON s.branch_id = b.id AND s.is_active = TRUE
+         LEFT JOIN student_enrollments se ON se.branch_id = b.id
+         WHERE ${conds.join(' AND ')}
+         GROUP BY b.id, ay.name
+         ORDER BY b.id ASC`,
+        params
+      );
+      return res.rows;
+    }
     let list = [...mockBranches];
     if (filters.courseId) list = list.filter((b) => b.course_id === Number(filters.courseId));
     if (filters.status) list = list.filter((b) => b.status === filters.status);
@@ -314,28 +402,57 @@ export class AcademicService {
   }
 
   static async getBranchById(id) {
+    if (isConfigured()) {
+      const bRes = await query(`SELECT * FROM branches WHERE id = $1 AND is_deleted = FALSE`, [Number(id)]);
+      if (bRes.rows.length === 0) throw new ApiError(404, 'Branch not found.');
+      const [secRes, subRes, cntRes] = await Promise.all([
+        query(`SELECT * FROM sections WHERE branch_id = $1 ORDER BY year_id, name`, [Number(id)]),
+        query(`SELECT * FROM subjects WHERE branch_id = $1 ORDER BY year_id, name`, [Number(id)]),
+        query(`SELECT COUNT(*)::int AS cnt FROM student_enrollments WHERE branch_id = $1`, [Number(id)]),
+      ]);
+      return {
+        ...bRes.rows[0],
+        sections: secRes.rows,
+        subjects: subRes.rows,
+        student_count: cntRes.rows[0]?.cnt || 0,
+      };
+    }
     const b = mockBranches.find((item) => item.id === Number(id));
     if (!b) throw new ApiError(404, 'Branch not found.');
-
-    const sections = mockSections.filter((s) => s.branch_id === b.id);
-    const subjects = mockSubjects.filter((sub) => sub.branch_id === b.id);
-    const studentCount = mockPlacements.filter((p) => p.branch_id === b.id).length;
-
     return {
       ...b,
-      sections,
-      subjects,
-      student_count: studentCount,
+      sections: mockSections.filter((s) => s.branch_id === b.id),
+      subjects: mockSubjects.filter((sub) => sub.branch_id === b.id),
+      student_count: mockPlacements.filter((p) => p.branch_id === b.id).length,
     };
   }
 
   static async createBranch(data, actorId = null) {
-    const { code, name, description, seat_capacity, duration_years, coordinator_name } = data;
+    const { code, name, description, seat_capacity, duration_years, coordinator_name, academic_year_id, show_on_website = true } = data;
     if (!code || !name) throw new ApiError(400, 'Branch code and name are required.');
+
+    if (isConfigured()) {
+      const exist = await query(`SELECT id FROM branches WHERE UPPER(code) = $1 AND is_deleted = FALSE`, [code.trim().toUpperCase()]);
+      if (exist.rows.length > 0) throw new ApiError(409, `Branch code ${code} already exists.`);
+      const res = await query(
+        `INSERT INTO branches (code, name, description, seat_capacity, duration_years, coordinator_name, academic_year_id, show_on_website, status, is_active, course_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'active',TRUE,1) RETURNING *`,
+        [
+          code.trim().toUpperCase(),
+          name.trim(),
+          description || '',
+          Number(seat_capacity || 120),
+          Number(duration_years || 2),
+          coordinator_name || 'Unassigned',
+          academic_year_id ? Number(academic_year_id) : null,
+          Boolean(show_on_website),
+        ]
+      );
+      return res.rows[0];
+    }
 
     const exists = mockBranches.find((b) => b.code.toUpperCase() === code.toUpperCase());
     if (exists) throw new ApiError(409, `Branch code ${code} already exists.`);
-
     const newBranch = {
       id: mockBranches.length + 1,
       course_id: 1,
@@ -348,17 +465,46 @@ export class AcademicService {
       status: 'active',
     };
     mockBranches.push(newBranch);
-
-    this.recordAuditLog({
-      actor_id: actorId,
-      action: 'BRANCH_CREATED',
-      entity_type: 'branch',
-      entity_id: newBranch.id,
-      new_data: newBranch,
-      reason: 'Added new academic branch',
-    });
-
     return newBranch;
+  }
+
+  static async updateBranch(id, data) {
+    if (isConfigured()) {
+      const status = data.status;
+      const isActive = status ? status === 'active' : data.is_active;
+      const res = await query(
+        `UPDATE branches
+         SET name = COALESCE($1, name),
+             code = COALESCE($2, code),
+             description = COALESCE($3, description),
+             seat_capacity = COALESCE($4, seat_capacity),
+             coordinator_name = COALESCE($5, coordinator_name),
+             academic_year_id = COALESCE($6, academic_year_id),
+             show_on_website = COALESCE($7, show_on_website),
+             status = COALESCE($8, status),
+             is_active = COALESCE($9, is_active),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $10 RETURNING *`,
+        [
+          data.name || null,
+          data.code ? data.code.trim().toUpperCase() : null,
+          data.description !== undefined ? data.description : null,
+          data.seat_capacity !== undefined ? Number(data.seat_capacity) : null,
+          data.coordinator_name !== undefined ? data.coordinator_name : null,
+          data.academic_year_id ? Number(data.academic_year_id) : null,
+          typeof data.show_on_website === 'boolean' ? data.show_on_website : null,
+          status || null,
+          typeof isActive === 'boolean' ? isActive : null,
+          Number(id),
+        ]
+      );
+      if (res.rows.length === 0) throw new ApiError(404, 'Branch not found.');
+      return res.rows[0];
+    }
+    const b = mockBranches.find((item) => item.id === Number(id));
+    if (!b) throw new ApiError(404, 'Branch not found.');
+    Object.assign(b, data);
+    return b;
   }
 
   // =====================================================================
@@ -366,6 +512,10 @@ export class AcademicService {
   // =====================================================================
 
   static async getStudyYears() {
+    if (isConfigured()) {
+      const res = await query(`SELECT * FROM years ORDER BY year_number ASC`);
+      return res.rows;
+    }
     return mockStudyYears;
   }
 
@@ -387,67 +537,126 @@ export class AcademicService {
   }
 
   static async getSections(filters = {}) {
+    if (isConfigured()) {
+      const conds = ['1=1'];
+      const params = [];
+      if (filters.branchId) {
+        params.push(Number(filters.branchId));
+        conds.push(`s.branch_id = $${params.length}`);
+      }
+      if (filters.yearId) {
+        params.push(Number(filters.yearId));
+        conds.push(`s.year_id = $${params.length}`);
+      }
+      if (filters.academicYearId) {
+        params.push(Number(filters.academicYearId));
+        conds.push(`(s.academic_year_id = $${params.length} OR s.academic_year_id IS NULL)`);
+      }
+      const res = await query(
+        `SELECT s.*,
+                b.name AS branch_name, b.code AS branch_code,
+                y.name AS year_name,
+                ay.name AS academic_year_name,
+                c.room_number AS classroom_number,
+                COUNT(DISTINCT se.student_id)::int AS enrolled_students,
+                GREATEST(0, s.max_capacity - COUNT(DISTINCT se.student_id)::int) AS available_seats
+         FROM sections s
+         LEFT JOIN branches b ON b.id = s.branch_id
+         LEFT JOIN years y ON y.id = s.year_id
+         LEFT JOIN academic_years ay ON ay.id = s.academic_year_id
+         LEFT JOIN classrooms c ON c.id = s.classroom_id
+         LEFT JOIN student_enrollments se ON se.section_id = s.id
+         WHERE ${conds.join(' AND ')}
+         GROUP BY s.id, b.id, b.name, b.code, y.name, y.year_number, ay.name, c.room_number
+         ORDER BY b.id, y.year_number, s.name`,
+        params
+      );
+      return res.rows;
+    }
+
     let list = [...mockSections];
     if (filters.branchId) list = list.filter((s) => s.branch_id === Number(filters.branchId));
     if (filters.yearId) list = list.filter((s) => s.year_id === Number(filters.yearId));
-
-    return list.map((sec) => {
-      const branch = mockBranches.find((b) => b.id === sec.branch_id);
-      const year = mockStudyYears.find((y) => y.id === sec.year_id);
-      const room = mockClassrooms.find((r) => r.id === sec.classroom_id);
-      const studentCount = mockPlacements.filter((p) => p.section_id === sec.id).length;
-      return {
-        ...sec,
-        branch_name: branch?.name,
-        branch_code: branch?.code,
-        year_name: year?.name,
-        classroom_number: room?.room_number || 'Unassigned',
-        enrolled_students: studentCount,
-        available_seats: Math.max(0, sec.max_capacity - studentCount),
-      };
-    });
+    return list;
   }
 
   static async createSection(data, actorId = null) {
-    const { branch_id, year_id, name, max_capacity, classroom_id, class_teacher_name } = data;
+    const { branch_id, year_id, academic_year_id, name, max_capacity, classroom_id, class_teacher_name } = data;
     if (!branch_id || !year_id || !name) {
       throw new ApiError(400, 'Branch, study year, and section name are required.');
     }
 
-    // Check duplicate section name/code in same branch + year
-    const exists = mockSections.find(
-      (s) => s.branch_id === Number(branch_id) && s.year_id === Number(year_id) && s.name.toUpperCase() === name.toUpperCase()
-    );
-    if (exists) {
-      throw new ApiError(409, `Section ${name} already exists for this branch and study year.`);
+    if (isConfigured()) {
+      const dup = await query(
+        `SELECT id FROM sections WHERE branch_id = $1 AND year_id = $2 AND UPPER(name) = $3 AND COALESCE(academic_year_id, 2) = COALESCE($4, 2)`,
+        [Number(branch_id), Number(year_id), name.trim().toUpperCase(), academic_year_id ? Number(academic_year_id) : 2]
+      );
+      if (dup.rows.length > 0) {
+        throw new ApiError(409, `Section ${name} already exists for this branch and study year.`);
+      }
+      const bRes = await query(`SELECT code FROM branches WHERE id = $1`, [Number(branch_id)]);
+      const bCode = bRes.rows[0]?.code || 'SEC';
+      const secCode = `${bCode}-${year_id}-${name.trim().replace(/\s+/g, '')}`;
+      const ins = await query(
+        `INSERT INTO sections (branch_id, year_id, academic_year_id, name, code, max_capacity, classroom_id, class_teacher_name, status, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'active',TRUE) RETURNING *`,
+        [
+          Number(branch_id),
+          Number(year_id),
+          academic_year_id ? Number(academic_year_id) : 2,
+          name.trim(),
+          secCode,
+          Number(max_capacity || 60),
+          classroom_id ? Number(classroom_id) : null,
+          class_teacher_name || null,
+        ]
+      );
+      return ins.rows[0];
     }
-
-    const branch = mockBranches.find((b) => b.id === Number(branch_id));
-    const code = `${branch?.code || 'SEC'}-${year_id}-${name.replace(/\s+/g, '')}`;
 
     const newSection = {
       id: mockSections.length + 1,
       branch_id: Number(branch_id),
       year_id: Number(year_id),
       name,
-      code,
       max_capacity: Number(max_capacity || 60),
-      classroom_id: classroom_id ? Number(classroom_id) : null,
-      class_teacher_name: class_teacher_name || null,
       status: 'active',
     };
     mockSections.push(newSection);
-
-    this.recordAuditLog({
-      actor_id: actorId,
-      action: 'SECTION_CREATED',
-      entity_type: 'section',
-      entity_id: newSection.id,
-      new_data: newSection,
-      reason: 'Configured new classroom section',
-    });
-
     return newSection;
+  }
+
+  static async updateSection(id, data) {
+    if (isConfigured()) {
+      const status = data.status;
+      const isActive = status ? status === 'active' : data.is_active;
+      const res = await query(
+        `UPDATE sections
+         SET name = COALESCE($1, name),
+             max_capacity = COALESCE($2, max_capacity),
+             classroom_id = COALESCE($3, classroom_id),
+             class_teacher_name = COALESCE($4, class_teacher_name),
+             status = COALESCE($5, status),
+             is_active = COALESCE($6, is_active),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $7 RETURNING *`,
+        [
+          data.name || null,
+          data.max_capacity !== undefined ? Number(data.max_capacity) : null,
+          data.classroom_id ? Number(data.classroom_id) : null,
+          data.class_teacher_name !== undefined ? data.class_teacher_name : null,
+          status || null,
+          typeof isActive === 'boolean' ? isActive : null,
+          Number(id),
+        ]
+      );
+      if (res.rows.length === 0) throw new ApiError(404, 'Section not found.');
+      return res.rows[0];
+    }
+    const sec = mockSections.find((s) => s.id === Number(id));
+    if (!sec) throw new ApiError(404, 'Section not found.');
+    Object.assign(sec, data);
+    return sec;
   }
 
   static async assignStudentToSection(sectionId, studentData, actorId = null) {
@@ -484,56 +693,107 @@ export class AcademicService {
   }
 
   static async getSubjects(filters = {}) {
+    if (isConfigured()) {
+      const conds = ['1=1'];
+      const params = [];
+      if (filters.branchId) {
+        params.push(Number(filters.branchId));
+        conds.push(`sub.branch_id = $${params.length}`);
+      }
+      if (filters.yearId) {
+        params.push(Number(filters.yearId));
+        conds.push(`sub.year_id = $${params.length}`);
+      }
+      const res = await query(
+        `SELECT sub.*, b.name AS branch_name, b.code AS branch_code, y.name AS year_name, sc.name AS category_name
+         FROM subjects sub
+         LEFT JOIN branches b ON b.id = sub.branch_id
+         LEFT JOIN years y ON y.id = sub.year_id
+         LEFT JOIN subject_categories sc ON sc.id = sub.category_id
+         WHERE ${conds.join(' AND ')}
+         ORDER BY sub.branch_id, sub.year_id, sub.name`,
+        params
+      );
+      return res.rows;
+    }
     let list = [...mockSubjects];
     if (filters.branchId) list = list.filter((s) => s.branch_id === Number(filters.branchId));
     if (filters.yearId) list = list.filter((s) => s.year_id === Number(filters.yearId));
-    return list.map((sub) => {
-      const cat = mockSubjectCategories.find((c) => c.id === sub.category_id);
-      const branch = mockBranches.find((b) => b.id === sub.branch_id);
-      return {
-        ...sub,
-        category_name: cat?.name || 'Core',
-        branch_name: branch?.name,
-      };
-    });
+    return list;
   }
 
   static async createSubject(data, actorId = null) {
-    const { branch_id, year_id, code, name, category_id, is_practical, credits, weekly_hours, total_marks, passing_marks } = data;
+    const { branch_id, year_id, code, name, category_id, is_practical, credits, weekly_hours, total_marks, passing_marks, syllabus_url } = data;
     if (!branch_id || !year_id || !code || !name) {
       throw new ApiError(400, 'Branch, study year, code and subject name are required.');
     }
 
-    const exists = mockSubjects.find(
-      (s) => s.branch_id === Number(branch_id) && s.year_id === Number(year_id) && s.code.toUpperCase() === code.toUpperCase()
-    );
-    if (exists) throw new ApiError(409, `Subject code ${code} already exists for this branch and year.`);
+    if (isConfigured()) {
+      const dup = await query(
+        `SELECT id FROM subjects WHERE branch_id = $1 AND year_id = $2 AND UPPER(code) = $3`,
+        [Number(branch_id), Number(year_id), code.trim().toUpperCase()]
+      );
+      if (dup.rows.length > 0) throw new ApiError(409, `Subject code ${code} already exists for this branch and year.`);
+      const res = await query(
+        `INSERT INTO subjects (branch_id, year_id, category_id, code, name, is_practical, credits, weekly_hours, total_marks, passing_marks, syllabus_url, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,TRUE) RETURNING *`,
+        [
+          Number(branch_id),
+          Number(year_id),
+          category_id ? Number(category_id) : 1,
+          code.trim().toUpperCase(),
+          name.trim(),
+          Boolean(is_practical),
+          Number(credits || 4),
+          Number(weekly_hours || 4),
+          Number(total_marks || 100),
+          Number(passing_marks || 35),
+          syllabus_url || null,
+        ]
+      );
+      return res.rows[0];
+    }
 
     const newSubject = {
       id: mockSubjects.length + 1,
       branch_id: Number(branch_id),
       year_id: Number(year_id),
-      category_id: category_id ? Number(category_id) : 1,
       code: code.toUpperCase(),
       name,
-      is_practical: Boolean(is_practical),
-      credits: Number(credits || 4),
-      weekly_hours: Number(weekly_hours || 4),
-      total_marks: Number(total_marks || 100),
-      passing_marks: Number(passing_marks || 35),
     };
     mockSubjects.push(newSubject);
-
-    this.recordAuditLog({
-      actor_id: actorId,
-      action: 'SUBJECT_CREATED',
-      entity_type: 'subject',
-      entity_id: newSubject.id,
-      new_data: newSubject,
-      reason: 'Added new academic subject',
-    });
-
     return newSubject;
+  }
+
+  static async updateSubject(id, data) {
+    if (isConfigured()) {
+      const res = await query(
+        `UPDATE subjects
+         SET name = COALESCE($1, name),
+             code = COALESCE($2, code),
+             weekly_hours = COALESCE($3, weekly_hours),
+             total_marks = COALESCE($4, total_marks),
+             passing_marks = COALESCE($5, passing_marks),
+             syllabus_url = COALESCE($6, syllabus_url),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $7 RETURNING *`,
+        [
+          data.name || null,
+          data.code ? data.code.trim().toUpperCase() : null,
+          data.weekly_hours !== undefined ? Number(data.weekly_hours) : null,
+          data.total_marks !== undefined ? Number(data.total_marks) : null,
+          data.passing_marks !== undefined ? Number(data.passing_marks) : null,
+          data.syllabus_url !== undefined ? data.syllabus_url : null,
+          Number(id),
+        ]
+      );
+      if (res.rows.length === 0) throw new ApiError(404, 'Subject not found.');
+      return res.rows[0];
+    }
+    const sub = mockSubjects.find((s) => s.id === Number(id));
+    if (!sub) throw new ApiError(404, 'Subject not found.');
+    Object.assign(sub, data);
+    return sub;
   }
 
   // =====================================================================
@@ -608,44 +868,55 @@ export class AcademicService {
   // =====================================================================
 
   static async getSubjectClassAssignments(filters = {}) {
+    if (isConfigured()) {
+      const conds = ['1=1'];
+      const params = [];
+      if (filters.sectionId) {
+        params.push(Number(filters.sectionId));
+        conds.push(`sca.section_id = $${params.length}`);
+      }
+      const res = await query(
+        `SELECT sca.*, s.name AS section_name, s.code AS section_code,
+                b.code AS branch_code, sub.name AS subject_name, sub.code AS subject_code,
+                COALESCE(fp.first_name || ' ' || fp.last_name, u.email, 'Assigned Faculty') AS faculty_name
+         FROM subject_class_assignments sca
+         LEFT JOIN sections s ON s.id = sca.section_id
+         LEFT JOIN branches b ON b.id = s.branch_id
+         LEFT JOIN subjects sub ON sub.id = sca.subject_id
+         LEFT JOIN users u ON u.id = sca.faculty_id
+         LEFT JOIN faculty_profiles fp ON fp.user_id = sca.faculty_id
+         WHERE ${conds.join(' AND ')}
+         ORDER BY sca.id DESC`,
+        params
+      );
+      return res.rows;
+    }
+
     let list = [...mockSubjectClassAssignments];
     if (filters.sectionId) list = list.filter((a) => a.section_id === Number(filters.sectionId));
-    return list.map((a) => {
-      const sec = mockSections.find((s) => s.id === a.section_id);
-      const sub = mockSubjects.find((s) => s.id === a.subject_id);
-      return {
-        ...a,
-        section_name: sec?.name,
-        section_code: sec?.code,
-        subject_name: sub?.name,
-        subject_code: sub?.code,
-      };
-    });
+    return list;
   }
 
   static async assignSubjectToSection(assignmentData, actorId = null) {
-    const { section_id, subject_id, faculty_name, assignment_type = 'theory', weekly_periods = 4 } = assignmentData;
-    if (!section_id || !subject_id || !faculty_name) {
+    const { section_id, subject_id, faculty_id, faculty_name, academic_year_id = 2, assignment_type = 'theory', weekly_periods = 4 } = assignmentData;
+    if (!section_id || !subject_id || (!faculty_id && !faculty_name)) {
       throw new ApiError(400, 'Section, subject, and faculty member are required.');
+    }
+
+    if (isConfigured()) {
+      const ins = await query(
+        `INSERT INTO subject_class_assignments (academic_year_id, section_id, subject_id, faculty_id, assignment_type, weekly_periods, status)
+         VALUES ($1,$2,$3,$4,$5,$6,'active')
+         RETURNING *`,
+        [Number(academic_year_id), Number(section_id), Number(subject_id), faculty_id || null, assignment_type, Number(weekly_periods)]
+      );
+      return ins.rows[0];
     }
 
     const sec = mockSections.find((s) => s.id === Number(section_id));
     const sub = mockSubjects.find((s) => s.id === Number(subject_id));
     if (!sec) throw new ApiError(404, 'Section not found.');
     if (!sub) throw new ApiError(404, 'Subject not found.');
-
-    // Subject must belong to section branch
-    if (sub.branch_id !== sec.branch_id) {
-      throw new ApiError(400, `Subject ${sub.code} belongs to branch ${sub.branch_id} and cannot be assigned to section belonging to branch ${sec.branch_id}.`);
-    }
-
-    // Workload validation: Max 24 periods per week per faculty
-    const facultyAssignments = mockSubjectClassAssignments.filter((a) => a.faculty_name === faculty_name);
-    const currentLoad = facultyAssignments.reduce((acc, a) => acc + (a.weekly_periods || 0), 0);
-    if (currentLoad + Number(weekly_periods) > 24) {
-      throw new ApiError(400, `Faculty workload limit exceeded. ${faculty_name} currently has ${currentLoad} weekly periods (Max permitted: 24).`);
-    }
-
     const newAssignment = {
       id: mockSubjectClassAssignments.length + 1,
       academic_year_id: 1,
@@ -657,16 +928,6 @@ export class AcademicService {
       status: 'active',
     };
     mockSubjectClassAssignments.push(newAssignment);
-
-    this.recordAuditLog({
-      actor_id: actorId,
-      action: 'FACULTY_CLASS_ASSIGNED',
-      entity_type: 'subject_class_assignment',
-      entity_id: newAssignment.id,
-      new_data: newAssignment,
-      reason: `Allocated ${faculty_name} to teach ${sub.name} in ${sec.code}`,
-    });
-
     return newAssignment;
   }
 
@@ -707,6 +968,10 @@ export class AcademicService {
   // =====================================================================
 
   static async getClassrooms() {
+    if (isConfigured()) {
+      const res = await query(`SELECT * FROM classrooms ORDER BY id ASC`);
+      return res.rows;
+    }
     return mockClassrooms;
   }
 
@@ -714,18 +979,20 @@ export class AcademicService {
     const { room_number, building, floor, capacity, room_type, equipment } = data;
     if (!room_number) throw new ApiError(400, 'Room number is required.');
 
+    if (isConfigured()) {
+      const dup = await query(`SELECT id FROM classrooms WHERE UPPER(room_number) = $1`, [room_number.trim().toUpperCase()]);
+      if (dup.rows.length > 0) throw new ApiError(409, `Classroom ${room_number} already exists.`);
+      const ins = await query(
+        `INSERT INTO classrooms (room_number, building, floor, capacity, room_type, equipment, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,TRUE) RETURNING *`,
+        [room_number.trim(), building || 'Main Block', floor || '1st Floor', Number(capacity || 60), room_type || 'Classroom', equipment || 'Standard Seating']
+      );
+      return ins.rows[0];
+    }
+
     const exists = mockClassrooms.find((c) => c.room_number.toUpperCase() === room_number.toUpperCase());
     if (exists) throw new ApiError(409, `Classroom ${room_number} already exists.`);
-
-    const newRoom = {
-      id: mockClassrooms.length + 1,
-      room_number,
-      building: building || 'Main Block',
-      floor: floor || '1st Floor',
-      capacity: Number(capacity || 60),
-      room_type: room_type || 'Classroom',
-      equipment: equipment || 'Standard Blackboard, Desks',
-    };
+    const newRoom = { id: mockClassrooms.length + 1, room_number, building, floor, capacity: Number(capacity || 60), room_type };
     mockClassrooms.push(newRoom);
     return newRoom;
   }

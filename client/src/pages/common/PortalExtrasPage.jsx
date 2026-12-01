@@ -144,33 +144,77 @@ export default function PortalExtrasPage({ mode = 'student-complaints' }) {
       .catch(() => {});
   }, [mode]);
 
+  useEffect(() => {
+    if (mode !== 'student-complaints' && mode !== 'parent-complaints' && mode !== 'principal-complaints') return;
+    apiClient
+      .get('/chairman-control/complaints')
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setTickets(
+            res.data.map((c) => ({
+              id: c.ticket_number || `GRV-${c.id}`,
+              dbId: c.id,
+              student: `${c.submitted_by_name || 'Campus Member'} (${c.submitted_by_role || 'student'})`,
+              category: c.category || 'Academic / Classes',
+              subject: c.subject,
+              description: c.description,
+              attachment: c.attachment_url || '',
+              status: c.status || 'open',
+              reply: c.public_reply || c.resolution_notes || '',
+              createdAt: (c.created_at || new Date().toISOString()).slice(0, 10),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, [mode]);
+
   const notify = (msg) => {
     setSubmittedNotice(msg);
     setTimeout(() => setSubmittedNotice(''), 5000);
   };
 
-  const handleSubmitComplaint = (e) => {
+  const handleSubmitComplaint = async (e) => {
     e.preventDefault();
     if (!form.subject.trim() || !form.description.trim()) return;
-    const newTicket = {
-      id: `GRV-2026-${Math.floor(200 + Math.random() * 799)}`,
-      student: 'Authenticated Portal Member',
-      category: form.category,
-      subject: form.subject.trim(),
-      description: form.description.trim(),
-      attachment: form.attachmentName,
-      status: 'open',
-      reply: '',
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-    setTickets((prev) => [newTicket, ...prev]);
-    setForm({ category: 'Academic / Classes', subject: '', description: '', attachmentName: '' });
-    notify(`Ticket ${newTicket.id} submitted to Principal Grievance Cell.`);
+    try {
+      const res = await apiClient.post('/chairman-control/complaints', {
+        category: form.category,
+        subject: form.subject.trim(),
+        description: form.description.trim(),
+        attachment_url: form.attachmentName || null,
+      });
+      const created = res?.data;
+      const newTicket = {
+        id: created?.ticket_number || `GRV-${Date.now()}`,
+        dbId: created?.id,
+        student: created?.submitted_by_name || 'Authenticated Portal Member',
+        category: form.category,
+        subject: form.subject.trim(),
+        description: form.description.trim(),
+        attachment: form.attachmentName,
+        status: created?.status || 'open',
+        reply: '',
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+      setTickets((prev) => [newTicket, ...prev]);
+      setForm({ category: 'Academic / Classes', subject: '', description: '', attachmentName: '' });
+      notify(`Ticket ${newTicket.id} submitted to Principal & Chairman Grievance Cell.`);
+    } catch {
+      notify('Unable to submit complaint right now. Please retry.');
+    }
   };
 
-  const handleConfirmResolve = () => {
+  const handleConfirmResolve = async () => {
     if (!confirmResolve) return;
     const replyText = (replyDrafts[confirmResolve] || 'Reviewed by Principal Desk and resolved.').trim();
+    const targetTicket = tickets.find((t) => t.id === confirmResolve);
+    if (targetTicket?.dbId) {
+      await apiClient.patch(`/chairman-control/complaints/${targetTicket.dbId}`, {
+        status: 'resolved',
+        public_reply: replyText,
+      }).catch(() => {});
+    }
     setTickets((prev) =>
       prev.map((t) => (t.id === confirmResolve ? { ...t, status: 'resolved', reply: replyText } : t))
     );

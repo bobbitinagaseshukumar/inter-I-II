@@ -1,12 +1,16 @@
-import React, { useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   GraduationCap,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   LogOut,
   X,
+  Search,
+  Layers,
 } from 'lucide-react';
+import apiClient from '../../api/client';
 import { getNavigationForRole } from '../../config/navigation.config';
 import { useSettings } from '../../context/SettingsContext';
 import { Avatar } from '../ui/Avatar/Avatar';
@@ -19,8 +23,8 @@ const PORTAL_LABELS = {
   faculty: 'Faculty Teaching Hub',
   parent: 'Parent Family Portal',
   principal: 'Principal Operations',
-  chairman: 'Chairman Executive Desk',
-  super_admin: 'System Administration',
+  chairman: 'Chairman Control Centre',
+  super_admin: 'Chairman Control Centre',
   accountant: 'Treasury & Accounts',
   librarian: 'Central Library Desk',
   admin_staff: 'Administration Desk',
@@ -29,8 +33,8 @@ const PORTAL_LABELS = {
 
 /**
  * Unified Enterprise ERP Sidebar
- * Dynamic college branding, role-specific grouped links, active state rail,
- * icon-only collapsed tooltips, logout button, and responsive mobile drawer.
+ * Supports standard grouped portals AND the 19-group expandable Chairman Control Centre
+ * with instant module search and dynamically appended Custom Modules.
  */
 export const DashboardSidebar = ({
   role = 'principal',
@@ -43,9 +47,77 @@ export const DashboardSidebar = ({
 }) => {
   const location = useLocation();
   const { settings } = useSettings();
-  const navGroups = getNavigationForRole(role);
+  const isChairmanShell = role === 'chairman' || role === 'super_admin';
+
+  const [navSearch, setNavSearch] = useState('');
+  const [customModules, setCustomModules] = useState([]);
+  const [expandedGroups, setExpandedGroups] = useState({});
+
+  const baseNavGroups = getNavigationForRole(isChairmanShell ? 'chairman' : role);
   const portalName = PORTAL_LABELS[role] || `${role.replace('_', ' ')} Portal`;
   const collegeTitle = settings?.short_name || settings?.college_name || 'Apex College';
+
+  // Load Chairman-created custom modules dynamically into navigation
+  useEffect(() => {
+    if (!isChairmanShell) return;
+    apiClient
+      .get('/chairman-control/custom-modules')
+      .then((res) => {
+        if (res?.data && Array.isArray(res.data)) {
+          setCustomModules(res.data);
+        }
+      })
+      .catch(() => {});
+  }, [isChairmanShell, location.pathname]);
+
+  const combinedNavGroups = useMemo(() => {
+    if (!isChairmanShell || customModules.length === 0) return baseNavGroups;
+    const cloned = baseNavGroups.map((g) => ({ ...g, items: [...g.items] }));
+    const customBucket = { id: 'custom_bucket', group: 'Custom Modules', icon: Layers, items: [] };
+
+    for (const mod of customModules) {
+      const targetGroup = cloned.find((g) => g.group.toLowerCase() === (mod.nav_group || '').toLowerCase());
+      const item = {
+        label: mod.name,
+        path: `/dashboard/chairman/custom/${mod.slug}`,
+        icon: Layers,
+      };
+      if (targetGroup) {
+        targetGroup.items.push(item);
+      } else {
+        customBucket.items.push(item);
+      }
+    }
+    if (customBucket.items.length > 0) cloned.push(customBucket);
+    return cloned;
+  }, [baseNavGroups, customModules, isChairmanShell]);
+
+  // Auto-expand the active group containing the current route
+  useEffect(() => {
+    if (!isChairmanShell) return;
+    const activeGroup = combinedNavGroups.find((g) =>
+      g.items.some((item) => location.pathname === item.path || (item.path !== '/dashboard/chairman' && location.pathname.startsWith(item.path + '/')))
+    );
+    if (activeGroup) {
+      setExpandedGroups((prev) => ({ ...prev, [activeGroup.id || activeGroup.group]: true }));
+    } else {
+      setExpandedGroups((prev) => ({ ...prev, exec: true }));
+    }
+  }, [location.pathname, isChairmanShell, combinedNavGroups]);
+
+  const filteredGroups = useMemo(() => {
+    if (!isChairmanShell || !navSearch.trim()) return combinedNavGroups;
+    const q = navSearch.trim().toLowerCase();
+    return combinedNavGroups
+      .map((g) => {
+        const groupMatches = g.group.toLowerCase().includes(q);
+        const matchingItems = groupMatches
+          ? g.items
+          : g.items.filter((i) => i.label.toLowerCase().includes(q));
+        return matchingItems.length > 0 ? { ...g, items: matchingItems } : null;
+      })
+      .filter(Boolean);
+  }, [combinedNavGroups, navSearch, isChairmanShell]);
 
   useEffect(() => {
     onMobileClose?.();
@@ -64,6 +136,10 @@ export const DashboardSidebar = ({
       };
     }
   }, [mobileOpen, onMobileClose]);
+
+  const toggleGroup = (groupKey) => {
+    setExpandedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
+  };
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-[#0F1E33] text-white border-r border-slate-800/80 select-none">
@@ -108,64 +184,129 @@ export const DashboardSidebar = ({
         </div>
       </div>
 
-      {/* Role-Specific Navigation */}
-      <nav aria-label="Portal navigation" className="flex-1 overflow-y-auto px-2.5 py-3.5 space-y-5">
-        {navGroups.map((group, groupIdx) => (
-          <div key={groupIdx} className="space-y-1">
-            {!isCollapsed && group.group && (
-              <h5 className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                {group.group}
-              </h5>
+      {/* Chairman Sidebar Quick Module Search */}
+      {isChairmanShell && !isCollapsed && (
+        <div className="px-2.5 pt-3 pb-1 flex-shrink-0">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={navSearch}
+              onChange={(e) => setNavSearch(e.target.value)}
+              placeholder="Find control module..."
+              aria-label="Search sidebar modules"
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[#0A1626] border border-slate-700/80 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+            />
+            {navSearch && (
+              <button
+                type="button"
+                onClick={() => setNavSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                aria-label="Clear module search"
+              >
+                <X className="w-3 h-3" />
+              </button>
             )}
-
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const isActive = location.pathname === item.path;
-                const Icon = item.icon;
-
-                const linkElement = (
-                  <Link
-                    to={item.path}
-                    className={`
-                      relative flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150
-                      focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
-                      ${isActive
-                        ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-                      }
-                      ${isCollapsed ? 'justify-center px-2' : ''}
-                    `}
-                  >
-                    {Icon && (
-                      <Icon
-                        className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}
-                        aria-hidden="true"
-                      />
-                    )}
-                    {!isCollapsed && <span className="flex-1 truncate">{item.label}</span>}
-                    {!isCollapsed && item.badge && (
-                      <Badge variant={isActive ? 'neutral' : 'accent'} size="sm">
-                        {item.badge}
-                      </Badge>
-                    )}
-                  </Link>
-                );
-
-                return isCollapsed ? (
-                  <Tooltip key={item.path} content={item.label} position="right">
-                    {linkElement}
-                  </Tooltip>
-                ) : (
-                  <React.Fragment key={item.path}>{linkElement}</React.Fragment>
-                );
-              })}
-            </div>
           </div>
-        ))}
+        </div>
+      )}
+
+      {/* Navigation Groups */}
+      <nav aria-label="Portal navigation" className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
+        {filteredGroups.map((group, groupIdx) => {
+          const groupKey = group.id || group.group || String(groupIdx);
+          const GroupIcon = group.icon;
+          const isSearching = Boolean(navSearch.trim());
+          const hasActiveItem = group.items.some((item) => location.pathname === item.path);
+          const isOpen = !isChairmanShell || isCollapsed || isSearching || Boolean(expandedGroups[groupKey]);
+
+          return (
+            <div key={groupKey} className="space-y-0.5">
+              {!isCollapsed && group.group && (
+                isChairmanShell ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(groupKey)}
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[11px] font-semibold tracking-wide transition-colors ${
+                      hasActiveItem
+                        ? 'text-blue-300 bg-slate-800/50'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800/40'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0 truncate">
+                      {GroupIcon && <GroupIcon className="w-3.5 h-3.5 flex-shrink-0 text-amber-400/90" />}
+                      <span className="truncate">{group.group}</span>
+                    </span>
+                    {isOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5 flex-shrink-0 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 flex-shrink-0 text-slate-500" />
+                    )}
+                  </button>
+                ) : (
+                  <h5 className="px-2.5 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    {group.group}
+                  </h5>
+                )
+              )}
+
+              {isOpen && (
+                <div className={`${isChairmanShell && !isCollapsed ? 'pl-2.5 border-l border-slate-800 ml-3 space-y-0.5 py-0.5' : 'space-y-0.5'}`}>
+                  {group.items.map((item) => {
+                    const isActive = location.pathname === item.path;
+                    const Icon = item.icon;
+
+                    const linkElement = (
+                      <Link
+                        to={item.path}
+                        className={`
+                          relative flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium transition-colors duration-150
+                          focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400
+                          ${isActive
+                            ? 'bg-blue-600 text-white shadow-xs font-semibold'
+                            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                          }
+                          ${isCollapsed ? 'justify-center px-2 py-2' : ''}
+                        `}
+                      >
+                        {Icon && (
+                          <Icon
+                            className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {!isCollapsed && <span className="flex-1 truncate">{item.label}</span>}
+                        {!isCollapsed && item.badge && (
+                          <Badge variant={isActive ? 'neutral' : 'accent'} size="sm">
+                            {item.badge}
+                          </Badge>
+                        )}
+                      </Link>
+                    );
+
+                    return isCollapsed ? (
+                      <Tooltip key={item.path} content={item.label} position="right">
+                        {linkElement}
+                      </Tooltip>
+                    ) : (
+                      <React.Fragment key={item.path}>{linkElement}</React.Fragment>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {isChairmanShell && filteredGroups.length === 0 && !isCollapsed && (
+          <p className="text-[11px] text-slate-400 text-center py-6 px-3">
+            No control module matched "{navSearch}".
+          </p>
+        )}
       </nav>
 
       {/* Bottom Profile, Collapse & Logout */}
-      <div className="border-t border-slate-800/80 p-3 space-y-2.5 flex-shrink-0 bg-[#0A1626]">
+      <div className="border-t border-slate-800/80 p-3 space-y-2 flex-shrink-0 bg-[#0A1626]">
         <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} gap-2.5`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <Avatar name={currentUser.name} size="sm" status="online" />
@@ -225,17 +366,15 @@ export const DashboardSidebar = ({
 
   return (
     <>
-      {/* Desktop Persistent Sidebar */}
       <aside
         className={`
           hidden lg:block fixed inset-y-0 left-0 z-[1000] transition-all duration-200
-          ${isCollapsed ? 'w-[72px]' : 'w-60'}
+          ${isCollapsed ? 'w-[72px]' : isChairmanShell ? 'w-64' : 'w-60'}
         `}
       >
         {sidebarContent}
       </aside>
 
-      {/* Mobile Slide-in Drawer */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-[1400] lg:hidden"

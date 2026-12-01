@@ -548,6 +548,15 @@ export class SuperadminService {
             principalName: row.principal_name || settings.principalName,
             principalMessage: row.principal_message || settings.principalMessage,
             principalPhotoUrl: row.principal_photo_url || settings.principalPhotoUrl,
+            primaryColor: row.primary_color || '#183B56',
+            secondaryColor: row.secondary_color || '#0F1E33',
+            accentColor: row.accent_color || '#2563EB',
+            fontFamily: row.font_family || 'Inter',
+            footerText: row.footer_text || 'All institutional rights reserved.',
+            accreditationText: row.accreditation_text || 'Affiliated with Board of Intermediate Education (Code: 24018) • ISO 9001:2015',
+            estdYear: row.estd_year || '1998',
+            showToppersOnHomepage: row.show_toppers_on_homepage !== false,
+            heroVideoUrl: row.hero_video_url || '',
           };
         }
       } catch (err) {}
@@ -601,6 +610,16 @@ export class SuperadminService {
           chairman_photo_url = $27,
           principal_name = $28,
           principal_message = $29,
+          principal_photo_url = $30,
+          primary_color = $31,
+          secondary_color = $32,
+          accent_color = $33,
+          font_family = $34,
+          footer_text = $35,
+          accreditation_text = $36,
+          estd_year = $37,
+          show_toppers_on_homepage = $38,
+          hero_video_url = $39,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = (SELECT id FROM college_settings ORDER BY id ASC LIMIT 1)
         RETURNING *;
@@ -636,6 +655,16 @@ export class SuperadminService {
         payload.chairmanPhotoUrl || null,
         payload.principalName || 'Dr. Anand Sharma',
         payload.principalMessage || null,
+        payload.principalPhotoUrl || null,
+        payload.primaryColor || '#183B56',
+        payload.secondaryColor || '#0F1E33',
+        payload.accentColor || '#2563EB',
+        payload.fontFamily || 'Inter',
+        payload.footerText || 'All institutional rights reserved.',
+        payload.accreditationText || 'Affiliated with Board of Intermediate Education (Code: 24018) • ISO 9001:2015',
+        payload.estdYear || '1998',
+        payload.showToppersOnHomepage !== false,
+        payload.heroVideoUrl || null,
       ];
 
       const updateRes = await db.query(query, values);

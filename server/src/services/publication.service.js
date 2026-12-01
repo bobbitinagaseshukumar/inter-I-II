@@ -362,6 +362,9 @@ export class PublicationService {
       eventsRes,
       achievementsRes,
       calendarRes,
+      toppersRes,
+      galleryRes,
+      branchesRes,
     ] = await Promise.all([
       db.query(`SELECT * FROM homepage_section_settings WHERE is_visible = TRUE ORDER BY display_order ASC`),
       db.query(`
@@ -421,6 +424,19 @@ export class PublicationService {
       db.query(`
         SELECT * FROM college_calendar_events ORDER BY date_from ASC LIMIT 6
       `),
+      db.query(`
+        SELECT * FROM academic_toppers WHERE is_published = TRUE AND is_archived = FALSE
+        ORDER BY percentage DESC NULLS LAST, created_at DESC LIMIT 12
+      `).catch(() => ({ rows: [] })),
+      db.query(`
+        SELECT * FROM media_assets WHERE is_published = TRUE
+        ORDER BY created_at DESC LIMIT 16
+      `).catch(() => ({ rows: [] })),
+      db.query(`
+        SELECT id, code, name, description, seat_capacity, duration_years
+        FROM branches WHERE is_deleted = FALSE AND is_active = TRUE AND COALESCE(show_on_website, TRUE) = TRUE
+        ORDER BY id ASC
+      `).catch(() => ({ rows: [] })),
     ]);
 
     return {
@@ -433,6 +449,9 @@ export class PublicationService {
       events: eventsRes.rows,
       achievements: achievementsRes.rows,
       calendar: calendarRes.rows,
+      toppers: toppersRes.rows,
+      gallery: galleryRes.rows,
+      branches: branchesRes.rows,
     };
   }
 }

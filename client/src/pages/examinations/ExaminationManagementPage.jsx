@@ -39,10 +39,15 @@ export default function ExaminationManagementPage({ portalMode = 'admin', defaul
   const isFaculty = portalMode === 'faculty';
 
   // Navigation Tabs: 'exam-timetables' | 'hall-seating' | 'registration-eligibility' | 'hall-tickets' | 'invigilators' | 'exam-day-ops' | 'incidents'
-  const [activeTab, setActiveTab] = useState(defaultTab);
+  const [activeTab, setActiveTab] = useState(defaultTab === 'create' ? 'exam-timetables' : defaultTab);
 
   useEffect(() => {
-    if (defaultTab) setActiveTab(defaultTab);
+    if (defaultTab === 'create') {
+      setActiveTab('exam-timetables');
+      setIsExamModalOpen(true);
+    } else if (defaultTab) {
+      setActiveTab(defaultTab);
+    }
   }, [defaultTab]);
 
   // Core Data States

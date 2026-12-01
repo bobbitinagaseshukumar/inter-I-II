@@ -27,6 +27,17 @@ import {
   FolderOpen,
   BookMarked,
   Bookmark,
+  Mail,
+  Image,
+  Palette,
+  BarChart3,
+  Globe,
+  PlusCircle,
+  Lock,
+  UserPlus,
+  Megaphone,
+  Trophy,
+  Wallet,
 } from 'lucide-react';
 
 /**
@@ -95,29 +106,196 @@ export const publicFooterConfig = {
  * Role-Based Dashboard Navigation Groups
  */
 export const dashboardNavigations = {
-  // 0. Chairman (Board-Level Executive Oversight)
+  // 0. Chairman (Complete 19-Group College Management & Website Control Centre)
   chairman: [
     {
-      group: 'Executive Oversight',
+      id: 'exec',
+      group: 'Executive Overview',
+      icon: Shield,
       items: [
-        { label: 'Executive Dashboard', path: '/dashboard/chairman', icon: Shield },
-        { label: 'Financial Ledgers', path: '/dashboard/chairman/financial-control', icon: DollarSign },
-        { label: 'Fee Governance', path: '/dashboard/chairman/fees', icon: CreditCard },
-        { label: 'Transactions & Receipts', path: '/dashboard/chairman/receipts', icon: FileCheck },
-        { label: 'Security & Audit Logs', path: '/dashboard/chairman/audit', icon: FileText },
+        { label: 'Executive Dashboard', path: '/dashboard/chairman', icon: Home },
+        { label: 'Recent College Activity', path: '/dashboard/chairman/activity', icon: Clock },
       ],
     },
     {
-      group: 'Institutional Governance',
+      id: 'setup',
+      group: 'Academic Institution Setup',
+      icon: Building,
       items: [
-        { label: 'Admissions & Students', path: '/dashboard/chairman/admissions', icon: UserCheck },
-        { label: 'Faculty & Staff', path: '/dashboard/chairman/registrations', icon: Layers },
-        { label: 'Academics & Timetable', path: '/dashboard/chairman/timetables', icon: Clock },
-        { label: 'Publications Hub', path: '/dashboard/chairman/publications', icon: Bell },
-        { label: 'User Accounts', path: '/dashboard/chairman/accounts', icon: Users },
-        { label: 'Reviews Moderation', path: '/dashboard/chairman/reviews', icon: MessageSquare },
-        { label: 'Website & Settings', path: '/dashboard/chairman/settings', icon: Settings },
-        { label: '3D Login Design', path: '/dashboard/chairman/portal-design', icon: GraduationCap },
+        { label: 'Academic Years', path: '/dashboard/chairman/academic-years', icon: Calendar },
+        { label: 'Branch Management', path: '/dashboard/chairman/branches', icon: Layers },
+        { label: 'Section Management', path: '/dashboard/chairman/sections', icon: Building },
+      ],
+    },
+    {
+      id: 'admissions',
+      group: 'Admissions Management',
+      icon: UserCheck,
+      items: [
+        { label: 'Admission Campaigns', path: '/dashboard/chairman/admissions/campaigns', icon: Megaphone },
+        { label: 'Admission Applications', path: '/dashboard/chairman/admissions/applications', icon: FileText },
+        { label: 'Approval Centre', path: '/dashboard/chairman/admissions/approvals', icon: CheckSquare },
+      ],
+    },
+    {
+      id: 'students',
+      group: 'Student Management',
+      icon: GraduationCap,
+      items: [
+        { label: 'All Students & Profiles', path: '/dashboard/chairman/students', icon: Users },
+        { label: 'Add / Enroll Student', path: '/dashboard/chairman/students/add', icon: UserPlus },
+        { label: 'Student Transfers & Status', path: '/dashboard/chairman/students/transfers', icon: FileCheck },
+      ],
+    },
+    {
+      id: 'faculty',
+      group: 'Faculty & Staff Management',
+      icon: Users,
+      items: [
+        { label: 'All Faculty & Staff', path: '/dashboard/chairman/faculty', icon: Users },
+        { label: 'Add Faculty / Staff', path: '/dashboard/chairman/faculty/add', icon: UserPlus },
+        { label: 'Subject & Section Assignments', path: '/dashboard/chairman/faculty/assignments', icon: BookOpen },
+      ],
+    },
+    {
+      id: 'academics',
+      group: 'Academic Operations',
+      icon: BookOpen,
+      items: [
+        { label: 'Subjects & Syllabus', path: '/dashboard/chairman/academics/subjects', icon: BookMarked },
+        { label: 'Timetable Management', path: '/dashboard/chairman/academics/timetables', icon: Clock },
+        { label: 'Classrooms & Labs', path: '/dashboard/chairman/academics/classrooms', icon: Building },
+        { label: 'Documents & Homework', path: '/dashboard/chairman/academics/documents', icon: FolderOpen },
+      ],
+    },
+    {
+      id: 'attendance',
+      group: 'Attendance Management',
+      icon: CheckSquare,
+      items: [
+        { label: 'Today & College Attendance', path: '/dashboard/chairman/attendance', icon: CheckSquare },
+        { label: 'Attendance Corrections', path: '/dashboard/chairman/attendance/corrections', icon: FileCheck },
+        { label: 'Shortage & Monthly Reports', path: '/dashboard/chairman/attendance/reports', icon: BarChart3 },
+      ],
+    },
+    {
+      id: 'exams',
+      group: 'Examination & Results',
+      icon: Award,
+      items: [
+        { label: 'Examinations & Schedules', path: '/dashboard/chairman/examinations', icon: Calendar },
+        { label: 'Create New Examination', path: '/dashboard/chairman/examinations/create', icon: PlusCircle },
+        { label: 'Marks Monitoring & Results', path: '/dashboard/chairman/examinations/results', icon: Award },
+      ],
+    },
+    {
+      id: 'fees',
+      group: 'Fee & Financial Management',
+      icon: DollarSign,
+      items: [
+        { label: 'Fee & Treasury Overview', path: '/dashboard/chairman/fees/dashboard', icon: Wallet },
+        { label: 'Fee Categories & Structures', path: '/dashboard/chairman/fees/categories', icon: Layers },
+        { label: 'Assign Fee to Students', path: '/dashboard/chairman/fees/assign', icon: UserCheck },
+        { label: 'Transactions, Online & Cash', path: '/dashboard/chairman/fees/transactions', icon: CreditCard },
+        { label: 'UTR Proofs & Receipts', path: '/dashboard/chairman/fees/utr', icon: FileCheck },
+        { label: 'Outstanding Dues & Reports', path: '/dashboard/chairman/fees/dues', icon: BarChart3 },
+      ],
+    },
+    {
+      id: 'accountants',
+      group: 'Accountant Management',
+      icon: Wallet,
+      items: [
+        { label: 'Accountant Profiles & Add', path: '/dashboard/chairman/accountants', icon: Users },
+        { label: 'Accountant Permissions', path: '/dashboard/chairman/accountants/permissions', icon: Lock },
+        { label: 'Daily Cash & Activity Logs', path: '/dashboard/chairman/accountants/activity', icon: FileText },
+      ],
+    },
+    {
+      id: 'comms',
+      group: 'Communication Centre',
+      icon: Mail,
+      items: [
+        { label: 'Circular Management', path: '/dashboard/chairman/communication/circulars', icon: FileText },
+        { label: 'Audience Announcements', path: '/dashboard/chairman/communication/announcements', icon: Megaphone },
+        { label: 'Official Email Centre', path: '/dashboard/chairman/communication/email', icon: Mail },
+        { label: 'Website & App Notifications', path: '/dashboard/chairman/communication/notifications', icon: Bell },
+      ],
+    },
+    {
+      id: 'complaints',
+      group: 'Complaints & Grievances',
+      icon: MessageSquare,
+      items: [
+        { label: 'All Complaints Queue', path: '/dashboard/chairman/complaints', icon: MessageSquare },
+        { label: 'Unresolved Escalations', path: '/dashboard/chairman/complaints/unresolved', icon: HelpCircle },
+      ],
+    },
+    {
+      id: 'publications',
+      group: 'College Publications',
+      icon: Trophy,
+      items: [
+        { label: 'Toppers Management', path: '/dashboard/chairman/publications/toppers', icon: Trophy },
+        { label: 'Student & Faculty Achievements', path: '/dashboard/chairman/publications/achievements', icon: Award },
+        { label: 'College News & Events', path: '/dashboard/chairman/publications/news', icon: Megaphone },
+        { label: 'Photo & Video Gallery', path: '/dashboard/chairman/publications/gallery', icon: Image },
+      ],
+    },
+    {
+      id: 'website',
+      group: 'Website Content Management',
+      icon: Globe,
+      items: [
+        { label: 'Homepage Editor & Preview', path: '/dashboard/chairman/website/homepage', icon: Globe },
+        { label: 'College Information', path: '/dashboard/chairman/website/college-info', icon: Building },
+        { label: 'Public Branches Control', path: '/dashboard/chairman/website/branches', icon: Layers },
+        { label: 'Central Media Library', path: '/dashboard/chairman/website/media-library', icon: Image },
+        { label: 'Footer & Contact Editor', path: '/dashboard/chairman/website/footer', icon: FileText },
+        { label: 'Reviews Moderation', path: '/dashboard/chairman/website/reviews', icon: MessageSquare },
+      ],
+    },
+    {
+      id: 'design',
+      group: 'Website Design & Customization',
+      icon: Palette,
+      items: [
+        { label: 'Theme Colors, Fonts & Layout', path: '/dashboard/chairman/design/theme', icon: Palette },
+        { label: 'Login Page Designer', path: '/dashboard/chairman/design/login-portal', icon: GraduationCap },
+      ],
+    },
+    {
+      id: 'users',
+      group: 'User Accounts & Permissions',
+      icon: Lock,
+      items: [
+        { label: 'User Governance Directory', path: '/dashboard/chairman/users', icon: Users },
+        { label: 'Role Permissions Matrix', path: '/dashboard/chairman/permissions', icon: Lock },
+      ],
+    },
+    {
+      id: 'reports',
+      group: 'Reports & Analytics',
+      icon: BarChart3,
+      items: [
+        { label: 'Executive Report Centre', path: '/dashboard/chairman/reports', icon: BarChart3 },
+      ],
+    },
+    {
+      id: 'audit',
+      group: 'Security & Audit Logs',
+      icon: FileCheck,
+      items: [
+        { label: 'Administrative Audit Logs', path: '/dashboard/chairman/audit', icon: FileCheck },
+      ],
+    },
+    {
+      id: 'settings',
+      group: 'System Settings',
+      icon: Settings,
+      items: [
+        { label: 'System Preferences', path: '/dashboard/chairman/settings/system', icon: Settings },
+        { label: 'Custom Module Creator', path: '/dashboard/chairman/custom-modules', icon: PlusCircle },
       ],
     },
   ],

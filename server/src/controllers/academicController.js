@@ -19,8 +19,17 @@ export class AcademicController {
 
   static async createAcademicYear(req, res, next) {
     try {
-      const data = await AcademicService.createAcademicYear(req.body, req.user?.id);
+      const data = await AcademicService.createAcademicYear(req.body, req.user?.userId || req.user?.id);
       return res.status(201).json(new ApiResponse(201, data, 'Academic year created successfully.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateAcademicYear(req, res, next) {
+    try {
+      const data = await AcademicService.updateAcademicYear(req.params.id, req.body, req.user?.userId || req.user?.id);
+      return res.status(200).json(new ApiResponse(200, data, 'Academic year updated successfully.'));
     } catch (err) {
       next(err);
     }
@@ -28,7 +37,7 @@ export class AcademicController {
 
   static async activateAcademicYear(req, res, next) {
     try {
-      const data = await AcademicService.activateAcademicYear(req.params.id, req.user?.id);
+      const data = await AcademicService.activateAcademicYear(req.params.id, req.user?.userId || req.user?.id);
       return res.status(200).json(new ApiResponse(200, data, 'Academic year activated successfully.'));
     } catch (err) {
       next(err);
@@ -37,8 +46,17 @@ export class AcademicController {
 
   static async closeAcademicYear(req, res, next) {
     try {
-      const data = await AcademicService.closeAcademicYear(req.params.id, req.user?.id);
+      const data = await AcademicService.closeAcademicYear(req.params.id, req.user?.userId || req.user?.id);
       return res.status(200).json(new ApiResponse(200, data, 'Academic year closed successfully.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async archiveAcademicYear(req, res, next) {
+    try {
+      const data = await AcademicService.archiveAcademicYear(req.params.id, req.user?.userId || req.user?.id);
+      return res.status(200).json(new ApiResponse(200, data, 'Academic year archived safely.'));
     } catch (err) {
       next(err);
     }
@@ -84,8 +102,17 @@ export class AcademicController {
 
   static async createBranch(req, res, next) {
     try {
-      const data = await AcademicService.createBranch(req.body, req.user?.id);
+      const data = await AcademicService.createBranch(req.body, req.user?.userId || req.user?.id);
       return res.status(201).json(new ApiResponse(201, data, 'Branch created successfully.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateBranch(req, res, next) {
+    try {
+      const data = await AcademicService.updateBranch(req.params.id, req.body, req.user?.userId || req.user?.id);
+      return res.status(200).json(new ApiResponse(200, data, 'Branch updated successfully.'));
     } catch (err) {
       next(err);
     }
@@ -121,8 +148,17 @@ export class AcademicController {
 
   static async createSection(req, res, next) {
     try {
-      const data = await AcademicService.createSection(req.body, req.user?.id);
+      const data = await AcademicService.createSection(req.body, req.user?.userId || req.user?.id);
       return res.status(201).json(new ApiResponse(201, data, 'Section created successfully.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateSection(req, res, next) {
+    try {
+      const data = await AcademicService.updateSection(req.params.id, req.body, req.user?.userId || req.user?.id);
+      return res.status(200).json(new ApiResponse(200, data, 'Section updated successfully.'));
     } catch (err) {
       next(err);
     }
@@ -158,8 +194,17 @@ export class AcademicController {
 
   static async createSubject(req, res, next) {
     try {
-      const data = await AcademicService.createSubject(req.body, req.user?.id);
+      const data = await AcademicService.createSubject(req.body, req.user?.userId || req.user?.id);
       return res.status(201).json(new ApiResponse(201, data, 'Subject created successfully.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateSubject(req, res, next) {
+    try {
+      const data = await AcademicService.updateSubject(req.params.id, req.body, req.user?.userId || req.user?.id);
+      return res.status(200).json(new ApiResponse(200, data, 'Subject updated successfully.'));
     } catch (err) {
       next(err);
     }

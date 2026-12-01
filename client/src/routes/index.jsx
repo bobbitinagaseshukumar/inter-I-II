@@ -39,6 +39,19 @@ const ParentDashboard = lazy(() => import('../pages/dashboard/ParentDashboard'))
 const FacultyDashboard = lazy(() => import('../pages/dashboard/FacultyDashboard'));
 const PrincipalDashboard = lazy(() => import('../pages/dashboard/PrincipalDashboard'));
 const ChairmanDashboard = lazy(() => import('../pages/dashboard/ChairmanDashboard'));
+const ChairmanExecutiveDashboard = lazy(() => import('../pages/chairman/ChairmanExecutiveDashboard'));
+const ChairmanAcademicSetupPage = lazy(() => import('../pages/chairman/ChairmanAcademicSetupPage'));
+const ChairmanAdmissionsCentre = lazy(() => import('../pages/chairman/ChairmanAdmissionsCentre'));
+const ChairmanStudentCentre = lazy(() => import('../pages/chairman/ChairmanStudentCentre'));
+const ChairmanFacultyCentre = lazy(() => import('../pages/chairman/ChairmanFacultyCentre'));
+const ChairmanAcademicOpsPage = lazy(() => import('../pages/chairman/ChairmanAcademicOpsPage'));
+const ChairmanFeeTreasuryPage = lazy(() => import('../pages/chairman/ChairmanFeeTreasuryPage'));
+const ChairmanAccountantCentre = lazy(() => import('../pages/chairman/ChairmanAccountantCentre'));
+const ChairmanCommunicationCentre = lazy(() => import('../pages/chairman/ChairmanCommunicationCentre'));
+const ChairmanComplaintsCentre = lazy(() => import('../pages/chairman/ChairmanComplaintsCentre'));
+const ChairmanPublicationsCentre = lazy(() => import('../pages/chairman/ChairmanPublicationsCentre'));
+const ChairmanWebsiteControlPage = lazy(() => import('../pages/chairman/ChairmanWebsiteControlPage'));
+const ChairmanGovernanceCentre = lazy(() => import('../pages/chairman/ChairmanGovernanceCentre'));
 const PortalExtrasPage = lazy(() => import('../pages/common/PortalExtrasPage'));
 const PortalProfileSettingsPage = lazy(() => import('../pages/common/PortalProfileSettingsPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
@@ -109,13 +122,109 @@ export const AppRouter = () => {
             <Route path="/admin/library/*" element={<LibraryManagementPage />} />
           </Route>
 
-          {/* Chairman / Super Admin Executive Oversight */}
+          {/* Chairman / Super Admin Complete College Management Control Centre */}
           <Route element={<DashboardLayout role="chairman" />}>
-            <Route path="/dashboard/chairman" element={<ChairmanDashboard />} />
-            <Route path="/dashboard/chairman/receipts" element={<AccountantDashboard defaultTab="transactions" />} />
-            <Route path="/dashboard/chairman/timetables" element={<TimetableManagementPage />} />
-            <Route path="/dashboard/chairman/documents" element={<AcademicDocumentsPage />} />
-            <Route path="/dashboard/super-admin" element={<ChairmanDashboard />} />
+            <Route path="/dashboard/chairman" element={<ChairmanExecutiveDashboard mode="overview" />} />
+            <Route path="/dashboard/chairman/activity" element={<ChairmanExecutiveDashboard mode="activity" />} />
+            <Route path="/dashboard/chairman/legacy-overview" element={<ChairmanDashboard />} />
+
+            {/* 2. Academic Institution Setup */}
+            <Route path="/dashboard/chairman/academic-years" element={<ChairmanAcademicSetupPage mode="years" />} />
+            <Route path="/dashboard/chairman/branches" element={<ChairmanAcademicSetupPage mode="branches" />} />
+            <Route path="/dashboard/chairman/sections" element={<ChairmanAcademicSetupPage mode="sections" />} />
+
+            {/* 3. Admissions Management */}
+            <Route path="/dashboard/chairman/admissions/campaigns" element={<ChairmanAdmissionsCentre mode="campaigns" />} />
+            <Route path="/dashboard/chairman/admissions/applications" element={<ChairmanAdmissionsCentre mode="applications" />} />
+            <Route path="/dashboard/chairman/admissions/approvals" element={<ChairmanAdmissionsCentre mode="approvals" />} />
+
+            {/* 4. Student Management */}
+            <Route path="/dashboard/chairman/students" element={<ChairmanStudentCentre mode="all" />} />
+            <Route path="/dashboard/chairman/students/add" element={<ChairmanStudentCentre mode="add" />} />
+            <Route path="/dashboard/chairman/students/transfers" element={<ChairmanStudentCentre mode="transfers" />} />
+
+            {/* 5. Faculty & Staff Management */}
+            <Route path="/dashboard/chairman/faculty" element={<ChairmanFacultyCentre mode="all" />} />
+            <Route path="/dashboard/chairman/faculty/add" element={<ChairmanFacultyCentre mode="add" />} />
+            <Route path="/dashboard/chairman/faculty/assignments" element={<ChairmanFacultyCentre mode="assignments" />} />
+
+            {/* 6. Academic Operations */}
+            <Route path="/dashboard/chairman/academics/subjects" element={<ChairmanAcademicOpsPage mode="subjects" />} />
+            <Route path="/dashboard/chairman/academics/timetables" element={<ChairmanAcademicOpsPage mode="timetables" />} />
+            <Route path="/dashboard/chairman/academics/classrooms" element={<ChairmanAcademicOpsPage mode="classrooms" />} />
+            <Route path="/dashboard/chairman/academics/documents" element={<ChairmanAcademicOpsPage mode="documents" />} />
+            <Route path="/dashboard/chairman/timetables" element={<ChairmanAcademicOpsPage mode="timetables" />} />
+            <Route path="/dashboard/chairman/documents" element={<ChairmanAcademicOpsPage mode="documents" />} />
+
+            {/* 7. Attendance Management */}
+            <Route path="/dashboard/chairman/attendance" element={<AttendanceManagementPage portalMode="principal" defaultTab="daily-overview" />} />
+            <Route path="/dashboard/chairman/attendance/corrections" element={<AttendanceManagementPage portalMode="principal" defaultTab="leaves-corrections" />} />
+            <Route path="/dashboard/chairman/attendance/reports" element={<AttendanceManagementPage portalMode="principal" defaultTab="shortage" />} />
+
+            {/* 8. Examination & Results */}
+            <Route path="/dashboard/chairman/examinations" element={<ExaminationManagementPage portalMode="principal" defaultTab="exam-timetables" />} />
+            <Route path="/dashboard/chairman/examinations/create" element={<ExaminationManagementPage portalMode="principal" defaultTab="create" />} />
+            <Route path="/dashboard/chairman/examinations/results" element={<MarksManagementPage portalMode="principal" defaultTab="analytics" />} />
+
+            {/* 9. Fee & Financial Management */}
+            <Route path="/dashboard/chairman/fees/dashboard" element={<ChairmanFeeTreasuryPage mode="dashboard" />} />
+            <Route path="/dashboard/chairman/fees/categories" element={<ChairmanFeeTreasuryPage mode="categories" />} />
+            <Route path="/dashboard/chairman/fees/assign" element={<ChairmanFeeTreasuryPage mode="assign" />} />
+            <Route path="/dashboard/chairman/fees/transactions" element={<ChairmanFeeTreasuryPage mode="transactions" />} />
+            <Route path="/dashboard/chairman/fees/utr" element={<ChairmanFeeTreasuryPage mode="utr" />} />
+            <Route path="/dashboard/chairman/fees/dues" element={<ChairmanFeeTreasuryPage mode="dues" />} />
+            <Route path="/dashboard/chairman/receipts" element={<ChairmanFeeTreasuryPage mode="transactions" />} />
+
+            {/* 10. Accountant Management */}
+            <Route path="/dashboard/chairman/accountants" element={<ChairmanAccountantCentre mode="list" />} />
+            <Route path="/dashboard/chairman/accountants/permissions" element={<ChairmanAccountantCentre mode="permissions" />} />
+            <Route path="/dashboard/chairman/accountants/activity" element={<ChairmanAccountantCentre mode="activity" />} />
+
+            {/* 11. Communication Centre */}
+            <Route path="/dashboard/chairman/communication/circulars" element={<ChairmanCommunicationCentre mode="circulars" />} />
+            <Route path="/dashboard/chairman/communication/announcements" element={<ChairmanCommunicationCentre mode="announcements" />} />
+            <Route path="/dashboard/chairman/communication/email" element={<ChairmanCommunicationCentre mode="email" />} />
+            <Route path="/dashboard/chairman/communication/notifications" element={<ChairmanCommunicationCentre mode="notifications" />} />
+
+            {/* 12. Complaints & Grievances */}
+            <Route path="/dashboard/chairman/complaints" element={<ChairmanComplaintsCentre mode="all" />} />
+            <Route path="/dashboard/chairman/complaints/unresolved" element={<ChairmanComplaintsCentre mode="unresolved" />} />
+
+            {/* 13. College Publications */}
+            <Route path="/dashboard/chairman/publications/toppers" element={<ChairmanPublicationsCentre mode="toppers" />} />
+            <Route path="/dashboard/chairman/publications/achievements" element={<ChairmanPublicationsCentre mode="achievements" />} />
+            <Route path="/dashboard/chairman/publications/news" element={<ChairmanPublicationsCentre mode="news" />} />
+            <Route path="/dashboard/chairman/publications/gallery" element={<ChairmanPublicationsCentre mode="gallery" />} />
+
+            {/* 14. Website Content Management */}
+            <Route path="/dashboard/chairman/website/homepage" element={<ChairmanWebsiteControlPage mode="homepage" />} />
+            <Route path="/dashboard/chairman/website/college-info" element={<ChairmanWebsiteControlPage mode="college-info" />} />
+            <Route path="/dashboard/chairman/website/branches" element={<ChairmanWebsiteControlPage mode="branches" />} />
+            <Route path="/dashboard/chairman/website/media-library" element={<ChairmanWebsiteControlPage mode="media-library" />} />
+            <Route path="/dashboard/chairman/website/footer" element={<ChairmanWebsiteControlPage mode="footer" />} />
+            <Route path="/dashboard/chairman/website/reviews" element={<ChairmanWebsiteControlPage mode="reviews" />} />
+
+            {/* 15. Website Design & Customization */}
+            <Route path="/dashboard/chairman/design/theme" element={<ChairmanWebsiteControlPage mode="theme" />} />
+            <Route path="/dashboard/chairman/design/login-portal" element={<ChairmanWebsiteControlPage mode="login-portal" />} />
+
+            {/* 16. User Accounts & Permissions */}
+            <Route path="/dashboard/chairman/users" element={<ChairmanGovernanceCentre mode="users" />} />
+            <Route path="/dashboard/chairman/permissions" element={<ChairmanGovernanceCentre mode="permissions" />} />
+
+            {/* 17. Reports & Analytics */}
+            <Route path="/dashboard/chairman/reports" element={<ChairmanGovernanceCentre mode="reports" />} />
+
+            {/* 18. Security & Audit Logs */}
+            <Route path="/dashboard/chairman/audit" element={<ChairmanGovernanceCentre mode="audit" />} />
+
+            {/* 19. System Settings & Custom Module Builder */}
+            <Route path="/dashboard/chairman/settings/system" element={<ChairmanGovernanceCentre mode="system" />} />
+            <Route path="/dashboard/chairman/custom-modules" element={<ChairmanGovernanceCentre mode="custom-builder" />} />
+            <Route path="/dashboard/chairman/custom/:slug" element={<ChairmanGovernanceCentre mode="custom-view" />} />
+
+            {/* Super Admin fallback */}
+            <Route path="/dashboard/super-admin" element={<ChairmanExecutiveDashboard mode="overview" />} />
             <Route path="/dashboard/chairman/*" element={<SuperAdminDashboard />} />
             <Route path="/dashboard/super-admin/*" element={<SuperAdminDashboard />} />
           </Route>

@@ -11,6 +11,7 @@ import {
   Award,
   BookOpen,
 } from 'lucide-react';
+import { useSettings } from '../../context/SettingsContext';
 
 /**
  * PURE WHITE FOOTER — MINIMALIST UNIVERSITY DESIGN
@@ -18,6 +19,7 @@ import {
  * gray secondary (#626A73), and blue links (#2563EB).
  */
 export const PublicFooter = () => {
+  const { settings } = useSettings();
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -30,12 +32,10 @@ export const PublicFooter = () => {
           <div className="flex items-center gap-2 text-center sm:text-left flex-wrap justify-center">
             <span className="flex items-center gap-1.5 text-[#171717] font-medium">
               <ShieldCheck className="w-4 h-4 text-[#2563EB]" />
-              Affiliated with Board of Intermediate Education (BIE)
+              {settings?.accreditation_text || 'Affiliated with Board of Intermediate Education (BIE)'}
             </span>
             <span className="text-[#E8EAED] hidden sm:inline">•</span>
-            <span>College Code: <strong className="text-[#171717] font-mono">24018</strong></span>
-            <span className="text-[#E8EAED] hidden sm:inline">•</span>
-            <span>ISO 9001:2015 Quality Certified</span>
+            <span>College Code: <strong className="text-[#171717] font-mono">{settings?.college_code || '24018'}</strong></span>
           </div>
 
           <div className="flex items-center gap-2 text-xs">
@@ -58,10 +58,10 @@ export const PublicFooter = () => {
               </div>
               <div>
                 <h3 className="font-bold text-base tracking-tight text-[#171717]">
-                  Apex College
+                  {settings?.short_name || settings?.college_name || 'Apex College'}
                 </h3>
                 <p className="text-[11px] text-[#626A73]">
-                  Intermediate & Degree College • Estd. 1998
+                  {settings?.college_name || 'Intermediate & Degree College'} • Estd. {settings?.estd_year || '1998'}
                 </p>
               </div>
             </div>
@@ -200,19 +200,19 @@ export const PublicFooter = () => {
               <div className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-[#2563EB] flex-shrink-0 mt-0.5" />
                 <span className="leading-snug">
-                  Educational Enclave, Road No. 12, Banjara Hills, Hyderabad, Telangana — 500034
+                  {settings?.address || 'Educational Enclave, Road No. 12, Banjara Hills, Hyderabad, Telangana — 500034'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#2563EB] flex-shrink-0" />
-                <a href="tel:+914023456789" className="hover:text-[#171717] transition-colors">
-                  +91 (040) 2345-6789
+                <a href={`tel:${(settings?.phone || '+914023456789').replace(/[^+\d]/g, '')}`} className="hover:text-[#171717] transition-colors">
+                  {settings?.phone || '+91 (040) 2345-6789'}
                 </a>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-[#2563EB] flex-shrink-0" />
-                <a href="mailto:admissions@apexcollege.edu.in" className="hover:text-[#171717] transition-colors">
-                  admissions@apexcollege.edu.in
+                <a href={`mailto:${settings?.email || 'admissions@apexcollege.edu.in'}`} className="hover:text-[#171717] transition-colors">
+                  {settings?.email || 'admissions@apexcollege.edu.in'}
                 </a>
               </div>
               <div className="flex items-center gap-2 pt-1 text-[11px] text-[#626A73]">
@@ -228,7 +228,7 @@ export const PublicFooter = () => {
       <div className="border-t border-[#E8EAED] py-4 bg-[#F7F8FA]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#626A73] gap-3">
           <p>
-            © {new Date().getFullYear()} Apex Intermediate & Degree College. All institutional rights reserved.
+            © {new Date().getFullYear()} {settings?.college_name || 'Apex Intermediate & Degree College'}. {settings?.footer_text || 'All institutional rights reserved.'}
           </p>
 
           <div className="flex items-center space-x-4 text-xs">

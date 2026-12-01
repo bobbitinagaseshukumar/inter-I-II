@@ -57,7 +57,7 @@ export const DashboardLayout = ({
       <div
         className={`
           flex-1 flex flex-col min-w-0 transition-all duration-200
-          ${isCollapsed ? 'lg:pl-[72px]' : 'lg:pl-60'}
+          ${isCollapsed ? 'lg:pl-[72px]' : (role === 'chairman' || role === 'super_admin') ? 'lg:pl-64' : 'lg:pl-60'}
         `}
       >
         <DashboardTopbar
