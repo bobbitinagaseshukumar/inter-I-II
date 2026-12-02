@@ -34,6 +34,7 @@ import hostelRoutes from './hostelRoutes.js';
 import inventoryRoutes from './inventoryRoutes.js';
 import hrRoutes from './hrRoutes.js';
 import portalRoutes from './portalRoutes.js';
+import controlCenterRoutes from './controlCenterRoutes.js';
 
 const router = Router();
 
@@ -73,6 +74,7 @@ router.use('/hostel', hostelRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/hr', hrRoutes);
 router.use('/portal', portalRoutes);
+router.use('/control-center', controlCenterRoutes);
 router.use('/academic-documents', academicDocumentRoutes);
 router.use('/homework', academicDocumentRoutes);
 

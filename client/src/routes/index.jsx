@@ -54,6 +54,9 @@ const ChairmanWebsiteControlPage = lazy(() => import('../pages/chairman/Chairman
 const CmsOverviewPagesBuilderWorkspace = lazy(() => import('../pages/chairman/cms/CmsOverviewPagesBuilderWorkspace'));
 const CmsMediaGalleryBranchesWorkspace = lazy(() => import('../pages/chairman/cms/CmsMediaGalleryBranchesWorkspace'));
 const CmsNavSeoEnquiriesWorkspace = lazy(() => import('../pages/chairman/cms/CmsNavSeoEnquiriesWorkspace'));
+const ControlCenterOverviewPage = lazy(() => import('../pages/admin/control-center/ControlCenterOverviewPage'));
+const ControlCenterApprovalsAlertsPage = lazy(() => import('../pages/admin/control-center/ControlCenterApprovalsAlertsPage'));
+const ControlCenterAnalyticsReportsPage = lazy(() => import('../pages/admin/control-center/ControlCenterAnalyticsReportsPage'));
 const CmsDynamicPage = lazy(() => import('../pages/public/PublicCmsSitePages'));
 const PublicBranchesPage = lazy(() => import('../pages/public/PublicBranchesFacultyPages').then((m) => ({ default: m.PublicBranchesPage })));
 const PublicBranchDetailPage = lazy(() => import('../pages/public/PublicBranchesFacultyPages').then((m) => ({ default: m.PublicBranchDetailPage })));
@@ -1009,6 +1012,26 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/custom-modules" element={<ChairmanGovernanceCentre mode="custom-builder" />} />
             <Route path="/dashboard/chairman/custom/:slug" element={<ChairmanGovernanceCentre mode="custom-view" />} />
 
+            {/* 0. Prompt 26 Complete College Administration Control Center (Executive & Cross-Role Hubs) */}
+            <Route path="/admin/control-center" element={<ControlCenterOverviewPage forcedKey="chairman" />} />
+            <Route path="/admin/control-center/chairman" element={<ControlCenterOverviewPage forcedKey="chairman" />} />
+            <Route path="/admin/control-center/principal" element={<ControlCenterOverviewPage forcedKey="principal" />} />
+            <Route path="/admin/control-center/finance" element={<ControlCenterOverviewPage forcedKey="accountant" />} />
+            <Route path="/admin/control-center/academics" element={<ControlCenterOverviewPage forcedKey="academic_coordinator" />} />
+            <Route path="/admin/control-center/departments" element={<ControlCenterOverviewPage forcedKey="department_head" />} />
+            <Route path="/admin/control-center/hr" element={<ControlCenterOverviewPage forcedKey="hr_admin" />} />
+            <Route path="/admin/control-center/admissions" element={<ControlCenterOverviewPage forcedKey="admission_staff" />} />
+            <Route path="/admin/control-center/library" element={<ControlCenterOverviewPage forcedKey="librarian" />} />
+            <Route path="/admin/control-center/transport" element={<ControlCenterOverviewPage forcedKey="transport_admin" />} />
+            <Route path="/admin/control-center/inventory" element={<ControlCenterOverviewPage forcedKey="inventory_admin" />} />
+            <Route path="/admin/control-center/approvals" element={<ControlCenterApprovalsAlertsPage mode="approvals" />} />
+            <Route path="/admin/control-center/alerts" element={<ControlCenterApprovalsAlertsPage mode="alerts" />} />
+            <Route path="/admin/control-center/analytics" element={<ControlCenterAnalyticsReportsPage mode="analytics" />} />
+            <Route path="/admin/control-center/reports" element={<ControlCenterAnalyticsReportsPage mode="reports" />} />
+            <Route path="/admin/control-center/audit" element={<ControlCenterAnalyticsReportsPage mode="audit" />} />
+            <Route path="/admin/control-center/system-health" element={<ControlCenterAnalyticsReportsPage mode="health" />} />
+            <Route path="/admin/control-center/settings" element={<ChairmanGovernanceCentre mode="system" />} />
+
             {/* Super Admin fallback */}
             <Route path="/dashboard/super-admin" element={<ChairmanExecutiveDashboard mode="overview" />} />
             <Route path="/dashboard/chairman/*" element={<SuperAdminDashboard />} />
@@ -1019,6 +1042,10 @@ export const AppRouter = () => {
           <Route element={<DashboardLayout role="principal" />}>
             <Route path="/dashboard" element={<PrincipalDashboard />} />
             <Route path="/dashboard/principal" element={<PrincipalDashboard />} />
+            <Route path="/dashboard/principal/control-center" element={<ControlCenterOverviewPage forcedKey="principal" />} />
+            <Route path="/dashboard/principal/approvals" element={<ControlCenterApprovalsAlertsPage mode="approvals" />} />
+            <Route path="/dashboard/principal/alerts" element={<ControlCenterApprovalsAlertsPage mode="alerts" />} />
+            <Route path="/dashboard/principal/reports" element={<ControlCenterAnalyticsReportsPage mode="reports" />} />
             <Route path="/dashboard/principal/attendance" element={<AttendanceDashboardStudentsPage mode="overview" />} />
             <Route path="/dashboard/principal/leaves" element={<LeaveRequestsApprovalsPage mode="approvals" />} />
             <Route path="/dashboard/principal/classroom" element={<ClassroomDashboardClassesPage mode="overview" />} />
@@ -1236,6 +1263,7 @@ export const AppRouter = () => {
             <Route path="/accountant/dashboard" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
             <Route path="/accountant/fees" element={<FeePaymentsCashTreasuryPage mode="outstanding" />} />
             <Route path="/dashboard/accountant" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
+            <Route path="/dashboard/accountant/control-center" element={<ControlCenterOverviewPage forcedKey="accountant" />} />
             <Route path="/dashboard/accountant/collect" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
             <Route path="/dashboard/accountant/register" element={<FeePaymentsCashTreasuryPage mode="cash-register" />} />
             <Route path="/dashboard/accountant/dues" element={<FeePaymentsCashTreasuryPage mode="outstanding" />} />
@@ -1257,6 +1285,7 @@ export const AppRouter = () => {
 
           <Route element={<DashboardLayout role="librarian" />}>
             <Route path="/dashboard/librarian" element={<LibOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/librarian/control-center" element={<ControlCenterOverviewPage forcedKey="librarian" />} />
             <Route path="/dashboard/librarian/catalogue" element={<LibCatalogTaxonomiesPage mode="catalogue" />} />
             <Route path="/dashboard/librarian/inventory" element={<LibInventoryCopiesPage mode="inventory" />} />
             <Route path="/dashboard/librarian/issue" element={<LibCirculationDeskPage mode="issue" />} />
@@ -1270,6 +1299,7 @@ export const AppRouter = () => {
 
           <Route element={<DashboardLayout role="assistant_librarian" />}>
             <Route path="/dashboard/librarian" element={<LibOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/librarian/control-center" element={<ControlCenterOverviewPage forcedKey="librarian" />} />
             <Route path="/dashboard/librarian/*" element={<LibCirculationDeskPage mode="issue" />} />
           </Route>
 
@@ -1330,6 +1360,7 @@ export const AppRouter = () => {
 
           <Route element={<DashboardLayout role="inventory_admin" />}>
             <Route path="/dashboard/inventory-admin" element={<InvOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/inventory-admin/control-center" element={<ControlCenterOverviewPage forcedKey="inventory_admin" />} />
             <Route path="/dashboard/inventory-admin/assets" element={<InvCategoriesLocationsAssetsPage mode="asset-register" />} />
             <Route path="/dashboard/inventory-admin/stock" element={<InvStockMovementsQrPage mode="stock" />} />
             <Route path="/dashboard/inventory-admin/procurement" element={<InvProcurementVendorsInvoicesPage mode="purchase-requests" />} />
@@ -1339,6 +1370,7 @@ export const AppRouter = () => {
 
           <Route element={<DashboardLayout role="department_head" />}>
             <Route path="/dashboard/department-head" element={<PortalInventoryWorkspace role="department_head" />} />
+            <Route path="/dashboard/department-head/control-center" element={<ControlCenterOverviewPage forcedKey="department_head" />} />
             <Route path="/dashboard/department-head/hr" element={<PortalHrWorkspace role="department_head" />} />
             <Route path="/dashboard/department-head/*" element={<PortalInventoryWorkspace role="department_head" />} />
           </Route>
@@ -1350,6 +1382,7 @@ export const AppRouter = () => {
 
           <Route element={<DashboardLayout role="hr_admin" />}>
             <Route path="/dashboard/hr-admin" element={<HrOverviewSettingsReportsPage mode="overview" />} />
+            <Route path="/dashboard/hr-admin/control-center" element={<ControlCenterOverviewPage forcedKey="hr_admin" />} />
             <Route path="/dashboard/hr-admin/directory" element={<HrDirectoryProfilesOrgPage mode="directory" />} />
             <Route path="/dashboard/hr-admin/recruitment" element={<HrRecruitmentOnboardingContractsPage mode="recruitment" />} />
             <Route path="/dashboard/hr-admin/payroll" element={<HrDocsAccountsTransfersSalaryPage mode="payroll" />} />
