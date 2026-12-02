@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
@@ -29,14 +29,14 @@ export const ToastProvider = ({ children }) => {
     return id;
   }, [removeToast]);
 
-  const toast = {
+  const toast = useMemo(() => ({
     success: (message, title = 'Success') => addToast({ type: 'success', title, message }),
     error: (message, title = 'Error') => addToast({ type: 'error', title, message, duration: 6000 }),
     warning: (message, title = 'Warning') => addToast({ type: 'warning', title, message, duration: 5000 }),
     info: (message, title = 'Notice') => addToast({ type: 'info', title, message }),
     custom: addToast,
     dismiss: removeToast,
-  };
+  }), [addToast, removeToast]);
 
   const icons = {
     success: <CheckCircle2 className="w-5 h-5 text-[#21865B] flex-shrink-0" />,

@@ -12,6 +12,7 @@
 
 import http from 'http';
 import app from '../src/app.js';
+import { closePool } from '../src/database/index.js';
 
 let passed = 0;
 let total = 0;
@@ -115,17 +116,21 @@ async function runTests() {
     console.log(`  Tests Completed: ${passed} / ${total} Passed`);
     console.log('====================================================\n');
 
+    server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
+    await closePool().catch(() => {});
 
     if (passed === total) {
       console.log('ALL BACKEND FOUNDATION TESTS PASSED CLEANLY.\n');
-      process.exitCode = 0;
+      process.exit(0);
     } else {
       console.error('SOME TESTS FAILED.\n');
-      process.exitCode = 1;
+      process.exit(1);
     }
   } catch (err) {
+    server.closeAllConnections?.();
     await new Promise((resolve) => server.close(() => resolve()));
+    await closePool().catch(() => {});
     throw err;
   }
 }

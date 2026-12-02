@@ -63,6 +63,107 @@ const BranchWizardPage = lazy(() => import('../pages/chairman/branches/BranchWiz
 const BranchDetailsPage = lazy(() => import('../pages/chairman/branches/BranchDetailsPage'));
 const BranchConfigWorkspacePage = lazy(() => import('../pages/chairman/branches/BranchConfigWorkspacePage'));
 const BranchAnalyticsComparePage = lazy(() => import('../pages/chairman/branches/BranchAnalyticsComparePage'));
+const SectionDashboardPage = lazy(() => import('../pages/chairman/sections/SectionDashboardPage'));
+const SectionWizardPage = lazy(() => import('../pages/chairman/sections/SectionWizardPage'));
+const SectionDetailsPage = lazy(() => import('../pages/chairman/sections/SectionDetailsPage'));
+const SectionOpsWorkspacePage = lazy(() => import('../pages/chairman/sections/SectionOpsWorkspacePage'));
+const AdmissionDashboardPage = lazy(() => import('../pages/chairman/admissions/AdmissionDashboardPage'));
+const AdmissionPublishWizardPage = lazy(() => import('../pages/chairman/admissions/AdmissionPublishWizardPage'));
+const AdmissionApplicationsWorkspacePage = lazy(() => import('../pages/chairman/admissions/AdmissionApplicationsWorkspacePage'));
+const AdmissionVerificationReviewPage = lazy(() => import('../pages/chairman/admissions/AdmissionVerificationReviewPage'));
+const AdmissionOpsReportsPage = lazy(() => import('../pages/chairman/admissions/AdmissionOpsReportsPage'));
+const PublicAdmissionsPortalPage = lazy(() => import('../pages/public/PublicAdmissionsPortalPage'));
+const StudentDashboardDirectoryPage = lazy(() => import('../pages/chairman/students/StudentDashboardDirectoryPage'));
+const StudentRegistrationWizardPage = lazy(() => import('../pages/chairman/students/StudentRegistrationWizardPage'));
+const StudentProfilePage = lazy(() => import('../pages/chairman/students/StudentProfilePage'));
+const StudentAcademicOpsPage = lazy(() => import('../pages/chairman/students/StudentAcademicOpsPage'));
+const StudentServicesGovernancePage = lazy(() => import('../pages/chairman/students/StudentServicesGovernancePage'));
+const FacultyDashboardDirectoryPage = lazy(() => import('../pages/chairman/faculty/FacultyDashboardDirectoryPage'));
+const FacultyRegistrationWizardPage = lazy(() => import('../pages/chairman/faculty/FacultyRegistrationWizardPage'));
+const FacultyProfilePage = lazy(() => import('../pages/chairman/faculty/FacultyProfilePage'));
+const FacultyAssignmentsWorkloadPage = lazy(() => import('../pages/chairman/faculty/FacultyAssignmentsWorkloadPage'));
+const FacultyOpsGovPage = lazy(() => import('../pages/chairman/faculty/FacultyOpsGovPage'));
+const TimetableDashboardGridPage = lazy(() => import('../pages/chairman/timetable/TimetableDashboardGridPage'));
+const TimetableBuilderSchedulerPage = lazy(() => import('../pages/chairman/timetable/TimetableBuilderSchedulerPage'));
+const TimetableInfraSetupPage = lazy(() => import('../pages/chairman/timetable/TimetableInfraSetupPage'));
+const TimetableOpsGovPage = lazy(() => import('../pages/chairman/timetable/TimetableOpsGovPage'));
+const PortalTimetableViewer = lazy(() => import('../pages/timetable/PortalTimetableViewer'));
+const AttendanceDashboardStudentsPage = lazy(() => import('../pages/chairman/attendance/AttendanceDashboardStudentsPage'));
+const AttendanceMarkingWorkspacesPage = lazy(() => import('../pages/chairman/attendance/AttendanceMarkingWorkspacesPage'));
+const AttendanceFacultyLeavePage = lazy(() => import('../pages/chairman/attendance/AttendanceFacultyLeavePage'));
+const AttendanceGovernanceOpsPage = lazy(() => import('../pages/chairman/attendance/AttendanceGovernanceOpsPage'));
+const AttendanceBiometricDevicesPage = lazy(() => import('../pages/chairman/attendance/AttendanceBiometricDevicesPage'));
+const PortalAttendanceViewer = lazy(() => import('../pages/attendance/PortalAttendanceViewer'));
+const LeaveOverviewPoliciesPage = lazy(() => import('../pages/chairman/leaves/LeaveOverviewPoliciesPage'));
+const LeaveRequestsApprovalsPage = lazy(() => import('../pages/chairman/leaves/LeaveRequestsApprovalsPage'));
+const LeavePermOdCancelPage = lazy(() => import('../pages/chairman/leaves/LeavePermOdCancelPage'));
+const LeaveHolidayReportsGovPage = lazy(() => import('../pages/chairman/leaves/LeaveHolidayReportsGovPage'));
+const PortalLeaveWorkspace = lazy(() => import('../pages/leaves/PortalLeaveWorkspace'));
+const ClassroomDashboardClassesPage = lazy(() => import('../pages/chairman/classroom/ClassroomDashboardClassesPage'));
+const ClassroomWorkAssignmentsPage = lazy(() => import('../pages/chairman/classroom/ClassroomWorkAssignmentsPage'));
+const ClassroomSubmissionsEvalPage = lazy(() => import('../pages/chairman/classroom/ClassroomSubmissionsEvalPage'));
+const ClassroomMaterialsMediaPage = lazy(() => import('../pages/chairman/classroom/ClassroomMaterialsMediaPage'));
+const ClassroomPracticalProjectsPage = lazy(() => import('../pages/chairman/classroom/ClassroomPracticalProjectsPage'));
+const ClassroomCommDoubtsGovPage = lazy(() => import('../pages/chairman/classroom/ClassroomCommDoubtsGovPage'));
+const PortalDigitalClassroom = lazy(() => import('../pages/classroom/PortalDigitalClassroom'));
+const CommOverviewMessagingPage = lazy(() => import('../pages/chairman/communication/CommOverviewMessagingPage'));
+const CommCircularsNoticesPage = lazy(() => import('../pages/chairman/communication/CommCircularsNoticesPage'));
+const CommStakeholderChannelsPage = lazy(() => import('../pages/chairman/communication/CommStakeholderChannelsPage'));
+const CommComplaintsFeedbackPage = lazy(() => import('../pages/chairman/communication/CommComplaintsFeedbackPage'));
+const CommAppointmentsPtmsPage = lazy(() => import('../pages/chairman/communication/CommAppointmentsPtmsPage'));
+const CommEmailReportsGovPage = lazy(() => import('../pages/chairman/communication/CommEmailReportsGovPage'));
+const PortalCommunicationWorkspace = lazy(() => import('../pages/communication/PortalCommunicationWorkspace'));
+const EventsDashboardPlannerPage = lazy(() => import('../pages/chairman/events/EventsDashboardPlannerPage'));
+const EventsRegVenuesTasksPage = lazy(() => import('../pages/chairman/events/EventsRegVenuesTasksPage'));
+const EventsProgramsClubsPage = lazy(() => import('../pages/chairman/events/EventsProgramsClubsPage'));
+const EventsAttResultsCertGalleryPage = lazy(() => import('../pages/chairman/events/EventsAttResultsCertGalleryPage'));
+const EventsFinanceReportsGovPage = lazy(() => import('../pages/chairman/events/EventsFinanceReportsGovPage'));
+const LibOverviewSettingsPage = lazy(() => import('../pages/chairman/library/LibOverviewSettingsPage'));
+const LibCatalogTaxonomiesPage = lazy(() => import('../pages/chairman/library/LibCatalogTaxonomiesPage'));
+const LibInventoryCopiesPage = lazy(() => import('../pages/chairman/library/LibInventoryCopiesPage'));
+const LibCirculationDeskPage = lazy(() => import('../pages/chairman/library/LibCirculationDeskPage'));
+const LibReservationsOverdueFinesPage = lazy(() => import('../pages/chairman/library/LibReservationsOverdueFinesPage'));
+const LibMembersDigitalAttendancePage = lazy(() => import('../pages/chairman/library/LibMembersDigitalAttendancePage'));
+const PortalLibraryWorkspace = lazy(() => import('../pages/library/PortalLibraryWorkspace'));
+const TransOverviewSettingsPage = lazy(() => import('../pages/chairman/transport/TransOverviewSettingsPage'));
+const TransVehiclesDocsPage = lazy(() => import('../pages/chairman/transport/TransVehiclesDocsPage'));
+const TransDriversStaffRoutesPage = lazy(() => import('../pages/chairman/transport/TransDriversStaffRoutesPage'));
+const TransAppsCapacityFeesPage = lazy(() => import('../pages/chairman/transport/TransAppsCapacityFeesPage'));
+const TransTripsMaintFuelComplaintsPage = lazy(() => import('../pages/chairman/transport/TransTripsMaintFuelComplaintsPage'));
+const PortalTransportWorkspace = lazy(() => import('../pages/transport/PortalTransportWorkspace'));
+const HostelOverviewSettingsPage = lazy(() => import('../pages/chairman/hostel/HostelOverviewSettingsPage'));
+const HostelInfraRoomsBedsPage = lazy(() => import('../pages/chairman/hostel/HostelInfraRoomsBedsPage'));
+const HostelAppsAllocTransferVacatePage = lazy(() => import('../pages/chairman/hostel/HostelAppsAllocTransferVacatePage'));
+const HostelStaffAttOutpassVisitorPage = lazy(() => import('../pages/chairman/hostel/HostelStaffAttOutpassVisitorPage'));
+const HostelMessFeesSafetyPage = lazy(() => import('../pages/chairman/hostel/HostelMessFeesSafetyPage'));
+const PortalHostelWorkspace = lazy(() => import('../pages/hostel/PortalHostelWorkspace'));
+const InvOverviewSettingsPage = lazy(() => import('../pages/chairman/inventory/InvOverviewSettingsPage'));
+const InvCategoriesLocationsAssetsPage = lazy(() => import('../pages/chairman/inventory/InvCategoriesLocationsAssetsPage'));
+const InvStockMovementsQrPage = lazy(() => import('../pages/chairman/inventory/InvStockMovementsQrPage'));
+const InvProcurementVendorsInvoicesPage = lazy(() => import('../pages/chairman/inventory/InvProcurementVendorsInvoicesPage'));
+const InvMaintOpsSpecializedPage = lazy(() => import('../pages/chairman/inventory/InvMaintOpsSpecializedPage'));
+const PortalInventoryWorkspace = lazy(() => import('../pages/inventory/PortalInventoryWorkspace'));
+const HrOverviewSettingsReportsPage = lazy(() => import('../pages/chairman/hr/HrOverviewSettingsReportsPage'));
+const HrDirectoryProfilesOrgPage = lazy(() => import('../pages/chairman/hr/HrDirectoryProfilesOrgPage'));
+const HrRecruitmentOnboardingContractsPage = lazy(() => import('../pages/chairman/hr/HrRecruitmentOnboardingContractsPage'));
+const HrDocsAccountsTransfersSalaryPage = lazy(() => import('../pages/chairman/hr/HrDocsAccountsTransfersSalaryPage'));
+const HrAttLeaveWorkPerfExitPage = lazy(() => import('../pages/chairman/hr/HrAttLeaveWorkPerfExitPage'));
+const PortalHrWorkspace = lazy(() => import('../pages/hr/PortalHrWorkspace'));
+const PortalEventsWorkspace = lazy(() => import('../pages/events/PortalEventsWorkspace'));
+const ExamDashboardPlanningPage = lazy(() => import('../pages/chairman/examination/ExamDashboardPlanningPage'));
+const ExamRegistrationHallOpsPage = lazy(() => import('../pages/chairman/examination/ExamRegistrationHallOpsPage'));
+const ExamMarksEntryWorkflowPage = lazy(() => import('../pages/chairman/examination/ExamMarksEntryWorkflowPage'));
+const ExamResultsAnalyticsGovPage = lazy(() => import('../pages/chairman/examination/ExamResultsAnalyticsGovPage'));
+const PortalResultsViewer = lazy(() => import('../pages/examinations/PortalResultsViewer'));
+const FeeOverviewStructuresPage = lazy(() => import('../pages/chairman/fees/FeeOverviewStructuresPage'));
+const FeeAgreementsInstallmentsPage = lazy(() => import('../pages/chairman/fees/FeeAgreementsInstallmentsPage'));
+const FeePaymentsCashTreasuryPage = lazy(() => import('../pages/chairman/fees/FeePaymentsCashTreasuryPage'));
+const FeeAdjustmentsGovReportsPage = lazy(() => import('../pages/chairman/fees/FeeAdjustmentsGovReportsPage'));
+const PortalFeePaymentViewer = lazy(() => import('../pages/fees/PortalFeePaymentViewer'));
+const ExpenseDashboardCategoriesPage = lazy(() => import('../pages/chairman/expenses/ExpenseDashboardCategoriesPage'));
+const ExpenseRequestsApprovalsPage = lazy(() => import('../pages/chairman/expenses/ExpenseRequestsApprovalsPage'));
+const ExpenseVendorsProcurementPage = lazy(() => import('../pages/chairman/expenses/ExpenseVendorsProcurementPage'));
+const ExpenseLedgerGovReportsPage = lazy(() => import('../pages/chairman/expenses/ExpenseLedgerGovReportsPage'));
 const PortalExtrasPage = lazy(() => import('../pages/common/PortalExtrasPage'));
 const PortalProfileSettingsPage = lazy(() => import('../pages/common/PortalProfileSettingsPage'));
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
@@ -84,14 +185,9 @@ export const AppRouter = () => {
             <Route path="/branches" element={<HomePage />} />
             <Route path="/facilities" element={<HomePage />} />
             <Route path="/contact" element={<HomePage />} />
-            <Route
-              path={ROUTES.ADMISSIONS}
-              element={
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                  <AdmissionManagementPage />
-                </div>
-              }
-            />
+            <Route path={ROUTES.ADMISSIONS} element={<PublicAdmissionsPortalPage mode="portal" />} />
+            <Route path="/admissions/apply" element={<PublicAdmissionsPortalPage mode="apply" />} />
+            <Route path="/admissions/track" element={<PublicAdmissionsPortalPage mode="track" />} />
             <Route
               path={ROUTES.LIBRARY}
               element={
@@ -154,7 +250,6 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/academic-years/transition" element={<AcademicYearTransitionPage />} />
             <Route path="/dashboard/chairman/academic-years/comparison" element={<AcademicYearCompareArchivesPage mode="comparison" />} />
             <Route path="/dashboard/chairman/academic-years/archives" element={<AcademicYearCompareArchivesPage mode="archives" />} />
-            <Route path="/dashboard/chairman/sections" element={<ChairmanAcademicSetupPage mode="sections" />} />
 
             {/* 2B. Complete Branch Management System (20 Modules + Branch Details 16-Tab View) */}
             <Route path="/dashboard/chairman/branches" element={<BranchDashboardPage mode="dashboard" />} />
@@ -179,62 +274,614 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/branches/custom-fields" element={<BranchAnalyticsComparePage mode="custom-fields" />} />
             <Route path="/dashboard/chairman/branches/:branchId" element={<BranchDetailsPage />} />
 
-            {/* 3. Admissions Management */}
-            <Route path="/dashboard/chairman/admissions/campaigns" element={<ChairmanAdmissionsCentre mode="campaigns" />} />
-            <Route path="/dashboard/chairman/admissions/applications" element={<ChairmanAdmissionsCentre mode="applications" />} />
-            <Route path="/dashboard/chairman/admissions/approvals" element={<ChairmanAdmissionsCentre mode="approvals" />} />
+            {/* 2C. Complete Section Management System (20 Modules + 17-Tab Section Details) */}
+            <Route path="/dashboard/chairman/sections" element={<SectionDashboardPage mode="dashboard" />} />
+            <Route path="/dashboard/chairman/sections/all" element={<SectionDashboardPage mode="all" />} />
+            <Route path="/dashboard/chairman/sections/create" element={<SectionWizardPage />} />
+            <Route path="/dashboard/chairman/sections/details" element={<SectionDetailsPage />} />
+            <Route path="/dashboard/chairman/sections/allocation" element={<SectionOpsWorkspacePage mode="allocation" />} />
+            <Route path="/dashboard/chairman/sections/transfers" element={<SectionOpsWorkspacePage mode="transfers" />} />
+            <Route path="/dashboard/chairman/sections/roll-numbers" element={<SectionOpsWorkspacePage mode="roll-numbers" />} />
+            <Route path="/dashboard/chairman/sections/teachers" element={<SectionOpsWorkspacePage mode="teachers" />} />
+            <Route path="/dashboard/chairman/sections/subjects" element={<SectionOpsWorkspacePage mode="subjects" />} />
+            <Route path="/dashboard/chairman/sections/classrooms" element={<SectionOpsWorkspacePage mode="classrooms" />} />
+            <Route path="/dashboard/chairman/sections/capacity" element={<SectionOpsWorkspacePage mode="capacity" />} />
+            <Route path="/dashboard/chairman/sections/timetable" element={<SectionOpsWorkspacePage mode="timetable" />} />
+            <Route path="/dashboard/chairman/sections/attendance" element={<SectionOpsWorkspacePage mode="attendance" />} />
+            <Route path="/dashboard/chairman/sections/examinations" element={<SectionOpsWorkspacePage mode="examinations" />} />
+            <Route path="/dashboard/chairman/sections/fees" element={<SectionOpsWorkspacePage mode="fees" />} />
+            <Route path="/dashboard/chairman/sections/reports" element={<SectionOpsWorkspacePage mode="reports" />} />
+            <Route path="/dashboard/chairman/sections/comparison" element={<SectionOpsWorkspacePage mode="comparison" />} />
+            <Route path="/dashboard/chairman/sections/archived" element={<SectionDashboardPage mode="archived" />} />
+            <Route path="/dashboard/chairman/sections/custom-fields" element={<SectionOpsWorkspacePage mode="custom-fields" />} />
+            <Route path="/dashboard/chairman/sections/settings" element={<SectionOpsWorkspacePage mode="settings" />} />
+            <Route path="/dashboard/chairman/sections/:sectionId" element={<SectionDetailsPage />} />
 
-            {/* 4. Student Management */}
-            <Route path="/dashboard/chairman/students" element={<ChairmanStudentCentre mode="all" />} />
-            <Route path="/dashboard/chairman/students/add" element={<ChairmanStudentCentre mode="add" />} />
-            <Route path="/dashboard/chairman/students/transfers" element={<ChairmanStudentCentre mode="transfers" />} />
+            {/* 3. Complete Admission Management System (26 Dedicated Modules + Review Workspace) */}
+            <Route path="/dashboard/chairman/admissions" element={<AdmissionDashboardPage mode="dashboard" />} />
+            <Route path="/dashboard/chairman/admissions/publish" element={<AdmissionPublishWizardPage />} />
+            <Route path="/dashboard/chairman/admissions/campaigns" element={<AdmissionDashboardPage mode="campaigns" />} />
+            <Route path="/dashboard/chairman/admissions/active" element={<AdmissionDashboardPage mode="active" />} />
+            <Route path="/dashboard/chairman/admissions/archived" element={<AdmissionDashboardPage mode="archived" />} />
+            <Route path="/dashboard/chairman/admissions/applications" element={<AdmissionApplicationsWorkspacePage mode="applications" />} />
+            <Route path="/dashboard/chairman/admissions/new" element={<AdmissionApplicationsWorkspacePage mode="new" />} />
+            <Route path="/dashboard/chairman/admissions/shortlisted" element={<AdmissionApplicationsWorkspacePage mode="shortlisted" />} />
+            <Route path="/dashboard/chairman/admissions/approved" element={<AdmissionApplicationsWorkspacePage mode="approved" />} />
+            <Route path="/dashboard/chairman/admissions/approvals" element={<AdmissionApplicationsWorkspacePage mode="approved" />} />
+            <Route path="/dashboard/chairman/admissions/rejected" element={<AdmissionApplicationsWorkspacePage mode="rejected" />} />
+            <Route path="/dashboard/chairman/admissions/waitlisted" element={<AdmissionApplicationsWorkspacePage mode="waitlisted" />} />
+            <Route path="/dashboard/chairman/admissions/branch-wise" element={<AdmissionApplicationsWorkspacePage mode="branch-wise" />} />
+            <Route path="/dashboard/chairman/admissions/section-wise" element={<AdmissionApplicationsWorkspacePage mode="section-wise" />} />
+            <Route path="/dashboard/chairman/admissions/enrollment" element={<AdmissionApplicationsWorkspacePage mode="enrollment" />} />
+            <Route path="/dashboard/chairman/admissions/parents" element={<AdmissionApplicationsWorkspacePage mode="parents" />} />
+            <Route path="/dashboard/chairman/admissions/pending-verification" element={<AdmissionVerificationReviewPage mode="pending-verification" />} />
+            <Route path="/dashboard/chairman/admissions/document-verification" element={<AdmissionVerificationReviewPage mode="verification" />} />
+            <Route path="/dashboard/chairman/admissions/documents" element={<AdmissionVerificationReviewPage mode="verification" />} />
+            <Route path="/dashboard/chairman/admissions/interviews" element={<AdmissionVerificationReviewPage mode="interviews" />} />
+            <Route path="/dashboard/chairman/admissions/review/:applicationId" element={<AdmissionVerificationReviewPage mode="review" />} />
+            <Route path="/dashboard/chairman/admissions/payments" element={<AdmissionOpsReportsPage mode="payments" />} />
+            <Route path="/dashboard/chairman/admissions/fee-config" element={<AdmissionOpsReportsPage mode="fee-config" />} />
+            <Route path="/dashboard/chairman/admissions/seats" element={<AdmissionOpsReportsPage mode="seats" />} />
+            <Route path="/dashboard/chairman/admissions/number-generation" element={<AdmissionOpsReportsPage mode="number-generation" />} />
+            <Route path="/dashboard/chairman/admissions/notifications" element={<AdmissionOpsReportsPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/admissions/reports" element={<AdmissionOpsReportsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/admissions/settings" element={<AdmissionOpsReportsPage mode="settings" />} />
 
-            {/* 5. Faculty & Staff Management */}
-            <Route path="/dashboard/chairman/faculty" element={<ChairmanFacultyCentre mode="all" />} />
-            <Route path="/dashboard/chairman/faculty/add" element={<ChairmanFacultyCentre mode="add" />} />
-            <Route path="/dashboard/chairman/faculty/assignments" element={<ChairmanFacultyCentre mode="assignments" />} />
+            {/* 4. Complete Student Management System (15 Dedicated Modules + 9-Tab Student Profile) */}
+            <Route path="/dashboard/chairman/students/overview" element={<StudentDashboardDirectoryPage mode="overview" />} />
+            <Route path="/dashboard/chairman/students" element={<StudentDashboardDirectoryPage mode="directory" />} />
+            <Route path="/dashboard/chairman/students/add" element={<StudentRegistrationWizardPage />} />
+            <Route path="/dashboard/chairman/students/profile" element={<StudentProfilePage />} />
+            <Route path="/dashboard/chairman/students/enrollments" element={<StudentAcademicOpsPage mode="enrollments" />} />
+            <Route path="/dashboard/chairman/students/promotions" element={<StudentAcademicOpsPage mode="promotions" />} />
+            <Route path="/dashboard/chairman/students/transfers" element={<StudentAcademicOpsPage mode="transfers" />} />
+            <Route path="/dashboard/chairman/students/status" element={<StudentAcademicOpsPage mode="status" />} />
+            <Route path="/dashboard/chairman/students/documents" element={<StudentServicesGovernancePage mode="documents" />} />
+            <Route path="/dashboard/chairman/students/id-cards" element={<StudentServicesGovernancePage mode="id-cards" />} />
+            <Route path="/dashboard/chairman/students/accounts" element={<StudentServicesGovernancePage mode="accounts" />} />
+            <Route path="/dashboard/chairman/students/import-export" element={<StudentServicesGovernancePage mode="import-export" />} />
+            <Route path="/dashboard/chairman/students/reports" element={<StudentServicesGovernancePage mode="reports" />} />
+            <Route path="/dashboard/chairman/students/custom-fields" element={<StudentServicesGovernancePage mode="custom-fields" />} />
+            <Route path="/dashboard/chairman/students/activity" element={<StudentServicesGovernancePage mode="activity" />} />
+            <Route path="/dashboard/chairman/students/:studentId" element={<StudentProfilePage />} />
+
+            {/* 5. Complete Faculty & Lecturer Management System (20 Dedicated Modules + 14-Tab Profile) */}
+            <Route path="/dashboard/chairman/faculty/overview" element={<FacultyDashboardDirectoryPage mode="overview" />} />
+            <Route path="/dashboard/chairman/faculty" element={<FacultyDashboardDirectoryPage mode="directory" />} />
+            <Route path="/dashboard/chairman/faculty/add" element={<FacultyRegistrationWizardPage />} />
+            <Route path="/dashboard/chairman/faculty/profile" element={<FacultyProfilePage />} />
+            <Route path="/dashboard/chairman/faculty/departments" element={<FacultyAssignmentsWorkloadPage mode="departments" />} />
+            <Route path="/dashboard/chairman/faculty/branches" element={<FacultyAssignmentsWorkloadPage mode="branches" />} />
+            <Route path="/dashboard/chairman/faculty/subjects" element={<FacultyAssignmentsWorkloadPage mode="subjects" />} />
+            <Route path="/dashboard/chairman/faculty/assignments" element={<FacultyAssignmentsWorkloadPage mode="subjects" />} />
+            <Route path="/dashboard/chairman/faculty/sections" element={<FacultyAssignmentsWorkloadPage mode="sections" />} />
+            <Route path="/dashboard/chairman/faculty/class-teachers" element={<FacultyAssignmentsWorkloadPage mode="class-teachers" />} />
+            <Route path="/dashboard/chairman/faculty/workload" element={<FacultyAssignmentsWorkloadPage mode="workload" />} />
+            <Route path="/dashboard/chairman/faculty/timetable" element={<FacultyAssignmentsWorkloadPage mode="timetable" />} />
+            <Route path="/dashboard/chairman/faculty/attendance" element={<FacultyOpsGovPage mode="attendance" />} />
+            <Route path="/dashboard/chairman/faculty/documents" element={<FacultyOpsGovPage mode="documents" />} />
+            <Route path="/dashboard/chairman/faculty/accounts" element={<FacultyOpsGovPage mode="accounts" />} />
+            <Route path="/dashboard/chairman/faculty/leaves" element={<FacultyOpsGovPage mode="leaves" />} />
+            <Route path="/dashboard/chairman/faculty/performance" element={<FacultyOpsGovPage mode="performance" />} />
+            <Route path="/dashboard/chairman/faculty/salary" element={<FacultyOpsGovPage mode="salary" />} />
+            <Route path="/dashboard/chairman/faculty/reports" element={<FacultyOpsGovPage mode="reports" />} />
+            <Route path="/dashboard/chairman/faculty/custom-fields" element={<FacultyOpsGovPage mode="custom-fields" />} />
+            <Route path="/dashboard/chairman/faculty/activity" element={<FacultyOpsGovPage mode="activity" />} />
+            <Route path="/dashboard/chairman/faculty/:facultyId" element={<FacultyProfilePage />} />
 
             {/* 6. Academic Operations */}
             <Route path="/dashboard/chairman/academics/subjects" element={<ChairmanAcademicOpsPage mode="subjects" />} />
-            <Route path="/dashboard/chairman/academics/timetables" element={<ChairmanAcademicOpsPage mode="timetables" />} />
+            <Route path="/dashboard/chairman/academics/timetables" element={<TimetableDashboardGridPage mode="overview" />} />
             <Route path="/dashboard/chairman/academics/classrooms" element={<ChairmanAcademicOpsPage mode="classrooms" />} />
             <Route path="/dashboard/chairman/academics/documents" element={<ChairmanAcademicOpsPage mode="documents" />} />
-            <Route path="/dashboard/chairman/timetables" element={<ChairmanAcademicOpsPage mode="timetables" />} />
             <Route path="/dashboard/chairman/documents" element={<ChairmanAcademicOpsPage mode="documents" />} />
 
-            {/* 7. Attendance Management */}
-            <Route path="/dashboard/chairman/attendance" element={<AttendanceManagementPage portalMode="principal" defaultTab="daily-overview" />} />
-            <Route path="/dashboard/chairman/attendance/corrections" element={<AttendanceManagementPage portalMode="principal" defaultTab="leaves-corrections" />} />
-            <Route path="/dashboard/chairman/attendance/reports" element={<AttendanceManagementPage portalMode="principal" defaultTab="shortage" />} />
+            {/* 6B. Complete Enterprise Timetable Management System (19 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/timetables" element={<TimetableDashboardGridPage mode="overview" />} />
+            <Route path="/dashboard/chairman/timetables/overview" element={<TimetableDashboardGridPage mode="overview" />} />
+            <Route path="/dashboard/chairman/timetables/academic" element={<TimetableBuilderSchedulerPage mode="academic" />} />
+            <Route path="/dashboard/chairman/timetables/create" element={<TimetableBuilderSchedulerPage mode="create" />} />
+            <Route path="/dashboard/chairman/timetables/class-wise" element={<TimetableDashboardGridPage mode="class-wise" />} />
+            <Route path="/dashboard/chairman/timetables/faculty-wise" element={<TimetableDashboardGridPage mode="faculty-wise" />} />
+            <Route path="/dashboard/chairman/timetables/branch-wise" element={<TimetableDashboardGridPage mode="branch-wise" />} />
+            <Route path="/dashboard/chairman/timetables/section-wise" element={<TimetableDashboardGridPage mode="section-wise" />} />
+            <Route path="/dashboard/chairman/timetables/subject-wise" element={<TimetableDashboardGridPage mode="subject-wise" />} />
+            <Route path="/dashboard/chairman/timetables/periods" element={<TimetableInfraSetupPage mode="periods" />} />
+            <Route path="/dashboard/chairman/timetables/holidays" element={<TimetableInfraSetupPage mode="holidays" />} />
+            <Route path="/dashboard/chairman/timetables/classrooms" element={<TimetableInfraSetupPage mode="classrooms" />} />
+            <Route path="/dashboard/chairman/timetables/room-allocation" element={<TimetableInfraSetupPage mode="room-allocation" />} />
+            <Route path="/dashboard/chairman/timetables/substitutions" element={<TimetableOpsGovPage mode="substitutions" />} />
+            <Route path="/dashboard/chairman/timetables/conflicts" element={<TimetableOpsGovPage mode="conflicts" />} />
+            <Route path="/dashboard/chairman/timetables/templates" element={<TimetableOpsGovPage mode="templates" />} />
+            <Route path="/dashboard/chairman/timetables/publishing" element={<TimetableOpsGovPage mode="publishing" />} />
+            <Route path="/dashboard/chairman/timetables/history" element={<TimetableOpsGovPage mode="history" />} />
+            <Route path="/dashboard/chairman/timetables/reports" element={<TimetableOpsGovPage mode="reports" />} />
+            <Route path="/dashboard/chairman/timetables/settings" element={<TimetableOpsGovPage mode="settings" />} />
 
-            {/* 8. Examination & Results */}
-            <Route path="/dashboard/chairman/examinations" element={<ExaminationManagementPage portalMode="principal" defaultTab="exam-timetables" />} />
-            <Route path="/dashboard/chairman/examinations/create" element={<ExaminationManagementPage portalMode="principal" defaultTab="create" />} />
-            <Route path="/dashboard/chairman/examinations/results" element={<MarksManagementPage portalMode="principal" defaultTab="analytics" />} />
+            {/* 7. Complete Enterprise Student & Faculty Attendance Management System (26 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/attendance" element={<AttendanceDashboardStudentsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/attendance/overview" element={<AttendanceDashboardStudentsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/attendance/daily" element={<AttendanceMarkingWorkspacesPage mode="daily" />} />
+            <Route path="/dashboard/chairman/attendance/period-wise" element={<AttendanceMarkingWorkspacesPage mode="period-wise" />} />
+            <Route path="/dashboard/chairman/attendance/subject-wise" element={<AttendanceDashboardStudentsPage mode="subject-wise" />} />
+            <Route path="/dashboard/chairman/attendance/branch-wise" element={<AttendanceDashboardStudentsPage mode="branch-wise" />} />
+            <Route path="/dashboard/chairman/attendance/section-wise" element={<AttendanceDashboardStudentsPage mode="section-wise" />} />
+            <Route path="/dashboard/chairman/attendance/students" element={<AttendanceDashboardStudentsPage mode="students" />} />
+            <Route path="/dashboard/chairman/attendance/corrections" element={<AttendanceGovernanceOpsPage mode="corrections" />} />
+            <Route path="/dashboard/chairman/attendance/approvals" element={<AttendanceGovernanceOpsPage mode="approvals" />} />
+            <Route path="/dashboard/chairman/attendance/student-leaves" element={<AttendanceFacultyLeavePage mode="student-leaves" />} />
+            <Route path="/dashboard/chairman/attendance/late-arrivals" element={<AttendanceFacultyLeavePage mode="late-arrivals" />} />
+            <Route path="/dashboard/chairman/attendance/early-departures" element={<AttendanceFacultyLeavePage mode="early-departures" />} />
+            <Route path="/dashboard/chairman/attendance/faculty" element={<AttendanceFacultyLeavePage mode="faculty" />} />
+            <Route path="/dashboard/chairman/attendance/faculty-records" element={<AttendanceFacultyLeavePage mode="faculty-records" />} />
+            <Route path="/dashboard/chairman/attendance/faculty-leaves" element={<AttendanceFacultyLeavePage mode="faculty-leaves" />} />
+            <Route path="/dashboard/chairman/attendance/faculty-late-arrivals" element={<AttendanceFacultyLeavePage mode="faculty-late-arrivals" />} />
+            <Route path="/dashboard/chairman/attendance/faculty-corrections" element={<AttendanceFacultyLeavePage mode="faculty-corrections" />} />
+            <Route path="/dashboard/chairman/attendance/percentage-analysis" element={<AttendanceDashboardStudentsPage mode="percentage-analysis" />} />
+            <Route path="/dashboard/chairman/attendance/low-attendance" element={<AttendanceDashboardStudentsPage mode="low-attendance" />} />
+            <Route path="/dashboard/chairman/attendance/shortage-alerts" element={<AttendanceDashboardStudentsPage mode="shortage-alerts" />} />
+            <Route path="/dashboard/chairman/attendance/notifications" element={<AttendanceGovernanceOpsPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/attendance/biometric" element={<AttendanceBiometricDevicesPage mode="biometric" />} />
+            <Route path="/dashboard/chairman/attendance/devices" element={<AttendanceBiometricDevicesPage mode="devices" />} />
+            <Route path="/dashboard/chairman/attendance/reports" element={<AttendanceGovernanceOpsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/attendance/settings" element={<AttendanceGovernanceOpsPage mode="settings" />} />
+            <Route path="/dashboard/chairman/attendance/activity" element={<AttendanceGovernanceOpsPage mode="activity" />} />
+            {/* Legacy Attendance Aliases Preserved */}
+            <Route path="/dashboard/chairman/attendance/class-wise" element={<AttendanceDashboardStudentsPage mode="class-wise" />} />
+            <Route path="/dashboard/chairman/attendance/calendar" element={<AttendanceGovernanceOpsPage mode="calendar" />} />
+            <Route path="/dashboard/chairman/attendance/mark" element={<AttendanceMarkingWorkspacesPage mode="mark" />} />
+            <Route path="/dashboard/chairman/attendance/bulk" element={<AttendanceMarkingWorkspacesPage mode="bulk" />} />
+            <Route path="/dashboard/chairman/attendance/shortage" element={<AttendanceDashboardStudentsPage mode="shortage" />} />
 
-            {/* 9. Fee & Financial Management */}
-            <Route path="/dashboard/chairman/fees/dashboard" element={<ChairmanFeeTreasuryPage mode="dashboard" />} />
-            <Route path="/dashboard/chairman/fees/categories" element={<ChairmanFeeTreasuryPage mode="categories" />} />
-            <Route path="/dashboard/chairman/fees/assign" element={<ChairmanFeeTreasuryPage mode="assign" />} />
-            <Route path="/dashboard/chairman/fees/transactions" element={<ChairmanFeeTreasuryPage mode="transactions" />} />
-            <Route path="/dashboard/chairman/fees/utr" element={<ChairmanFeeTreasuryPage mode="utr" />} />
-            <Route path="/dashboard/chairman/fees/dues" element={<ChairmanFeeTreasuryPage mode="dues" />} />
-            <Route path="/dashboard/chairman/receipts" element={<ChairmanFeeTreasuryPage mode="transactions" />} />
+            {/* 7B. Complete Enterprise Leave, Permission, On-Duty & Holiday System (29 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/leaves" element={<LeaveOverviewPoliciesPage mode="overview" />} />
+            <Route path="/dashboard/chairman/leaves/overview" element={<LeaveOverviewPoliciesPage mode="overview" />} />
+            <Route path="/dashboard/chairman/leaves/students" element={<LeaveRequestsApprovalsPage mode="student-leaves" />} />
+            <Route path="/dashboard/chairman/leaves/parents" element={<LeaveRequestsApprovalsPage mode="parent-leaves" />} />
+            <Route path="/dashboard/chairman/leaves/faculty" element={<LeaveRequestsApprovalsPage mode="faculty-leaves" />} />
+            <Route path="/dashboard/chairman/leaves/staff" element={<LeaveRequestsApprovalsPage mode="staff-leaves" />} />
+            <Route path="/dashboard/chairman/leaves/approvals" element={<LeaveRequestsApprovalsPage mode="approvals" />} />
+            <Route path="/dashboard/chairman/leaves/approved" element={<LeaveRequestsApprovalsPage mode="approved" />} />
+            <Route path="/dashboard/chairman/leaves/rejected" element={<LeaveRequestsApprovalsPage mode="rejected" />} />
+            <Route path="/dashboard/chairman/leaves/pending" element={<LeaveRequestsApprovalsPage mode="pending" />} />
+            <Route path="/dashboard/chairman/leaves/student-permissions" element={<LeavePermOdCancelPage mode="permissions-students" />} />
+            <Route path="/dashboard/chairman/leaves/faculty-permissions" element={<LeavePermOdCancelPage mode="permissions-faculty" />} />
+            <Route path="/dashboard/chairman/leaves/od" element={<LeavePermOdCancelPage mode="od-all" />} />
+            <Route path="/dashboard/chairman/leaves/student-od" element={<LeavePermOdCancelPage mode="od-students" />} />
+            <Route path="/dashboard/chairman/leaves/faculty-od" element={<LeavePermOdCancelPage mode="od-faculty" />} />
+            <Route path="/dashboard/chairman/leaves/types" element={<LeaveOverviewPoliciesPage mode="types" />} />
+            <Route path="/dashboard/chairman/leaves/policies" element={<LeaveOverviewPoliciesPage mode="policies" />} />
+            <Route path="/dashboard/chairman/leaves/balances" element={<LeaveOverviewPoliciesPage mode="balances" />} />
+            <Route path="/dashboard/chairman/leaves/calendar" element={<LeaveHolidayReportsGovPage mode="calendar" />} />
+            <Route path="/dashboard/chairman/leaves/holidays" element={<LeaveHolidayReportsGovPage mode="holidays" />} />
+            <Route path="/dashboard/chairman/leaves/department-wise" element={<LeaveRequestsApprovalsPage mode="department-wise" />} />
+            <Route path="/dashboard/chairman/leaves/branch-wise" element={<LeaveRequestsApprovalsPage mode="branch-wise" />} />
+            <Route path="/dashboard/chairman/leaves/cancellations" element={<LeavePermOdCancelPage mode="cancellations" />} />
+            <Route path="/dashboard/chairman/leaves/extensions" element={<LeavePermOdCancelPage mode="extensions" />} />
+            <Route path="/dashboard/chairman/leaves/emergency" element={<LeaveRequestsApprovalsPage mode="emergency" />} />
+            <Route path="/dashboard/chairman/leaves/substitutions" element={<LeavePermOdCancelPage mode="substitutions" />} />
+            <Route path="/dashboard/chairman/leaves/reports" element={<LeaveHolidayReportsGovPage mode="reports" />} />
+            <Route path="/dashboard/chairman/leaves/notifications" element={<LeaveHolidayReportsGovPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/leaves/settings" element={<LeaveHolidayReportsGovPage mode="settings" />} />
+            <Route path="/dashboard/chairman/leaves/activity" element={<LeaveHolidayReportsGovPage mode="activity" />} />
+
+            {/* 7B. Complete Enterprise Digital Classroom, Homework & Study Materials System (28 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/classroom" element={<ClassroomDashboardClassesPage mode="overview" />} />
+            <Route path="/dashboard/chairman/classroom/overview" element={<ClassroomDashboardClassesPage mode="overview" />} />
+            <Route path="/dashboard/chairman/classroom/my-classes" element={<ClassroomDashboardClassesPage mode="my-classes" />} />
+            <Route path="/dashboard/chairman/classroom/homework" element={<ClassroomWorkAssignmentsPage mode="homework" />} />
+            <Route path="/dashboard/chairman/classroom/create-homework" element={<ClassroomWorkAssignmentsPage mode="create-homework" />} />
+            <Route path="/dashboard/chairman/classroom/all-homework" element={<ClassroomWorkAssignmentsPage mode="all-homework" />} />
+            <Route path="/dashboard/chairman/classroom/assignments" element={<ClassroomWorkAssignmentsPage mode="assignments" />} />
+            <Route path="/dashboard/chairman/classroom/create-assignment" element={<ClassroomWorkAssignmentsPage mode="create-assignment" />} />
+            <Route path="/dashboard/chairman/classroom/submissions" element={<ClassroomSubmissionsEvalPage mode="submissions" />} />
+            <Route path="/dashboard/chairman/classroom/pending-submissions" element={<ClassroomSubmissionsEvalPage mode="pending" />} />
+            <Route path="/dashboard/chairman/classroom/late-submissions" element={<ClassroomSubmissionsEvalPage mode="late" />} />
+            <Route path="/dashboard/chairman/classroom/evaluated" element={<ClassroomSubmissionsEvalPage mode="evaluated" />} />
+            <Route path="/dashboard/chairman/classroom/feedback" element={<ClassroomSubmissionsEvalPage mode="feedback" />} />
+            <Route path="/dashboard/chairman/classroom/materials" element={<ClassroomMaterialsMediaPage mode="materials" />} />
+            <Route path="/dashboard/chairman/classroom/upload-materials" element={<ClassroomMaterialsMediaPage mode="upload-materials" />} />
+            <Route path="/dashboard/chairman/classroom/subject-notes" element={<ClassroomMaterialsMediaPage mode="subject-notes" />} />
+            <Route path="/dashboard/chairman/classroom/units" element={<ClassroomMaterialsMediaPage mode="subject-notes" />} />
+            <Route path="/dashboard/chairman/classroom/videos" element={<ClassroomMaterialsMediaPage mode="videos" />} />
+            <Route path="/dashboard/chairman/classroom/question-papers" element={<ClassroomMaterialsMediaPage mode="question-papers" />} />
+            <Route path="/dashboard/chairman/classroom/important-questions" element={<ClassroomMaterialsMediaPage mode="important-questions" />} />
+            <Route path="/dashboard/chairman/classroom/practicals" element={<ClassroomPracticalProjectsPage mode="practicals" />} />
+            <Route path="/dashboard/chairman/classroom/projects" element={<ClassroomPracticalProjectsPage mode="projects" />} />
+            <Route path="/dashboard/chairman/classroom/announcements" element={<ClassroomCommDoubtsGovPage mode="announcements" />} />
+            <Route path="/dashboard/chairman/classroom/doubts" element={<ClassroomCommDoubtsGovPage mode="doubts" />} />
+            <Route path="/dashboard/chairman/classroom/performance" element={<ClassroomDashboardClassesPage mode="performance" />} />
+            <Route path="/dashboard/chairman/classroom/categories" element={<ClassroomCommDoubtsGovPage mode="categories" />} />
+            <Route path="/dashboard/chairman/classroom/reports" element={<ClassroomCommDoubtsGovPage mode="reports" />} />
+            <Route path="/dashboard/chairman/classroom/settings" element={<ClassroomCommDoubtsGovPage mode="settings" />} />
+            <Route path="/dashboard/chairman/classroom/activity" element={<ClassroomCommDoubtsGovPage mode="activity" />} />
+
+            {/* 8. Complete Enterprise Examination & Marks Management System (27 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/exams" element={<ExamDashboardPlanningPage mode="overview" />} />
+            <Route path="/dashboard/chairman/exams/overview" element={<ExamDashboardPlanningPage mode="overview" />} />
+            <Route path="/dashboard/chairman/exams/categories" element={<ExamDashboardPlanningPage mode="categories" />} />
+            <Route path="/dashboard/chairman/exams/create" element={<ExamDashboardPlanningPage mode="create" />} />
+            <Route path="/dashboard/chairman/exams/schedule" element={<ExamDashboardPlanningPage mode="schedule" />} />
+            <Route path="/dashboard/chairman/exams/timetable" element={<ExamDashboardPlanningPage mode="exam-timetable" />} />
+            <Route path="/dashboard/chairman/exams/subject-wise" element={<ExamDashboardPlanningPage mode="subject-wise" />} />
+            <Route path="/dashboard/chairman/exams/class-wise" element={<ExamDashboardPlanningPage mode="class-wise" />} />
+            <Route path="/dashboard/chairman/exams/branch-wise" element={<ExamDashboardPlanningPage mode="branch-wise" />} />
+            <Route path="/dashboard/chairman/exams/registrations" element={<ExamRegistrationHallOpsPage mode="registrations" />} />
+            <Route path="/dashboard/chairman/exams/hall-tickets" element={<ExamRegistrationHallOpsPage mode="hall-tickets" />} />
+            <Route path="/dashboard/chairman/exams/attendance" element={<ExamRegistrationHallOpsPage mode="attendance" />} />
+            <Route path="/dashboard/chairman/exams/marks-entry" element={<ExamMarksEntryWorkflowPage mode="marks-entry" />} />
+            <Route path="/dashboard/chairman/exams/internal" element={<ExamMarksEntryWorkflowPage mode="internal" />} />
+            <Route path="/dashboard/chairman/exams/external" element={<ExamMarksEntryWorkflowPage mode="external" />} />
+            <Route path="/dashboard/chairman/exams/practical" element={<ExamMarksEntryWorkflowPage mode="practical" />} />
+            <Route path="/dashboard/chairman/exams/verification" element={<ExamMarksEntryWorkflowPage mode="verification" />} />
+            <Route path="/dashboard/chairman/exams/approval" element={<ExamMarksEntryWorkflowPage mode="approval" />} />
+            <Route path="/dashboard/chairman/exams/grading" element={<ExamResultsAnalyticsGovPage mode="grading" />} />
+            <Route path="/dashboard/chairman/exams/calculation" element={<ExamResultsAnalyticsGovPage mode="calculation" />} />
+            <Route path="/dashboard/chairman/exams/publication" element={<ExamResultsAnalyticsGovPage mode="publication" />} />
+            <Route path="/dashboard/chairman/exams/student-results" element={<ExamResultsAnalyticsGovPage mode="student-results" />} />
+            <Route path="/dashboard/chairman/exams/report-cards" element={<ExamResultsAnalyticsGovPage mode="report-cards" />} />
+            <Route path="/dashboard/chairman/exams/rankings" element={<ExamResultsAnalyticsGovPage mode="rankings" />} />
+            <Route path="/dashboard/chairman/exams/revaluation" element={<ExamResultsAnalyticsGovPage mode="revaluation" />} />
+            <Route path="/dashboard/chairman/exams/reports" element={<ExamResultsAnalyticsGovPage mode="reports" />} />
+            <Route path="/dashboard/chairman/exams/settings" element={<ExamResultsAnalyticsGovPage mode="settings" />} />
+            <Route path="/dashboard/chairman/exams/history" element={<ExamResultsAnalyticsGovPage mode="history" />} />
+            {/* Legacy Chairman Examination route aliases */}
+            <Route path="/dashboard/chairman/examinations" element={<ExamDashboardPlanningPage mode="overview" />} />
+            <Route path="/dashboard/chairman/examinations/create" element={<ExamDashboardPlanningPage mode="create" />} />
+            <Route path="/dashboard/chairman/examinations/results" element={<ExamResultsAnalyticsGovPage mode="student-results" />} />
+
+            {/* 9. Complete Enterprise Fee Management & Student Payment System (29 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/fees" element={<FeeOverviewStructuresPage mode="overview" />} />
+            <Route path="/dashboard/chairman/fees/overview" element={<FeeOverviewStructuresPage mode="overview" />} />
+            <Route path="/dashboard/chairman/fees/structures" element={<FeeOverviewStructuresPage mode="structures" />} />
+            <Route path="/dashboard/chairman/fees/categories" element={<FeeOverviewStructuresPage mode="categories" />} />
+            <Route path="/dashboard/chairman/fees/branch-structures" element={<FeeOverviewStructuresPage mode="branch-structures" />} />
+            <Route path="/dashboard/chairman/fees/ay-structures" element={<FeeOverviewStructuresPage mode="ay-structures" />} />
+            <Route path="/dashboard/chairman/fees/agreements" element={<FeeAgreementsInstallmentsPage mode="agreements" />} />
+            <Route path="/dashboard/chairman/fees/assign" element={<FeeAgreementsInstallmentsPage mode="individual-assign" />} />
+            <Route path="/dashboard/chairman/fees/admission-fees" element={<FeeAgreementsInstallmentsPage mode="admission-fees" />} />
+            <Route path="/dashboard/chairman/fees/installments" element={<FeeAgreementsInstallmentsPage mode="installments" />} />
+            <Route path="/dashboard/chairman/fees/student-ledger" element={<FeeAgreementsInstallmentsPage mode="student-ledger" />} />
+            <Route path="/dashboard/chairman/fees/online-payments" element={<FeePaymentsCashTreasuryPage mode="online-payments" />} />
+            <Route path="/dashboard/chairman/fees/cash-collection" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
+            <Route path="/dashboard/chairman/fees/cash-register" element={<FeePaymentsCashTreasuryPage mode="cash-register" />} />
+            <Route path="/dashboard/chairman/fees/verification" element={<FeePaymentsCashTreasuryPage mode="verification" />} />
+            <Route path="/dashboard/chairman/fees/receipts" element={<FeePaymentsCashTreasuryPage mode="receipts" />} />
+            <Route path="/dashboard/chairman/fees/pending" element={<FeePaymentsCashTreasuryPage mode="pending" />} />
+            <Route path="/dashboard/chairman/fees/outstanding" element={<FeePaymentsCashTreasuryPage mode="outstanding" />} />
+            <Route path="/dashboard/chairman/fees/discounts" element={<FeeAdjustmentsGovReportsPage mode="discounts" />} />
+            <Route path="/dashboard/chairman/fees/concessions" element={<FeeAdjustmentsGovReportsPage mode="concessions" />} />
+            <Route path="/dashboard/chairman/fees/refunds" element={<FeeAdjustmentsGovReportsPage mode="refunds" />} />
+            <Route path="/dashboard/chairman/fees/late-fees" element={<FeeAdjustmentsGovReportsPage mode="late-fees" />} />
+            <Route path="/dashboard/chairman/fees/reminders" element={<FeeAdjustmentsGovReportsPage mode="reminders" />} />
+            <Route path="/dashboard/chairman/fees/parent-portal" element={<PortalFeePaymentViewer roleMode="admin_preview" />} />
+            <Route path="/dashboard/chairman/fees/reports" element={<FeeAdjustmentsGovReportsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/fees/daily-reports" element={<FeeAdjustmentsGovReportsPage mode="daily-reports" />} />
+            <Route path="/dashboard/chairman/fees/accountant-reports" element={<FeeAdjustmentsGovReportsPage mode="accountant-reports" />} />
+            <Route path="/dashboard/chairman/fees/reconciliation" element={<FeeAdjustmentsGovReportsPage mode="reconciliation" />} />
+            <Route path="/dashboard/chairman/fees/settings" element={<FeeAdjustmentsGovReportsPage mode="settings" />} />
+            <Route path="/dashboard/chairman/fees/history" element={<FeeAdjustmentsGovReportsPage mode="history" />} />
+            {/* Legacy Chairman Fee aliases preserved cleanly */}
+            <Route path="/dashboard/chairman/fees/dashboard" element={<FeeOverviewStructuresPage mode="overview" />} />
+            <Route path="/dashboard/chairman/fees/transactions" element={<FeePaymentsCashTreasuryPage mode="receipts" />} />
+            <Route path="/dashboard/chairman/fees/utr" element={<FeePaymentsCashTreasuryPage mode="verification" />} />
+            <Route path="/dashboard/chairman/fees/dues" element={<FeePaymentsCashTreasuryPage mode="outstanding" />} />
+            <Route path="/dashboard/chairman/receipts" element={<FeePaymentsCashTreasuryPage mode="receipts" />} />
 
             {/* 10. Accountant Management */}
             <Route path="/dashboard/chairman/accountants" element={<ChairmanAccountantCentre mode="list" />} />
             <Route path="/dashboard/chairman/accountants/permissions" element={<ChairmanAccountantCentre mode="permissions" />} />
             <Route path="/dashboard/chairman/accountants/activity" element={<ChairmanAccountantCentre mode="activity" />} />
 
-            {/* 11. Communication Centre */}
-            <Route path="/dashboard/chairman/communication/circulars" element={<ChairmanCommunicationCentre mode="circulars" />} />
-            <Route path="/dashboard/chairman/communication/announcements" element={<ChairmanCommunicationCentre mode="announcements" />} />
-            <Route path="/dashboard/chairman/communication/email" element={<ChairmanCommunicationCentre mode="email" />} />
-            <Route path="/dashboard/chairman/communication/notifications" element={<ChairmanCommunicationCentre mode="notifications" />} />
+            {/* 10B. Complete Enterprise Expense Management & College Accounting (27 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/expenses" element={<ExpenseDashboardCategoriesPage mode="overview" />} />
+            <Route path="/dashboard/chairman/expenses/overview" element={<ExpenseDashboardCategoriesPage mode="overview" />} />
+            <Route path="/dashboard/chairman/expenses/categories" element={<ExpenseDashboardCategoriesPage mode="categories" />} />
+            <Route path="/dashboard/chairman/expenses/create" element={<ExpenseRequestsApprovalsPage mode="create" />} />
+            <Route path="/dashboard/chairman/expenses/requests" element={<ExpenseRequestsApprovalsPage mode="requests" />} />
+            <Route path="/dashboard/chairman/expenses/approvals" element={<ExpenseRequestsApprovalsPage mode="approvals" />} />
+            <Route path="/dashboard/chairman/expenses/approved" element={<ExpenseRequestsApprovalsPage mode="approved" />} />
+            <Route path="/dashboard/chairman/expenses/rejected" element={<ExpenseRequestsApprovalsPage mode="rejected" />} />
+            <Route path="/dashboard/chairman/expenses/emergency" element={<ExpenseRequestsApprovalsPage mode="emergency" />} />
+            <Route path="/dashboard/chairman/expenses/daily" element={<ExpenseRequestsApprovalsPage mode="daily" />} />
+            <Route path="/dashboard/chairman/expenses/recurring" element={<ExpenseRequestsApprovalsPage mode="recurring" />} />
+            <Route path="/dashboard/chairman/expenses/vendors" element={<ExpenseVendorsProcurementPage mode="vendors" />} />
+            <Route path="/dashboard/chairman/expenses/procurement" element={<ExpenseVendorsProcurementPage mode="procurement" />} />
+            <Route path="/dashboard/chairman/expenses/invoices" element={<ExpenseVendorsProcurementPage mode="invoices" />} />
+            <Route path="/dashboard/chairman/expenses/cash-expenses" element={<ExpenseVendorsProcurementPage mode="cash-expenses" />} />
+            <Route path="/dashboard/chairman/expenses/bank-expenses" element={<ExpenseVendorsProcurementPage mode="bank-expenses" />} />
+            <Route path="/dashboard/chairman/expenses/processing" element={<ExpenseVendorsProcurementPage mode="processing" />} />
+            <Route path="/dashboard/chairman/expenses/reimbursements" element={<ExpenseRequestsApprovalsPage mode="reimbursements" />} />
+            <Route path="/dashboard/chairman/expenses/departments" element={<ExpenseRequestsApprovalsPage mode="departments" />} />
+            <Route path="/dashboard/chairman/expenses/branches" element={<ExpenseRequestsApprovalsPage mode="branches" />} />
+            <Route path="/dashboard/chairman/expenses/budgets" element={<ExpenseDashboardCategoriesPage mode="budgets" />} />
+            <Route path="/dashboard/chairman/expenses/budget-utilization" element={<ExpenseDashboardCategoriesPage mode="budget-utilization" />} />
+            <Route path="/dashboard/chairman/expenses/salaries" element={<ExpenseLedgerGovReportsPage mode="salaries" />} />
+            <Route path="/dashboard/chairman/expenses/ledger" element={<ExpenseLedgerGovReportsPage mode="ledger" />} />
+            <Route path="/dashboard/chairman/expenses/reconciliation" element={<ExpenseLedgerGovReportsPage mode="reconciliation" />} />
+            <Route path="/dashboard/chairman/expenses/reports" element={<ExpenseLedgerGovReportsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/expenses/settings" element={<ExpenseLedgerGovReportsPage mode="settings" />} />
+            <Route path="/dashboard/chairman/expenses/history" element={<ExpenseLedgerGovReportsPage mode="history" />} />
 
-            {/* 12. Complaints & Grievances */}
-            <Route path="/dashboard/chairman/complaints" element={<ChairmanComplaintsCentre mode="all" />} />
-            <Route path="/dashboard/chairman/complaints/unresolved" element={<ChairmanComplaintsCentre mode="unresolved" />} />
+            {/* 11. Complete Communication, Messaging, Circulars, Complaints, PTMs & Notification System (34 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/communication" element={<CommOverviewMessagingPage mode="overview" />} />
+            <Route path="/dashboard/chairman/communication/overview" element={<CommOverviewMessagingPage mode="overview" />} />
+            <Route path="/dashboard/chairman/communication/messaging" element={<CommOverviewMessagingPage mode="messaging" />} />
+            <Route path="/dashboard/chairman/communication/inbox" element={<CommOverviewMessagingPage mode="inbox" />} />
+            <Route path="/dashboard/chairman/communication/sent" element={<CommOverviewMessagingPage mode="sent" />} />
+            <Route path="/dashboard/chairman/communication/compose" element={<CommOverviewMessagingPage mode="compose" />} />
+            <Route path="/dashboard/chairman/communication/groups" element={<CommOverviewMessagingPage mode="groups" />} />
+            <Route path="/dashboard/chairman/communication/circulars" element={<CommCircularsNoticesPage mode="circulars" />} />
+            <Route path="/dashboard/chairman/communication/create-circular" element={<CommCircularsNoticesPage mode="create-circular" />} />
+            <Route path="/dashboard/chairman/communication/announcements" element={<CommCircularsNoticesPage mode="announcements" />} />
+            <Route path="/dashboard/chairman/communication/class-announcements" element={<CommCircularsNoticesPage mode="class-announcements" />} />
+            <Route path="/dashboard/chairman/communication/notice-board" element={<CommCircularsNoticesPage mode="notice-board" />} />
+            <Route path="/dashboard/chairman/communication/emergency" element={<CommCircularsNoticesPage mode="emergency" />} />
+            <Route path="/dashboard/chairman/communication/parent-comm" element={<CommStakeholderChannelsPage mode="parent-comm" />} />
+            <Route path="/dashboard/chairman/communication/student-comm" element={<CommStakeholderChannelsPage mode="student-comm" />} />
+            <Route path="/dashboard/chairman/communication/faculty-comm" element={<CommStakeholderChannelsPage mode="faculty-comm" />} />
+            <Route path="/dashboard/chairman/communication/parent-teacher" element={<CommOverviewMessagingPage mode="pt-comm" />} />
+            <Route path="/dashboard/chairman/communication/complaints" element={<CommComplaintsFeedbackPage mode="complaints" />} />
+            <Route path="/dashboard/chairman/communication/submit-complaint" element={<CommComplaintsFeedbackPage mode="submit-complaint" />} />
+            <Route path="/dashboard/chairman/communication/complaint-tracking" element={<CommComplaintsFeedbackPage mode="complaint-tracking" />} />
+            <Route path="/dashboard/chairman/communication/complaint-assignment" element={<CommComplaintsFeedbackPage mode="complaint-assign" />} />
+            <Route path="/dashboard/chairman/communication/complaint-resolution" element={<CommComplaintsFeedbackPage mode="complaint-resolve" />} />
+            <Route path="/dashboard/chairman/communication/feedback" element={<CommComplaintsFeedbackPage mode="feedback" />} />
+            <Route path="/dashboard/chairman/communication/feedback-review" element={<CommComplaintsFeedbackPage mode="feedback-review" />} />
+            <Route path="/dashboard/chairman/communication/appointments" element={<CommAppointmentsPtmsPage mode="appointments" />} />
+            <Route path="/dashboard/chairman/communication/request-appointment" element={<CommAppointmentsPtmsPage mode="request-appointment" />} />
+            <Route path="/dashboard/chairman/communication/ptms" element={<CommAppointmentsPtmsPage mode="ptms" />} />
+            <Route path="/dashboard/chairman/communication/meeting-schedule" element={<CommAppointmentsPtmsPage mode="ptm-schedule" />} />
+            <Route path="/dashboard/chairman/communication/meeting-attendance" element={<CommAppointmentsPtmsPage mode="ptm-attendance" />} />
+            <Route path="/dashboard/chairman/communication/email" element={<CommEmailReportsGovPage mode="email" />} />
+            <Route path="/dashboard/chairman/communication/email-templates" element={<CommEmailReportsGovPage mode="email-templates" />} />
+            <Route path="/dashboard/chairman/communication/notifications" element={<CommEmailReportsGovPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/communication/reports" element={<CommEmailReportsGovPage mode="reports" />} />
+            <Route path="/dashboard/chairman/communication/settings" element={<CommEmailReportsGovPage mode="settings" />} />
+            <Route path="/dashboard/chairman/communication/activity" element={<CommEmailReportsGovPage mode="activity" />} />
+
+            {/* 12. Complaints & Grievances Aliases */}
+            <Route path="/dashboard/chairman/complaints" element={<CommComplaintsFeedbackPage mode="complaints" />} />
+            <Route path="/dashboard/chairman/complaints/unresolved" element={<CommComplaintsFeedbackPage mode="complaint-assign" />} />
+
+            {/* 12B. Complete Events, Activities, Sports, Cultural, Calendar & Clubs (37 Dedicated Modules) */}
+            <Route path="/dashboard/chairman/events" element={<EventsDashboardPlannerPage mode="overview" />} />
+            <Route path="/dashboard/chairman/events/overview" element={<EventsDashboardPlannerPage mode="overview" />} />
+            <Route path="/dashboard/chairman/events/all" element={<EventsDashboardPlannerPage mode="all" />} />
+            <Route path="/dashboard/chairman/events/create" element={<EventsDashboardPlannerPage mode="create" />} />
+            <Route path="/dashboard/chairman/events/categories" element={<EventsDashboardPlannerPage mode="categories" />} />
+            <Route path="/dashboard/chairman/events/calendar" element={<EventsDashboardPlannerPage mode="calendar" />} />
+            <Route path="/dashboard/chairman/events/upcoming" element={<EventsDashboardPlannerPage mode="upcoming" />} />
+            <Route path="/dashboard/chairman/events/ongoing" element={<EventsDashboardPlannerPage mode="ongoing" />} />
+            <Route path="/dashboard/chairman/events/completed" element={<EventsDashboardPlannerPage mode="completed" />} />
+            <Route path="/dashboard/chairman/events/drafts" element={<EventsDashboardPlannerPage mode="drafts" />} />
+            <Route path="/dashboard/chairman/events/approval" element={<EventsDashboardPlannerPage mode="approval" />} />
+            <Route path="/dashboard/chairman/events/publication" element={<EventsDashboardPlannerPage mode="publication" />} />
+            <Route path="/dashboard/chairman/events/registration" element={<EventsRegVenuesTasksPage mode="registration" />} />
+            <Route path="/dashboard/chairman/events/student-registrations" element={<EventsRegVenuesTasksPage mode="student-reg" />} />
+            <Route path="/dashboard/chairman/events/team-registration" element={<EventsRegVenuesTasksPage mode="team-reg" />} />
+            <Route path="/dashboard/chairman/events/participants" element={<EventsRegVenuesTasksPage mode="participants" />} />
+            <Route path="/dashboard/chairman/events/coordinators" element={<EventsRegVenuesTasksPage mode="coordinators" />} />
+            <Route path="/dashboard/chairman/events/venues" element={<EventsRegVenuesTasksPage mode="venues" />} />
+            <Route path="/dashboard/chairman/events/schedule" element={<EventsRegVenuesTasksPage mode="schedule" />} />
+            <Route path="/dashboard/chairman/events/tasks" element={<EventsRegVenuesTasksPage mode="tasks" />} />
+            <Route path="/dashboard/chairman/events/sports" element={<EventsProgramsClubsPage mode="sports" />} />
+            <Route path="/dashboard/chairman/events/cultural" element={<EventsProgramsClubsPage mode="cultural" />} />
+            <Route path="/dashboard/chairman/events/academic-competitions" element={<EventsProgramsClubsPage mode="academic-comp" />} />
+            <Route path="/dashboard/chairman/events/technical" element={<EventsProgramsClubsPage mode="technical" />} />
+            <Route path="/dashboard/chairman/events/workshops" element={<EventsProgramsClubsPage mode="workshops" />} />
+            <Route path="/dashboard/chairman/events/guest-lectures" element={<EventsProgramsClubsPage mode="guest-lectures" />} />
+            <Route path="/dashboard/chairman/events/visits" element={<EventsProgramsClubsPage mode="visits" />} />
+            <Route path="/dashboard/chairman/events/clubs" element={<EventsProgramsClubsPage mode="clubs" />} />
+            <Route path="/dashboard/chairman/events/attendance" element={<EventsAttResultsCertGalleryPage mode="attendance" />} />
+            <Route path="/dashboard/chairman/events/results" element={<EventsAttResultsCertGalleryPage mode="results" />} />
+            <Route path="/dashboard/chairman/events/certificates" element={<EventsAttResultsCertGalleryPage mode="certificates" />} />
+            <Route path="/dashboard/chairman/events/gallery" element={<EventsAttResultsCertGalleryPage mode="gallery" />} />
+            <Route path="/dashboard/chairman/events/budget" element={<EventsFinanceReportsGovPage mode="budget" />} />
+            <Route path="/dashboard/chairman/events/sponsorships" element={<EventsFinanceReportsGovPage mode="sponsorships" />} />
+            <Route path="/dashboard/chairman/events/feedback" element={<EventsFinanceReportsGovPage mode="feedback" />} />
+            <Route path="/dashboard/chairman/events/reports" element={<EventsFinanceReportsGovPage mode="reports" />} />
+            <Route path="/dashboard/chairman/events/settings" element={<EventsFinanceReportsGovPage mode="settings" />} />
+            <Route path="/dashboard/chairman/events/activity" element={<EventsFinanceReportsGovPage mode="activity" />} />
+
+            {/* 12B. Library Management (34 Modules) */}
+            <Route path="/dashboard/chairman/library/overview" element={<LibOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/library/catalogue" element={<LibCatalogTaxonomiesPage mode="catalogue" />} />
+            <Route path="/dashboard/chairman/library/add-book" element={<LibCatalogTaxonomiesPage mode="add-book" />} />
+            <Route path="/dashboard/chairman/library/categories" element={<LibCatalogTaxonomiesPage mode="categories" />} />
+            <Route path="/dashboard/chairman/library/authors" element={<LibCatalogTaxonomiesPage mode="authors" />} />
+            <Route path="/dashboard/chairman/library/inventory" element={<LibInventoryCopiesPage mode="inventory" />} />
+            <Route path="/dashboard/chairman/library/copies" element={<LibInventoryCopiesPage mode="copies" />} />
+            <Route path="/dashboard/chairman/library/barcodes" element={<LibInventoryCopiesPage mode="barcodes" />} />
+            <Route path="/dashboard/chairman/library/audits" element={<LibInventoryCopiesPage mode="audits" />} />
+            <Route path="/dashboard/chairman/library/issue" element={<LibCirculationDeskPage mode="issue" />} />
+            <Route path="/dashboard/chairman/library/issue-student" element={<LibCirculationDeskPage mode="issue-student" />} />
+            <Route path="/dashboard/chairman/library/issue-faculty" element={<LibCirculationDeskPage mode="issue-faculty" />} />
+            <Route path="/dashboard/chairman/library/issued" element={<LibCirculationDeskPage mode="issued" />} />
+            <Route path="/dashboard/chairman/library/returns" element={<LibCirculationDeskPage mode="returns" />} />
+            <Route path="/dashboard/chairman/library/renewals" element={<LibCirculationDeskPage mode="renewals" />} />
+            <Route path="/dashboard/chairman/library/reservations" element={<LibReservationsOverdueFinesPage mode="reservations" />} />
+            <Route path="/dashboard/chairman/library/queue" element={<LibReservationsOverdueFinesPage mode="queue" />} />
+            <Route path="/dashboard/chairman/library/overdue" element={<LibReservationsOverdueFinesPage mode="overdue" />} />
+            <Route path="/dashboard/chairman/library/fines" element={<LibReservationsOverdueFinesPage mode="fines" />} />
+            <Route path="/dashboard/chairman/library/fine-collection" element={<LibReservationsOverdueFinesPage mode="fine-collection" />} />
+            <Route path="/dashboard/chairman/library/waivers" element={<LibReservationsOverdueFinesPage mode="waivers" />} />
+            <Route path="/dashboard/chairman/library/lost" element={<LibInventoryCopiesPage mode="lost" />} />
+            <Route path="/dashboard/chairman/library/damaged" element={<LibInventoryCopiesPage mode="damaged" />} />
+            <Route path="/dashboard/chairman/library/student-accounts" element={<LibMembersDigitalAttendancePage mode="student-accounts" />} />
+            <Route path="/dashboard/chairman/library/faculty-accounts" element={<LibMembersDigitalAttendancePage mode="faculty-accounts" />} />
+            <Route path="/dashboard/chairman/library/membership" element={<LibMembersDigitalAttendancePage mode="membership" />} />
+            <Route path="/dashboard/chairman/library/policies" element={<LibMembersDigitalAttendancePage mode="policies" />} />
+            <Route path="/dashboard/chairman/library/digital-library" element={<LibMembersDigitalAttendancePage mode="digital-library" />} />
+            <Route path="/dashboard/chairman/library/ebooks" element={<LibMembersDigitalAttendancePage mode="ebooks" />} />
+            <Route path="/dashboard/chairman/library/reference-materials" element={<LibMembersDigitalAttendancePage mode="reference-materials" />} />
+            <Route path="/dashboard/chairman/library/attendance" element={<LibMembersDigitalAttendancePage mode="attendance" />} />
+            <Route path="/dashboard/chairman/library/reading-room" element={<LibMembersDigitalAttendancePage mode="reading-room" />} />
+            <Route path="/dashboard/chairman/library/reports" element={<LibOverviewSettingsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/library/settings" element={<LibOverviewSettingsPage mode="settings" />} />
+
+            {/* 12C. Transport Management (32 Modules) */}
+            <Route path="/dashboard/chairman/transport/overview" element={<TransOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/transport/settings" element={<TransOverviewSettingsPage mode="settings" />} />
+            <Route path="/dashboard/chairman/transport/vehicles" element={<TransVehiclesDocsPage mode="vehicles" />} />
+            <Route path="/dashboard/chairman/transport/add-vehicle" element={<TransVehiclesDocsPage mode="add-vehicle" />} />
+            <Route path="/dashboard/chairman/transport/categories" element={<TransVehiclesDocsPage mode="categories" />} />
+            <Route path="/dashboard/chairman/transport/documents" element={<TransVehiclesDocsPage mode="documents" />} />
+            <Route path="/dashboard/chairman/transport/fitness" element={<TransVehiclesDocsPage mode="fitness" />} />
+            <Route path="/dashboard/chairman/transport/drivers" element={<TransDriversStaffRoutesPage mode="drivers" />} />
+            <Route path="/dashboard/chairman/transport/add-driver" element={<TransDriversStaffRoutesPage mode="add-driver" />} />
+            <Route path="/dashboard/chairman/transport/conductors" element={<TransDriversStaffRoutesPage mode="conductors" />} />
+            <Route path="/dashboard/chairman/transport/staff" element={<TransDriversStaffRoutesPage mode="staff" />} />
+            <Route path="/dashboard/chairman/transport/routes" element={<TransDriversStaffRoutesPage mode="routes" />} />
+            <Route path="/dashboard/chairman/transport/create-route" element={<TransDriversStaffRoutesPage mode="create-route" />} />
+            <Route path="/dashboard/chairman/transport/stops" element={<TransDriversStaffRoutesPage mode="stops" />} />
+            <Route path="/dashboard/chairman/transport/pickup-points" element={<TransDriversStaffRoutesPage mode="pickup-points" />} />
+            <Route path="/dashboard/chairman/transport/route-assignments" element={<TransDriversStaffRoutesPage mode="route-assignments" />} />
+            <Route path="/dashboard/chairman/transport/applications" element={<TransAppsCapacityFeesPage mode="applications" />} />
+            <Route path="/dashboard/chairman/transport/approve" element={<TransAppsCapacityFeesPage mode="approve" />} />
+            <Route path="/dashboard/chairman/transport/student-assignments" element={<TransAppsCapacityFeesPage mode="student-assignments" />} />
+            <Route path="/dashboard/chairman/transport/faculty-assignments" element={<TransAppsCapacityFeesPage mode="faculty-assignments" />} />
+            <Route path="/dashboard/chairman/transport/capacity" element={<TransAppsCapacityFeesPage mode="capacity" />} />
+            <Route path="/dashboard/chairman/transport/fees" element={<TransAppsCapacityFeesPage mode="fees" />} />
+            <Route path="/dashboard/chairman/transport/fee-collection" element={<TransAppsCapacityFeesPage mode="fee-collection" />} />
+            <Route path="/dashboard/chairman/transport/attendance" element={<TransTripsMaintFuelComplaintsPage mode="attendance" />} />
+            <Route path="/dashboard/chairman/transport/trips" element={<TransTripsMaintFuelComplaintsPage mode="trips" />} />
+            <Route path="/dashboard/chairman/transport/maintenance" element={<TransTripsMaintFuelComplaintsPage mode="maintenance" />} />
+            <Route path="/dashboard/chairman/transport/fuel" element={<TransTripsMaintFuelComplaintsPage mode="fuel" />} />
+            <Route path="/dashboard/chairman/transport/expenses" element={<TransTripsMaintFuelComplaintsPage mode="expenses" />} />
+            <Route path="/dashboard/chairman/transport/complaints" element={<TransTripsMaintFuelComplaintsPage mode="complaints" />} />
+            <Route path="/dashboard/chairman/transport/notifications" element={<TransOverviewSettingsPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/transport/reports" element={<TransOverviewSettingsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/transport/activity" element={<TransOverviewSettingsPage mode="activity" />} />
+
+            {/* 12B. Hostel & Accommodation Management (38 Modules) */}
+            <Route path="/dashboard/chairman/hostel/overview" element={<HostelOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/hostel/settings" element={<HostelOverviewSettingsPage mode="settings" />} />
+            <Route path="/dashboard/chairman/hostel/buildings" element={<HostelInfraRoomsBedsPage mode="buildings" />} />
+            <Route path="/dashboard/chairman/hostel/add-hostel" element={<HostelInfraRoomsBedsPage mode="add-hostel" />} />
+            <Route path="/dashboard/chairman/hostel/blocks" element={<HostelInfraRoomsBedsPage mode="blocks" />} />
+            <Route path="/dashboard/chairman/hostel/floors" element={<HostelInfraRoomsBedsPage mode="floors" />} />
+            <Route path="/dashboard/chairman/hostel/rooms" element={<HostelInfraRoomsBedsPage mode="rooms" />} />
+            <Route path="/dashboard/chairman/hostel/add-room" element={<HostelInfraRoomsBedsPage mode="add-room" />} />
+            <Route path="/dashboard/chairman/hostel/beds" element={<HostelInfraRoomsBedsPage mode="beds" />} />
+            <Route path="/dashboard/chairman/hostel/availability" element={<HostelInfraRoomsBedsPage mode="availability" />} />
+            <Route path="/dashboard/chairman/hostel/capacity" element={<HostelInfraRoomsBedsPage mode="capacity" />} />
+            <Route path="/dashboard/chairman/hostel/applications" element={<HostelAppsAllocTransferVacatePage mode="applications" />} />
+            <Route path="/dashboard/chairman/hostel/approve" element={<HostelAppsAllocTransferVacatePage mode="approve" />} />
+            <Route path="/dashboard/chairman/hostel/allocations" element={<HostelAppsAllocTransferVacatePage mode="allocations" />} />
+            <Route path="/dashboard/chairman/hostel/profiles" element={<HostelAppsAllocTransferVacatePage mode="profiles" />} />
+            <Route path="/dashboard/chairman/hostel/transfers" element={<HostelAppsAllocTransferVacatePage mode="transfers" />} />
+            <Route path="/dashboard/chairman/hostel/vacating" element={<HostelAppsAllocTransferVacatePage mode="vacating" />} />
+            <Route path="/dashboard/chairman/hostel/wardens" element={<HostelStaffAttOutpassVisitorPage mode="wardens" />} />
+            <Route path="/dashboard/chairman/hostel/staff" element={<HostelStaffAttOutpassVisitorPage mode="staff" />} />
+            <Route path="/dashboard/chairman/hostel/attendance" element={<HostelStaffAttOutpassVisitorPage mode="attendance" />} />
+            <Route path="/dashboard/chairman/hostel/leaves-outpass" element={<HostelStaffAttOutpassVisitorPage mode="leaves-outpass" />} />
+            <Route path="/dashboard/chairman/hostel/parent-consent" element={<HostelStaffAttOutpassVisitorPage mode="parent-consent" />} />
+            <Route path="/dashboard/chairman/hostel/visitors" element={<HostelStaffAttOutpassVisitorPage mode="visitors" />} />
+            <Route path="/dashboard/chairman/hostel/visitor-gate" element={<HostelStaffAttOutpassVisitorPage mode="visitor-gate" />} />
+            <Route path="/dashboard/chairman/hostel/mess" element={<HostelMessFeesSafetyPage mode="mess" />} />
+            <Route path="/dashboard/chairman/hostel/mess-menu" element={<HostelMessFeesSafetyPage mode="mess-menu" />} />
+            <Route path="/dashboard/chairman/hostel/mess-attendance" element={<HostelMessFeesSafetyPage mode="mess-attendance" />} />
+            <Route path="/dashboard/chairman/hostel/mess-feedback" element={<HostelMessFeesSafetyPage mode="mess-feedback" />} />
+            <Route path="/dashboard/chairman/hostel/fees" element={<HostelMessFeesSafetyPage mode="fees" />} />
+            <Route path="/dashboard/chairman/hostel/fee-collection" element={<HostelMessFeesSafetyPage mode="fee-collection" />} />
+            <Route path="/dashboard/chairman/hostel/expenses" element={<HostelMessFeesSafetyPage mode="expenses" />} />
+            <Route path="/dashboard/chairman/hostel/maintenance" element={<HostelMessFeesSafetyPage mode="maintenance" />} />
+            <Route path="/dashboard/chairman/hostel/complaints" element={<HostelMessFeesSafetyPage mode="complaints" />} />
+            <Route path="/dashboard/chairman/hostel/discipline" element={<HostelMessFeesSafetyPage mode="discipline" />} />
+            <Route path="/dashboard/chairman/hostel/safety" element={<HostelMessFeesSafetyPage mode="safety" />} />
+            <Route path="/dashboard/chairman/hostel/notifications" element={<HostelOverviewSettingsPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/hostel/reports" element={<HostelOverviewSettingsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/hostel/activity" element={<HostelOverviewSettingsPage mode="activity" />} />
+
+            {/* 12C. Inventory & Asset Management (42 Modules) */}
+            <Route path="/dashboard/chairman/inventory/overview" element={<InvOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/inventory/settings" element={<InvOverviewSettingsPage mode="settings" />} />
+            <Route path="/dashboard/chairman/inventory/categories" element={<InvCategoriesLocationsAssetsPage mode="categories" />} />
+            <Route path="/dashboard/chairman/inventory/subcategories" element={<InvCategoriesLocationsAssetsPage mode="subcategories" />} />
+            <Route path="/dashboard/chairman/inventory/asset-register" element={<InvCategoriesLocationsAssetsPage mode="asset-register" />} />
+            <Route path="/dashboard/chairman/inventory/add-asset" element={<InvCategoriesLocationsAssetsPage mode="add-asset" />} />
+            <Route path="/dashboard/chairman/inventory/asset-details" element={<InvCategoriesLocationsAssetsPage mode="asset-details" />} />
+            <Route path="/dashboard/chairman/inventory/locations" element={<InvCategoriesLocationsAssetsPage mode="locations" />} />
+            <Route path="/dashboard/chairman/inventory/dept-allocation" element={<InvCategoriesLocationsAssetsPage mode="dept-allocation" />} />
+            <Route path="/dashboard/chairman/inventory/stock" element={<InvStockMovementsQrPage mode="stock" />} />
+            <Route path="/dashboard/chairman/inventory/add-stock" element={<InvStockMovementsQrPage mode="add-stock" />} />
+            <Route path="/dashboard/chairman/inventory/stock-receipts" element={<InvStockMovementsQrPage mode="stock-receipts" />} />
+            <Route path="/dashboard/chairman/inventory/stock-issues" element={<InvStockMovementsQrPage mode="stock-issues" />} />
+            <Route path="/dashboard/chairman/inventory/stock-returns" element={<InvStockMovementsQrPage mode="stock-returns" />} />
+            <Route path="/dashboard/chairman/inventory/stock-transfers" element={<InvStockMovementsQrPage mode="stock-transfers" />} />
+            <Route path="/dashboard/chairman/inventory/assignments" element={<InvStockMovementsQrPage mode="assignments" />} />
+            <Route path="/dashboard/chairman/inventory/returns" element={<InvStockMovementsQrPage mode="returns" />} />
+            <Route path="/dashboard/chairman/inventory/qr-barcodes" element={<InvStockMovementsQrPage mode="qr-barcodes" />} />
+            <Route path="/dashboard/chairman/inventory/labels" element={<InvStockMovementsQrPage mode="labels" />} />
+            <Route path="/dashboard/chairman/inventory/purchase-requests" element={<InvProcurementVendorsInvoicesPage mode="purchase-requests" />} />
+            <Route path="/dashboard/chairman/inventory/purchase-approval" element={<InvProcurementVendorsInvoicesPage mode="purchase-approval" />} />
+            <Route path="/dashboard/chairman/inventory/purchase-orders" element={<InvProcurementVendorsInvoicesPage mode="purchase-orders" />} />
+            <Route path="/dashboard/chairman/inventory/vendors" element={<InvProcurementVendorsInvoicesPage mode="vendors" />} />
+            <Route path="/dashboard/chairman/inventory/goods-receipts" element={<InvProcurementVendorsInvoicesPage mode="goods-receipts" />} />
+            <Route path="/dashboard/chairman/inventory/invoices" element={<InvProcurementVendorsInvoicesPage mode="invoices" />} />
+            <Route path="/dashboard/chairman/inventory/warranty" element={<InvMaintOpsSpecializedPage mode="warranty" />} />
+            <Route path="/dashboard/chairman/inventory/maintenance" element={<InvMaintOpsSpecializedPage mode="maintenance" />} />
+            <Route path="/dashboard/chairman/inventory/repairs" element={<InvMaintOpsSpecializedPage mode="repairs" />} />
+            <Route path="/dashboard/chairman/inventory/damaged" element={<InvMaintOpsSpecializedPage mode="damaged" />} />
+            <Route path="/dashboard/chairman/inventory/lost" element={<InvMaintOpsSpecializedPage mode="lost" />} />
+            <Route path="/dashboard/chairman/inventory/disposal" element={<InvMaintOpsSpecializedPage mode="disposal" />} />
+            <Route path="/dashboard/chairman/inventory/audits" element={<InvMaintOpsSpecializedPage mode="audits" />} />
+            <Route path="/dashboard/chairman/inventory/consumables" element={<InvMaintOpsSpecializedPage mode="consumables" />} />
+            <Route path="/dashboard/chairman/inventory/lab-equipment" element={<InvMaintOpsSpecializedPage mode="lab-equipment" />} />
+            <Route path="/dashboard/chairman/inventory/it-assets" element={<InvMaintOpsSpecializedPage mode="it-assets" />} />
+            <Route path="/dashboard/chairman/inventory/furniture" element={<InvMaintOpsSpecializedPage mode="furniture" />} />
+            <Route path="/dashboard/chairman/inventory/sports" element={<InvMaintOpsSpecializedPage mode="sports" />} />
+            <Route path="/dashboard/chairman/inventory/hostel-assets" element={<InvMaintOpsSpecializedPage mode="hostel-assets" />} />
+            <Route path="/dashboard/chairman/inventory/library-assets" element={<InvMaintOpsSpecializedPage mode="library-assets" />} />
+            <Route path="/dashboard/chairman/inventory/notifications" element={<InvOverviewSettingsPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/inventory/reports" element={<InvOverviewSettingsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/inventory/activity" element={<InvOverviewSettingsPage mode="activity" />} />
+
+            {/* 12D. Human Resources & Staff Administration (43 Modules) */}
+            <Route path="/dashboard/chairman/hr/overview" element={<HrOverviewSettingsReportsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/hr/settings" element={<HrOverviewSettingsReportsPage mode="settings" />} />
+            <Route path="/dashboard/chairman/hr/directory" element={<HrDirectoryProfilesOrgPage mode="directory" />} />
+            <Route path="/dashboard/chairman/hr/add-employee" element={<HrDirectoryProfilesOrgPage mode="add-employee" />} />
+            <Route path="/dashboard/chairman/hr/profiles" element={<HrDirectoryProfilesOrgPage mode="profiles" />} />
+            <Route path="/dashboard/chairman/hr/categories" element={<HrDirectoryProfilesOrgPage mode="categories" />} />
+            <Route path="/dashboard/chairman/hr/departments" element={<HrDirectoryProfilesOrgPage mode="departments" />} />
+            <Route path="/dashboard/chairman/hr/designations" element={<HrDirectoryProfilesOrgPage mode="designations" />} />
+            <Route path="/dashboard/chairman/hr/branch-assignments" element={<HrDirectoryProfilesOrgPage mode="branch-assignments" />} />
+            <Route path="/dashboard/chairman/hr/department-assignments" element={<HrDirectoryProfilesOrgPage mode="department-assignments" />} />
+            <Route path="/dashboard/chairman/hr/recruitment" element={<HrRecruitmentOnboardingContractsPage mode="recruitment" />} />
+            <Route path="/dashboard/chairman/hr/vacancies" element={<HrRecruitmentOnboardingContractsPage mode="vacancies" />} />
+            <Route path="/dashboard/chairman/hr/applications" element={<HrRecruitmentOnboardingContractsPage mode="applications" />} />
+            <Route path="/dashboard/chairman/hr/shortlisting" element={<HrRecruitmentOnboardingContractsPage mode="shortlisting" />} />
+            <Route path="/dashboard/chairman/hr/interviews" element={<HrRecruitmentOnboardingContractsPage mode="interviews" />} />
+            <Route path="/dashboard/chairman/hr/selection" element={<HrRecruitmentOnboardingContractsPage mode="selection" />} />
+            <Route path="/dashboard/chairman/hr/onboarding" element={<HrRecruitmentOnboardingContractsPage mode="onboarding" />} />
+            <Route path="/dashboard/chairman/hr/contracts" element={<HrRecruitmentOnboardingContractsPage mode="contracts" />} />
+            <Route path="/dashboard/chairman/hr/documents" element={<HrDocsAccountsTransfersSalaryPage mode="documents" />} />
+            <Route path="/dashboard/chairman/hr/qualifications" element={<HrDocsAccountsTransfersSalaryPage mode="qualifications" />} />
+            <Route path="/dashboard/chairman/hr/verification" element={<HrDocsAccountsTransfersSalaryPage mode="verification" />} />
+            <Route path="/dashboard/chairman/hr/accounts" element={<HrDocsAccountsTransfersSalaryPage mode="accounts" />} />
+            <Route path="/dashboard/chairman/hr/status" element={<HrDocsAccountsTransfersSalaryPage mode="status" />} />
+            <Route path="/dashboard/chairman/hr/transfers" element={<HrDocsAccountsTransfersSalaryPage mode="transfers" />} />
+            <Route path="/dashboard/chairman/hr/promotions" element={<HrDocsAccountsTransfersSalaryPage mode="promotions" />} />
+            <Route path="/dashboard/chairman/hr/salary-structure" element={<HrDocsAccountsTransfersSalaryPage mode="salary-structure" />} />
+            <Route path="/dashboard/chairman/hr/payroll" element={<HrDocsAccountsTransfersSalaryPage mode="payroll" />} />
+            <Route path="/dashboard/chairman/hr/salary-revisions" element={<HrDocsAccountsTransfersSalaryPage mode="salary-revisions" />} />
+            <Route path="/dashboard/chairman/hr/attendance" element={<HrAttLeaveWorkPerfExitPage mode="attendance" />} />
+            <Route path="/dashboard/chairman/hr/leave" element={<HrAttLeaveWorkPerfExitPage mode="leave" />} />
+            <Route path="/dashboard/chairman/hr/workload" element={<HrAttLeaveWorkPerfExitPage mode="workload" />} />
+            <Route path="/dashboard/chairman/hr/performance" element={<HrAttLeaveWorkPerfExitPage mode="performance" />} />
+            <Route path="/dashboard/chairman/hr/training" element={<HrAttLeaveWorkPerfExitPage mode="training" />} />
+            <Route path="/dashboard/chairman/hr/grievances" element={<HrAttLeaveWorkPerfExitPage mode="grievances" />} />
+            <Route path="/dashboard/chairman/hr/discipline" element={<HrAttLeaveWorkPerfExitPage mode="discipline" />} />
+            <Route path="/dashboard/chairman/hr/benefits" element={<HrAttLeaveWorkPerfExitPage mode="benefits" />} />
+            <Route path="/dashboard/chairman/hr/resignation" element={<HrAttLeaveWorkPerfExitPage mode="resignation" />} />
+            <Route path="/dashboard/chairman/hr/retirement" element={<HrAttLeaveWorkPerfExitPage mode="retirement" />} />
+            <Route path="/dashboard/chairman/hr/termination" element={<HrAttLeaveWorkPerfExitPage mode="termination" />} />
+            <Route path="/dashboard/chairman/hr/clearance" element={<HrAttLeaveWorkPerfExitPage mode="clearance" />} />
+            <Route path="/dashboard/chairman/hr/reports" element={<HrOverviewSettingsReportsPage mode="reports" />} />
+            <Route path="/dashboard/chairman/hr/notifications" element={<HrOverviewSettingsReportsPage mode="notifications" />} />
+            <Route path="/dashboard/chairman/hr/activity" element={<HrOverviewSettingsReportsPage mode="activity" />} />
 
             {/* 13. College Publications */}
             <Route path="/dashboard/chairman/publications/toppers" element={<ChairmanPublicationsCentre mode="toppers" />} />
@@ -279,19 +926,31 @@ export const AppRouter = () => {
           <Route element={<DashboardLayout role="principal" />}>
             <Route path="/dashboard" element={<PrincipalDashboard />} />
             <Route path="/dashboard/principal" element={<PrincipalDashboard />} />
-            <Route path="/dashboard/principal/attendance" element={<AttendanceManagementPage portalMode="principal" defaultTab="daily-overview" />} />
-            <Route path="/dashboard/principal/marks" element={<MarksManagementPage portalMode="principal" defaultTab="analytics" />} />
-            <Route path="/dashboard/principal/fees" element={<FeeManagementPage />} />
+            <Route path="/dashboard/principal/attendance" element={<AttendanceDashboardStudentsPage mode="overview" />} />
+            <Route path="/dashboard/principal/leaves" element={<LeaveRequestsApprovalsPage mode="approvals" />} />
+            <Route path="/dashboard/principal/classroom" element={<ClassroomDashboardClassesPage mode="overview" />} />
+            <Route path="/dashboard/principal/events" element={<EventsDashboardPlannerPage mode="overview" />} />
+            <Route path="/dashboard/principal/library" element={<LibOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/principal/transport" element={<TransOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/principal/hostel" element={<HostelOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/principal/inventory" element={<InvOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/principal/hr" element={<HrOverviewSettingsReportsPage mode="overview" />} />
+            <Route path="/dashboard/principal/marks" element={<ExamResultsAnalyticsGovPage mode="calculation" />} />
+            <Route path="/dashboard/principal/fees" element={<FeeAgreementsInstallmentsPage mode="agreements" />} />
+            <Route path="/dashboard/principal/fees/agreements" element={<FeeAgreementsInstallmentsPage mode="agreements" />} />
+            <Route path="/dashboard/principal/fees/structures" element={<FeeOverviewStructuresPage mode="structures" />} />
             <Route path="/dashboard/principal/branches" element={<AcademicManagementPage defaultTab="explorer" />} />
             <Route path="/dashboard/principal/faculty" element={<SuperAdminDashboard defaultTab="registrations" />} />
             <Route path="/dashboard/principal/students" element={<StudentManagementPage defaultTab="directory" />} />
             <Route path="/dashboard/principal/admissions" element={<SuperAdminDashboard defaultTab="admissions" />} />
-            <Route path="/dashboard/principal/complaints" element={<PortalExtrasPage mode="principal-complaints" />} />
-            <Route path="/dashboard/principal/announcements" element={<SuperAdminDashboard defaultTab="publications" />} />
+            <Route path="/dashboard/principal/complaints" element={<CommComplaintsFeedbackPage mode="complaints" />} />
+            <Route path="/dashboard/principal/communication" element={<CommOverviewMessagingPage mode="messaging" />} />
+            <Route path="/dashboard/principal/announcements" element={<CommCircularsNoticesPage mode="announcements" />} />
             <Route path="/dashboard/principal/reviews" element={<SuperAdminDashboard defaultTab="reviews" />} />
             <Route path="/dashboard/principal/settings" element={<SuperAdminDashboard defaultTab="settings" />} />
-            <Route path="/dashboard/principal/timetables" element={<TimetableManagementPage />} />
+            <Route path="/dashboard/principal/timetables" element={<TimetableDashboardGridPage mode="overview" />} />
             <Route path="/dashboard/principal/documents" element={<AcademicDocumentsPage />} />
+            <Route path="/dashboard/principal/expenses" element={<ExpenseRequestsApprovalsPage mode="create" />} />
             <Route path="/dashboard/principal/*" element={<SuperAdminDashboard />} />
           </Route>
 
@@ -301,24 +960,30 @@ export const AppRouter = () => {
             <Route path="/dashboard/student/profile" element={<PortalProfileSettingsPage portalMode="student" initialSection="profile" />} />
             <Route path="/dashboard/student/documents" element={<PortalProfileSettingsPage portalMode="student" initialSection="documents" />} />
             <Route path="/dashboard/student/settings" element={<PortalProfileSettingsPage portalMode="student" initialSection="settings" />} />
-            <Route path="/dashboard/student/attendance" element={<AttendanceManagementPage portalMode="student" defaultTab="student-portal" />} />
-            <Route path="/dashboard/student/marks" element={<MarksManagementPage portalMode="student" defaultTab="student-results" />} />
-            <Route path="/dashboard/student/exams" element={<ExaminationManagementPage portalMode="student" defaultTab="exam-timetables" />} />
-            <Route path="/dashboard/student/fees" element={<ParentFeePortal />} />
-            <Route path="/student/fees" element={<ParentFeePortal />} />
+            <Route path="/dashboard/student/attendance" element={<PortalAttendanceViewer roleMode="student" />} />
+            <Route path="/dashboard/student/leaves" element={<PortalLeaveWorkspace roleMode="student" />} />
+            <Route path="/dashboard/student/marks" element={<PortalResultsViewer roleMode="student" defaultSection="results" />} />
+            <Route path="/dashboard/student/exams" element={<PortalResultsViewer roleMode="student" defaultSection="exams" />} />
+            <Route path="/dashboard/student/fees" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/student/fees" element={<PortalFeePaymentViewer roleMode="student" />} />
             <Route path="/student/learning-portal" element={<StudentLearningPortal defaultTab="timetable" />} />
-            <Route path="/dashboard/student/timetable" element={<StudentLearningPortal defaultTab="timetable" />} />
-            <Route path="/student/timetable" element={<StudentLearningPortal defaultTab="timetable" />} />
-            <Route path="/dashboard/student/homework" element={<StudentLearningPortal defaultTab="homework" />} />
-            <Route path="/student/homework" element={<StudentLearningPortal defaultTab="homework" />} />
+            <Route path="/dashboard/student/timetable" element={<PortalTimetableViewer roleMode="student" />} />
+            <Route path="/student/timetable" element={<PortalTimetableViewer roleMode="student" />} />
+            <Route path="/dashboard/student/homework" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/student/homework" element={<PortalDigitalClassroom roleMode="student" />} />
             <Route path="/dashboard/student/answersheets" element={<StudentLearningPortal defaultTab="answersheets" />} />
             <Route path="/student/answer-sheets" element={<StudentLearningPortal defaultTab="answersheets" />} />
-            <Route path="/dashboard/student/questionpapers" element={<StudentLearningPortal defaultTab="questionpapers" />} />
-            <Route path="/dashboard/student/materials" element={<StudentLearningPortal defaultTab="materials" />} />
-            <Route path="/dashboard/student/library" element={<LibraryManagementPage defaultPerspective="student" />} />
-            <Route path="/student/library" element={<LibraryManagementPage defaultPerspective="student" />} />
-            <Route path="/dashboard/student/announcements" element={<PortalExtrasPage mode="parent-announcements" />} />
-            <Route path="/dashboard/student/complaints" element={<PortalExtrasPage mode="student-complaints" />} />
+            <Route path="/dashboard/student/questionpapers" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/materials" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/library" element={<PortalLibraryWorkspace role="student" />} />
+            <Route path="/student/library" element={<PortalLibraryWorkspace role="student" />} />
+            <Route path="/dashboard/student/transport" element={<PortalTransportWorkspace role="student" />} />
+            <Route path="/dashboard/student/hostel" element={<PortalHostelWorkspace role="student" />} />
+            <Route path="/dashboard/student/inventory" element={<PortalInventoryWorkspace role="student" />} />
+            <Route path="/dashboard/student/communication" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="messages" />} />
+            <Route path="/dashboard/student/events" element={<PortalEventsWorkspace roleMode="student" />} />
+            <Route path="/dashboard/student/announcements" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="notices" />} />
+            <Route path="/dashboard/student/complaints" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="complaints" />} />
             <Route path="/dashboard/student/*" element={<StudentDashboard />} />
           </Route>
 
@@ -326,19 +991,26 @@ export const AppRouter = () => {
           <Route element={<DashboardLayout role="faculty" />}>
             <Route path="/dashboard/faculty" element={<FacultyDashboard />} />
             <Route path="/dashboard/faculty/profile" element={<PortalProfileSettingsPage portalMode="faculty" initialSection="profile" />} />
-            <Route path="/dashboard/faculty/attendance" element={<AttendanceManagementPage portalMode="faculty" defaultTab="faculty-entry" />} />
-            <Route path="/dashboard/faculty/marks" element={<MarksManagementPage portalMode="faculty" defaultTab="faculty-entry" />} />
-            <Route path="/dashboard/faculty/exams" element={<ExaminationManagementPage portalMode="faculty" defaultTab="invigilators" />} />
-            <Route path="/dashboard/faculty/timetable" element={<TimetableManagementPage defaultTab="grid" />} />
-            <Route path="/faculty/timetable" element={<TimetableManagementPage defaultTab="grid" />} />
-            <Route path="/dashboard/faculty/homework" element={<FacultyHomeworkPage />} />
-            <Route path="/faculty/homework" element={<FacultyHomeworkPage />} />
+            <Route path="/dashboard/faculty/attendance" element={<AttendanceMarkingWorkspacesPage mode="period-wise" />} />
+            <Route path="/dashboard/faculty/leaves" element={<PortalLeaveWorkspace roleMode="faculty" />} />
+            <Route path="/dashboard/faculty/marks" element={<ExamMarksEntryWorkflowPage mode="marks-entry" />} />
+            <Route path="/dashboard/faculty/exams" element={<ExamDashboardPlanningPage mode="exam-timetable" />} />
+            <Route path="/dashboard/faculty/timetable" element={<PortalTimetableViewer roleMode="faculty" />} />
+            <Route path="/faculty/timetable" element={<PortalTimetableViewer roleMode="faculty" />} />
+            <Route path="/dashboard/faculty/homework" element={<ClassroomWorkAssignmentsPage mode="homework" />} />
+            <Route path="/faculty/homework" element={<ClassroomWorkAssignmentsPage mode="homework" />} />
             <Route path="/dashboard/faculty/performance" element={<PortalExtrasPage mode="faculty-performance" />} />
-            <Route path="/dashboard/faculty/announcements" element={<PortalExtrasPage mode="faculty-announcements" />} />
-            <Route path="/dashboard/faculty/materials" element={<AcademicDocumentsPage defaultTab="materials" />} />
+            <Route path="/dashboard/faculty/communication" element={<PortalCommunicationWorkspace roleMode="faculty" defaultTab="messages" />} />
+            <Route path="/dashboard/faculty/events" element={<PortalEventsWorkspace roleMode="faculty" />} />
+            <Route path="/dashboard/faculty/announcements" element={<CommCircularsNoticesPage mode="class-announcements" />} />
+            <Route path="/dashboard/faculty/materials" element={<ClassroomMaterialsMediaPage mode="materials" />} />
             <Route path="/faculty/documents" element={<AcademicDocumentsPage defaultTab="answer-sheets" />} />
-            <Route path="/dashboard/faculty/library" element={<LibraryManagementPage defaultPerspective="faculty" />} />
-            <Route path="/faculty/library" element={<LibraryManagementPage defaultPerspective="faculty" />} />
+            <Route path="/dashboard/faculty/library" element={<PortalLibraryWorkspace role="faculty" />} />
+            <Route path="/faculty/library" element={<PortalLibraryWorkspace role="faculty" />} />
+            <Route path="/dashboard/faculty/transport" element={<PortalTransportWorkspace role="faculty" />} />
+            <Route path="/dashboard/faculty/inventory" element={<PortalInventoryWorkspace role="faculty" />} />
+            <Route path="/dashboard/faculty/hr" element={<PortalHrWorkspace role="faculty" />} />
+            <Route path="/dashboard/faculty/expenses" element={<ExpenseRequestsApprovalsPage mode="reimbursements" />} />
             <Route path="/dashboard/faculty/*" element={<FacultyDashboard />} />
           </Route>
 
@@ -348,32 +1020,155 @@ export const AppRouter = () => {
             <Route path="/dashboard/parent/profile" element={<PortalProfileSettingsPage portalMode="parent" initialSection="profile" />} />
             <Route path="/dashboard/parent/documents" element={<PortalProfileSettingsPage portalMode="parent" initialSection="documents" />} />
             <Route path="/dashboard/parent/settings" element={<PortalProfileSettingsPage portalMode="parent" initialSection="settings" />} />
-            <Route path="/dashboard/parent/attendance" element={<AttendanceManagementPage portalMode="parent" defaultTab="student-portal" />} />
-            <Route path="/dashboard/parent/marks" element={<MarksManagementPage portalMode="parent" defaultTab="student-results" />} />
-            <Route path="/dashboard/parent/timetable" element={<StudentLearningPortal defaultTab="timetable" />} />
-            <Route path="/dashboard/parent/fees" element={<ParentFeePortal />} />
-            <Route path="/parent/fees" element={<ParentFeePortal />} />
-            <Route path="/dashboard/parent/remarks" element={<PortalExtrasPage mode="parent-remarks" />} />
-            <Route path="/dashboard/parent/announcements" element={<PortalExtrasPage mode="parent-announcements" />} />
-            <Route path="/dashboard/parent/complaints" element={<PortalExtrasPage mode="parent-complaints" />} />
+            <Route path="/dashboard/parent/attendance" element={<PortalAttendanceViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/leaves" element={<PortalLeaveWorkspace roleMode="parent" />} />
+            <Route path="/dashboard/parent/learning" element={<PortalDigitalClassroom roleMode="parent" />} />
+            <Route path="/dashboard/parent/marks" element={<PortalResultsViewer roleMode="parent" defaultSection="results" />} />
+            <Route path="/dashboard/parent/exams" element={<PortalResultsViewer roleMode="parent" defaultSection="exams" />} />
+            <Route path="/dashboard/parent/timetable" element={<PortalTimetableViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/fees" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/parent/fees" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/communication" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="messages" />} />
+            <Route path="/dashboard/parent/events" element={<PortalEventsWorkspace roleMode="parent" />} />
+            <Route path="/dashboard/parent/library" element={<PortalLibraryWorkspace role="parent" />} />
+            <Route path="/dashboard/parent/transport" element={<PortalTransportWorkspace role="parent" />} />
+            <Route path="/dashboard/parent/hostel" element={<PortalHostelWorkspace role="parent" />} />
+            <Route path="/dashboard/parent/remarks" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="meetings" />} />
+            <Route path="/dashboard/parent/announcements" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="notices" />} />
+            <Route path="/dashboard/parent/complaints" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="complaints" />} />
             <Route path="/dashboard/parent/*" element={<ParentDashboard />} />
           </Route>
 
           {/* Accountant Portal (Treasury & Daily Ledgers) */}
           <Route element={<DashboardLayout role="accountant" />}>
-            <Route path="/accountant" element={<AccountantDashboard />} />
-            <Route path="/accountant/dashboard" element={<AccountantDashboard />} />
-            <Route path="/accountant/fees" element={<AccountantDashboard />} />
-            <Route path="/dashboard/accountant" element={<AccountantDashboard defaultTab="verification" />} />
-            <Route path="/dashboard/accountant/verification" element={<AccountantDashboard defaultTab="verification" />} />
+            <Route path="/accountant" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
+            <Route path="/accountant/dashboard" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
+            <Route path="/accountant/fees" element={<FeePaymentsCashTreasuryPage mode="outstanding" />} />
+            <Route path="/dashboard/accountant" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
+            <Route path="/dashboard/accountant/collect" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
+            <Route path="/dashboard/accountant/register" element={<FeePaymentsCashTreasuryPage mode="cash-register" />} />
+            <Route path="/dashboard/accountant/dues" element={<FeePaymentsCashTreasuryPage mode="outstanding" />} />
+            <Route path="/dashboard/accountant/verification" element={<FeePaymentsCashTreasuryPage mode="verification" />} />
+            <Route path="/dashboard/accountant/receipts" element={<FeePaymentsCashTreasuryPage mode="receipts" />} />
+            <Route path="/dashboard/accountant/reconciliation" element={<FeeAdjustmentsGovReportsPage mode="reconciliation" />} />
+            <Route path="/dashboard/accountant/reports" element={<FeeAdjustmentsGovReportsPage mode="accountant-reports" />} />
+            <Route path="/dashboard/accountant/expenses" element={<ExpenseVendorsProcurementPage mode="processing" />} />
+            <Route path="/dashboard/accountant/expenses/cash" element={<ExpenseVendorsProcurementPage mode="cash-expenses" />} />
+            <Route path="/dashboard/accountant/library-fines" element={<PortalLibraryWorkspace role="accountant" />} />
+            <Route path="/dashboard/accountant/transport-fees" element={<PortalTransportWorkspace role="accountant" />} />
+            <Route path="/dashboard/accountant/inventory-invoices" element={<PortalInventoryWorkspace role="accountant" />} />
+            <Route path="/dashboard/accountant/hr-payroll" element={<HrDocsAccountsTransfersSalaryPage mode="payroll" />} />
+            <Route path="/dashboard/accountant/communication" element={<PortalCommunicationWorkspace roleMode="accountant" defaultTab="messages" />} />
             <Route path="/dashboard/accountant/settings" element={<PortalProfileSettingsPage portalMode="accountant" initialSection="settings" />} />
-            <Route path="/dashboard/accountant/*" element={<AccountantDashboard />} />
-            <Route path="/accountant/*" element={<AccountantDashboard />} />
+            <Route path="/dashboard/accountant/*" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
+            <Route path="/accountant/*" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
           </Route>
 
           <Route element={<DashboardLayout role="librarian" />}>
-            <Route path="/dashboard/librarian" element={<LibraryManagementPage />} />
-            <Route path="/dashboard/librarian/*" element={<LibraryManagementPage />} />
+            <Route path="/dashboard/librarian" element={<LibOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/librarian/catalogue" element={<LibCatalogTaxonomiesPage mode="catalogue" />} />
+            <Route path="/dashboard/librarian/inventory" element={<LibInventoryCopiesPage mode="inventory" />} />
+            <Route path="/dashboard/librarian/issue" element={<LibCirculationDeskPage mode="issue" />} />
+            <Route path="/dashboard/librarian/membership" element={<LibMembersDigitalAttendancePage mode="membership" />} />
+            <Route path="/dashboard/librarian/reservations" element={<LibReservationsOverdueFinesPage mode="reservations" />} />
+            <Route path="/dashboard/librarian/fines" element={<LibReservationsOverdueFinesPage mode="fines" />} />
+            <Route path="/dashboard/librarian/reading-room" element={<LibMembersDigitalAttendancePage mode="reading-room" />} />
+            <Route path="/dashboard/librarian/digital-library" element={<LibMembersDigitalAttendancePage mode="digital-library" />} />
+            <Route path="/dashboard/librarian/*" element={<LibOverviewSettingsPage mode="overview" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="assistant_librarian" />}>
+            <Route path="/dashboard/librarian" element={<LibOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/librarian/*" element={<LibCirculationDeskPage mode="issue" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="transport_admin" />}>
+            <Route path="/dashboard/transport-admin" element={<TransOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/transport-admin/vehicles" element={<TransVehiclesDocsPage mode="vehicles" />} />
+            <Route path="/dashboard/transport-admin/drivers" element={<TransDriversStaffRoutesPage mode="drivers" />} />
+            <Route path="/dashboard/transport-admin/routes" element={<TransDriversStaffRoutesPage mode="routes" />} />
+            <Route path="/dashboard/transport-admin/applications" element={<TransAppsCapacityFeesPage mode="applications" />} />
+            <Route path="/dashboard/transport-admin/trips" element={<TransTripsMaintFuelComplaintsPage mode="trips" />} />
+            <Route path="/dashboard/transport-admin/maintenance" element={<TransTripsMaintFuelComplaintsPage mode="maintenance" />} />
+            <Route path="/dashboard/transport-admin/*" element={<TransOverviewSettingsPage mode="overview" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="driver" />}>
+            <Route path="/dashboard/driver" element={<PortalTransportWorkspace role="driver" />} />
+            <Route path="/dashboard/driver/*" element={<PortalTransportWorkspace role="driver" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="conductor" />}>
+            <Route path="/dashboard/conductor" element={<PortalTransportWorkspace role="conductor" />} />
+            <Route path="/dashboard/conductor/*" element={<PortalTransportWorkspace role="conductor" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="hostel_admin" />}>
+            <Route path="/dashboard/hostel-admin" element={<HostelOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/hostel-admin/rooms" element={<HostelInfraRoomsBedsPage mode="rooms" />} />
+            <Route path="/dashboard/hostel-admin/allocations" element={<HostelAppsAllocTransferVacatePage mode="allocations" />} />
+            <Route path="/dashboard/hostel-admin/operations" element={<HostelStaffAttOutpassVisitorPage mode="outpasses" />} />
+            <Route path="/dashboard/hostel-admin/mess-safety" element={<HostelMessFeesSafetyPage mode="mess" />} />
+            <Route path="/dashboard/hostel-admin/*" element={<HostelOverviewSettingsPage mode="overview" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="chief_warden" />}>
+            <Route path="/dashboard/chief-warden" element={<HostelOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/chief-warden/allocations" element={<HostelAppsAllocTransferVacatePage mode="allocations" />} />
+            <Route path="/dashboard/chief-warden/operations" element={<HostelStaffAttOutpassVisitorPage mode="outpasses" />} />
+            <Route path="/dashboard/chief-warden/safety" element={<HostelMessFeesSafetyPage mode="safety" />} />
+            <Route path="/dashboard/chief-warden/*" element={<HostelOverviewSettingsPage mode="overview" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="warden" />}>
+            <Route path="/dashboard/warden" element={<HostelOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/warden/operations" element={<HostelStaffAttOutpassVisitorPage mode="outpasses" />} />
+            <Route path="/dashboard/warden/safety" element={<HostelMessFeesSafetyPage mode="safety" />} />
+            <Route path="/dashboard/warden/*" element={<HostelStaffAttOutpassVisitorPage mode="outpasses" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="hostel_security" />}>
+            <Route path="/dashboard/hostel-security" element={<HostelStaffAttOutpassVisitorPage mode="visitor-gate" />} />
+            <Route path="/dashboard/hostel-security/*" element={<HostelStaffAttOutpassVisitorPage mode="visitor-gate" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="mess_admin" />}>
+            <Route path="/dashboard/mess-admin" element={<HostelMessFeesSafetyPage mode="mess" />} />
+            <Route path="/dashboard/mess-admin/*" element={<HostelMessFeesSafetyPage mode="mess" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="inventory_admin" />}>
+            <Route path="/dashboard/inventory-admin" element={<InvOverviewSettingsPage mode="overview" />} />
+            <Route path="/dashboard/inventory-admin/assets" element={<InvCategoriesLocationsAssetsPage mode="asset-register" />} />
+            <Route path="/dashboard/inventory-admin/stock" element={<InvStockMovementsQrPage mode="stock" />} />
+            <Route path="/dashboard/inventory-admin/procurement" element={<InvProcurementVendorsInvoicesPage mode="purchase-requests" />} />
+            <Route path="/dashboard/inventory-admin/operations" element={<InvMaintOpsSpecializedPage mode="maintenance" />} />
+            <Route path="/dashboard/inventory-admin/*" element={<InvOverviewSettingsPage mode="overview" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="department_head" />}>
+            <Route path="/dashboard/department-head" element={<PortalInventoryWorkspace role="department_head" />} />
+            <Route path="/dashboard/department-head/hr" element={<PortalHrWorkspace role="department_head" />} />
+            <Route path="/dashboard/department-head/*" element={<PortalInventoryWorkspace role="department_head" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="lab_staff" />}>
+            <Route path="/dashboard/lab-staff" element={<PortalInventoryWorkspace role="lab_staff" />} />
+            <Route path="/dashboard/lab-staff/*" element={<PortalInventoryWorkspace role="lab_staff" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="hr_admin" />}>
+            <Route path="/dashboard/hr-admin" element={<HrOverviewSettingsReportsPage mode="overview" />} />
+            <Route path="/dashboard/hr-admin/directory" element={<HrDirectoryProfilesOrgPage mode="directory" />} />
+            <Route path="/dashboard/hr-admin/recruitment" element={<HrRecruitmentOnboardingContractsPage mode="recruitment" />} />
+            <Route path="/dashboard/hr-admin/payroll" element={<HrDocsAccountsTransfersSalaryPage mode="payroll" />} />
+            <Route path="/dashboard/hr-admin/compliance" element={<HrAttLeaveWorkPerfExitPage mode="performance" />} />
+            <Route path="/dashboard/hr-admin/*" element={<HrOverviewSettingsReportsPage mode="overview" />} />
+          </Route>
+
+          <Route element={<DashboardLayout role="recruitment_reviewer" />}>
+            <Route path="/dashboard/recruitment-reviewer" element={<HrRecruitmentOnboardingContractsPage mode="interviews" />} />
+            <Route path="/dashboard/recruitment-reviewer/*" element={<HrRecruitmentOnboardingContractsPage mode="interviews" />} />
           </Route>
 
           {/* Dedicated Full-Screen Immersive Authentication */}

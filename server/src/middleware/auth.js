@@ -58,11 +58,28 @@ export const authorizeRole = (...allowedRoles) => {
   };
 };
 
+export const optionalAuth = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : req.cookies?.accessToken || null;
+  if (!token) return next();
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET);
+    decoded.id = decoded.id || decoded.userId;
+    req.user = decoded;
+  } catch {
+    // Public route continues unauthenticated if optional token is invalid
+  }
+  next();
+};
+
 // Compatibility alias
 export const requireRole = authorizeRole;
 
 export default {
   authenticateToken,
+  authorizeRole,
+  optionalAuth,
+  requireRole,
   authorizeRole,
   requireRole,
 };

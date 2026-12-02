@@ -1,0 +1,275 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BookOpen, Users, Clock, DollarSign, Shield, CheckCircle2, AlertTriangle, Activity, Settings, FileText } from 'lucide-react';
+import apiClient from '../../../api/client';
+import { PageTransition } from '../../../components/common/PageTransition';
+import { useToast } from '../../../hooks';
+
+export default function LibOverviewSettingsPage({ mode = 'overview' }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [overview, setOverview] = useState(null);
+  const [refs, setRefs] = useState({ locations: [], policies: [], settings: null });
+  const [logs, setLogs] = useState([]);
+  const [settingsForm, setSettingsForm] = useState({
+    parent_view_enabled: true,
+    default_hold_hours: 48,
+    auto_overdue_suspension_days: 30,
+    fine_receipt_prefix: 'LIB-FIN',
+    loan_number_prefix: 'LOAN',
+    allow_faculty_reference_loan: true,
+    allow_student_self_renewal: true,
+    reading_room_max_hours: 4,
+  });
+
+  const loadData = useCallback(async () => {
+    try {
+      const [ovRes, refRes] = await Promise.all([
+        apiClient.get('/library/v2/overview'),
+        apiClient.get('/library/v2/reference-options'),
+      ]);
+      const ov = ovRes.data?.data || null;
+      const rf = refRes.data?.data || {};
+      setOverview(ov);
+      setRefs(rf);
+      if (rf.settings) {
+        setSettingsForm((prev) => ({ ...prev, ...rf.settings }));
+      }
+      if (mode === 'activity' || mode === 'reports') {
+        const lRes = await apiClient.get('/library/v2/activity-logs');
+        setLogs(lRes.data?.data || []);
+      }
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Failed to load library overview data');
+    }
+  }, [mode, toast]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleOverdueScan = async () => {
+    try {
+      const res = await apiClient.post('/library/v2/circulation/overdue-scan');
+      const d = res.data?.data || {};
+      toast?.success(`Overdue scan finished: ${d.marked_overdue || 0} overdue, ${d.fines_created_or_updated || 0} fines synced.`);
+      loadData();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Overdue scan failed');
+    }
+  };
+
+  const saveSettings = async (e) => {
+    e.preventDefault();
+    try {
+      await apiClient.put('/library/v2/settings', settingsForm);
+      toast?.success('Library policies & settings updated cleanly.');
+      loadData();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not update library settings');
+    }
+  };
+
+  const kpis = overview?.kpis || {};
+
+  return (
+    <PageTransition>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              {mode === 'settings' ? 'Library Governance & Policy Settings'
+                : mode === 'reports' ? 'Library Analytics & Circulation Reports'
+                  : mode === 'activity' ? 'Library Operational Activity & Audit Trail'
+                    : 'Library Management Overview'}
+            </h1>
+            <p className="text-sm text-slate-600">
+              Live central & departmental library catalog, physical copy circulation, fines, reading room occupancy & audit ledger.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => navigate('/dashboard/chairman/library/issue')} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">
+              Issue / Return Desk
+            </button>
+            <button onClick={handleOverdueScan} className="px-3 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700">
+              Run Overdue & Fine Scan
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Catalog & Physical Copies</span>
+              <BookOpen className="w-4 h-4 text-indigo-600" />
+            </div>
+            <div className="mt-2 text-2xl font-bold text-slate-900">{kpis.total_copies ?? 0}</div>
+            <div className="text-xs text-slate-500 mt-1">
+              {kpis.total_titles ?? 0} Titles · {kpis.available_copies ?? 0} Available · {kpis.issued_copies ?? 0} Issued
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Active Memberships</span>
+              <Users className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div className="mt-2 text-2xl font-bold text-slate-900">{kpis.active_members ?? 0}</div>
+            <div className="text-xs text-slate-500 mt-1">
+              {kpis.student_members ?? 0} Students · {kpis.faculty_members ?? 0} Faculty
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Circulation & Overdues</span>
+              <Clock className="w-4 h-4 text-amber-600" />
+            </div>
+            <div className="mt-2 text-2xl font-bold text-slate-900">{kpis.active_loans ?? 0}</div>
+            <div className="text-xs text-red-600 font-medium mt-1">
+              {kpis.overdue_loans ?? 0} Overdue · {kpis.active_reservations ?? 0} Reservations Waiting
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+              <span>Fines & Reading Room</span>
+              <DollarSign className="w-4 h-4 text-purple-600" />
+            </div>
+            <div className="mt-2 text-2xl font-bold text-slate-900">₹{Number(kpis.pending_fines_amount || 0).toFixed(2)}</div>
+            <div className="text-xs text-slate-500 mt-1">
+              Collected: ₹{Number(kpis.collected_fines_amount || 0).toFixed(2)} · Seats Busy: {kpis.current_reading_room_occupancy ?? 0}/{kpis.total_reading_room_seats ?? 0}
+            </div>
+          </div>
+        </div>
+
+        {(mode === 'overview' || mode === 'reports') && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600" /> Overdue Circulation Alerts
+              </h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase">
+                    <tr>
+                      <th className="py-2 px-3">Book / Accession</th>
+                      <th className="py-2 px-3">Borrower</th>
+                      <th className="py-2 px-3">Due Date</th>
+                      <th className="py-2 px-3">Overdue</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(overview?.overdue_alerts || []).map((row) => (
+                      <tr key={row.id}>
+                        <td className="py-2 px-3 font-medium text-slate-900">{row.book_title} <span className="text-xs text-slate-500">({row.accession_number})</span></td>
+                        <td className="py-2 px-3 text-slate-700">{row.borrower_name} ({row.member_number})</td>
+                        <td className="py-2 px-3 text-slate-600">{String(row.due_date || '').slice(0, 10)}</td>
+                        <td className="py-2 px-3"><span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold">{row.overdue_days}d</span></td>
+                      </tr>
+                    ))}
+                    {!(overview?.overdue_alerts || []).length && (
+                      <tr><td colSpan={4} className="py-6 text-center text-slate-500">Zero overdue books right now.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-indigo-600" /> Category Distribution & Most Borrowed Titles
+              </h2>
+              <div className="space-y-3">
+                {(overview?.category_distribution || []).map((c) => (
+                  <div key={c.category_name} className="flex items-center justify-between text-sm bg-slate-50 px-3 py-2 rounded-lg">
+                    <span className="font-medium text-slate-800">{c.category_name}</span>
+                    <span className="text-slate-600">{c.titles_count} titles · {c.copies_count} physical copies</span>
+                  </div>
+                ))}
+                {!(overview?.category_distribution || []).length && (
+                  <div className="py-6 text-center text-slate-500 text-sm">No book categories populated yet.</div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {mode === 'settings' && (
+          <form onSubmit={saveSettings} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <Settings className="w-5 h-5 text-indigo-600" /> Institutional Library Policy Controls
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">Reservation Hold Window (Hours)</span>
+                <input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={settingsForm.default_hold_hours}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, default_hold_hours: Number(e.target.value) }))} />
+              </label>
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">Auto-Suspend Overdue After (Days)</span>
+                <input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={settingsForm.auto_overdue_suspension_days}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, auto_overdue_suspension_days: Number(e.target.value) }))} />
+              </label>
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">Max Reading Room Session (Hours)</span>
+                <input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={settingsForm.reading_room_max_hours}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, reading_room_max_hours: Number(e.target.value) }))} />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-6 pt-2">
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={Boolean(settingsForm.parent_view_enabled)}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, parent_view_enabled: e.target.checked }))} />
+                Enable Parent Portal Library & Fine Visibility
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={Boolean(settingsForm.allow_faculty_reference_loan)}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, allow_faculty_reference_loan: e.target.checked }))} />
+                Allow Faculty Reference-Book Borrowing
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={Boolean(settingsForm.allow_student_self_renewal)}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, allow_student_self_renewal: e.target.checked }))} />
+                Allow Student Self-Service Loan Renewal
+              </label>
+            </div>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">
+              Save Library Settings
+            </button>
+          </form>
+        )}
+
+        {(mode === 'activity' || mode === 'overview') && (
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <h2 className="text-base font-semibold text-slate-900 mb-3 flex items-center gap-2">
+              <Activity className="w-4 h-4 text-emerald-600" /> Recent Library Audit & Transaction History
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-600 text-xs uppercase">
+                  <tr>
+                    <th className="py-2 px-3">Timestamp</th>
+                    <th className="py-2 px-3">Action</th>
+                    <th className="py-2 px-3">Entity</th>
+                    <th className="py-2 px-3">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(mode === 'activity' ? logs : (overview?.recent_activity || [])).map((l) => (
+                    <tr key={l.id}>
+                      <td className="py-2 px-3 text-slate-500 text-xs">{String(l.created_at || '').replace('T', ' ').slice(0, 19)}</td>
+                      <td className="py-2 px-3 font-medium text-slate-800">{l.action}</td>
+                      <td className="py-2 px-3 text-slate-600">{l.entity_type}</td>
+                      <td className="py-2 px-3 text-xs text-slate-500">{JSON.stringify(l.details || {}).slice(0, 110)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </PageTransition>
+  );
+}

@@ -21,10 +21,22 @@ import accountingRoutes from './accountingRoutes.js';
 import academicDocumentRoutes from './academicDocumentRoutes.js';
 import storageRoutes from './storageRoutes.js';
 import academicYearRoutes from './academicYearRoutes.js';
+import sectionRoutes from './sectionRoutes.js';
+import facultyRoutes from './facultyRoutes.js';
+import expenseRoutes from './expenseRoutes.js';
+import leaveRoutes from './leaveRoutes.js';
+import classroomRoutes from './classroomRoutes.js';
+import communicationRoutes from './communicationRoutes.js';
+import eventsRoutes from './eventsRoutes.js';
+import transportRoutes from './transportRoutes.js';
+import hostelRoutes from './hostelRoutes.js';
+import inventoryRoutes from './inventoryRoutes.js';
+import hrRoutes from './hrRoutes.js';
 
 const router = Router();
 
 router.use('/', academicYearRoutes);
+router.use('/', sectionRoutes);
 router.use('/storage', storageRoutes);
 
 router.use('/', superadminRoutes);
@@ -38,15 +50,25 @@ router.use('/settings', settingsRoutes);
 router.use('/branches', branchRoutes);
 router.use('/timetables', timetableRoutes);
 router.use('/attendance', attendanceRoutes);
+router.use('/leaves', leaveRoutes);
+router.use('/classroom', classroomRoutes);
+router.use('/communication', communicationRoutes);
+router.use('/events', eventsRoutes);
 router.use('/marks', marksRoutes);
 router.use('/examinations', examinationRoutes);
 router.use('/fees', feeRoutes);
+router.use('/expenses', expenseRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/admissions', admissionRoutes);
+router.use('/faculty', facultyRoutes);
 router.use('/students', studentRoutes);
 router.use('/guardians', studentRoutes);
 router.use('/academics', academicRoutes);
 router.use('/library', libraryRoutes);
+router.use('/transport', transportRoutes);
+router.use('/hostel', hostelRoutes);
+router.use('/inventory', inventoryRoutes);
+router.use('/hr', hrRoutes);
 router.use('/academic-documents', academicDocumentRoutes);
 router.use('/homework', academicDocumentRoutes);
 

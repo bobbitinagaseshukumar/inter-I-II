@@ -11,16 +11,25 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/gif',
   'image/svg+xml',
   'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/zip',
+  'application/x-zip-compressed',
   'video/mp4',
   'video/webm',
   'text/csv',
+  'text/plain',
 ]);
 
 const MAX_BYTES_BY_PREFIX = {
-  image: 5 * 1024 * 1024,
-  application: 10 * 1024 * 1024,
+  image: 10 * 1024 * 1024,
+  application: 25 * 1024 * 1024,
   text: 5 * 1024 * 1024,
-  video: 20 * 1024 * 1024,
+  video: 50 * 1024 * 1024,
 };
 
 let supabaseStorageClient = null;

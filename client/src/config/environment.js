@@ -7,8 +7,10 @@ const getEnvVar = (key, defaultValue = '') => {
   return import.meta.env[key] !== undefined ? import.meta.env[key] : defaultValue;
 };
 
+const isLocalDev = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname) && import.meta.env.DEV;
+
 export const env = {
-  API_URL: getEnvVar('VITE_API_URL', 'http://localhost:5000/api/v1'),
+  API_URL: isLocalDev ? getEnvVar('VITE_LOCAL_API_URL', 'http://localhost:5000/api/v1') : getEnvVar('VITE_API_URL', 'http://localhost:5000/api/v1'),
   APP_NAME: getEnvVar('VITE_APP_NAME', 'College Management System'),
   APP_VERSION: getEnvVar('VITE_APP_VERSION', '1.0.0'),
   ENABLE_DEV_TOOLS: getEnvVar('VITE_ENABLE_DEV_TOOLS', 'true') === 'true',

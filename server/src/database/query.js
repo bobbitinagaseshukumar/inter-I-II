@@ -15,30 +15,37 @@ export const query = async (text, params = []) => {
   }
 
   const start = Date.now();
-  try {
-    const res = await pool.query(text, params);
-    const durationMs = Date.now() - start;
-    logger.debug('Executed database query', {
-      text,
-      durationMs,
-      rowCount: res.rowCount,
-    });
-    return res;
-  } catch (error) {
-    // Retry once on transient cloud DNS/socket glitches
-    if (['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT'].includes(error.code)) {
-      await new Promise((r) => setTimeout(r, 250));
+  const transientCodes = ['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'ENOTFOUND'];
+  const retryDelays = [500, 1200, 2500, 4000, 6000];
+  let lastError;
+
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
       const res = await pool.query(text, params);
+      const durationMs = Date.now() - start;
+      logger.debug('Executed database query', {
+        text,
+        durationMs,
+        rowCount: res.rowCount,
+      });
       return res;
+    } catch (error) {
+      lastError = error;
+      if (transientCodes.includes(error.code) && attempt < retryDelays.length) {
+        await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+        continue;
+      }
+      break;
     }
-    const durationMs = Date.now() - start;
-    logger.error('Database query execution error', {
-      text,
-      durationMs,
-      error: error.message,
-    });
-    throw error;
   }
+
+  const durationMs = Date.now() - start;
+  logger.error('Database query execution error', {
+    text,
+    durationMs,
+    error: lastError.message,
+  });
+  throw lastError;
 };
 
 export default query;
