@@ -480,18 +480,48 @@ export const TimetableMasterService = {
         await query(
           `UPDATE classrooms
            SET room_number = $2, classroom_name = $3, building = $4, floor = $5,
-               room_type = $6, capacity = $7, facilities = $8, is_active = $9, updated_at = CURRENT_TIMESTAMP
+               room_type = $6, capacity = $7, facilities = $8, is_active = $9,
+               maintenance_status = $10, maintenance_reason = $11, equipment_required = $12,
+               assigned_branch_id = $13, updated_at = CURRENT_TIMESTAMP
            WHERE id = $1 RETURNING *`,
-          [Number(id), payload.roomNumber.trim(), payload.classroomName || payload.roomNumber.trim(), payload.building || null, payload.floor || null, payload.roomType, payload.capacity, payload.facilities || null, payload.isActive !== false]
+          [
+            Number(id),
+            payload.roomNumber.trim(),
+            payload.classroomName || payload.roomNumber.trim(),
+            payload.building || null,
+            payload.floor || null,
+            payload.roomType,
+            payload.capacity,
+            payload.facilities || null,
+            payload.isActive !== false,
+            payload.maintenanceStatus || 'available',
+            payload.maintenanceReason || null,
+            JSON.stringify(payload.equipmentRequired || []),
+            payload.assignedBranchId || null,
+          ]
         )
       ).rows[0];
     } else {
       row = (
         await query(
           `INSERT INTO classrooms (
-             institution_id, room_number, classroom_name, building, floor, room_type, capacity, facilities, is_active, status
-           ) VALUES (1,$1,$2,$3,$4,$5,$6,$7,$8,'ACTIVE') RETURNING *`,
-          [payload.roomNumber.trim(), payload.classroomName || payload.roomNumber.trim(), payload.building || null, payload.floor || null, payload.roomType, payload.capacity, payload.facilities || null, payload.isActive !== false]
+             institution_id, room_number, classroom_name, building, floor, room_type, capacity, facilities, is_active,
+             maintenance_status, maintenance_reason, equipment_required, assigned_branch_id, status
+           ) VALUES (1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'ACTIVE') RETURNING *`,
+          [
+            payload.roomNumber.trim(),
+            payload.classroomName || payload.roomNumber.trim(),
+            payload.building || null,
+            payload.floor || null,
+            payload.roomType,
+            payload.capacity,
+            payload.facilities || null,
+            payload.isActive !== false,
+            payload.maintenanceStatus || 'available',
+            payload.maintenanceReason || null,
+            JSON.stringify(payload.equipmentRequired || []),
+            payload.assignedBranchId || null,
+          ]
         )
       ).rows[0];
     }
@@ -521,6 +551,9 @@ export const TimetableMasterService = {
     return withTransaction(async (client) => {
       const room = (await client.query('SELECT * FROM classrooms WHERE id = $1 AND COALESCE(is_active, TRUE) = TRUE', [payload.classroomId])).rows[0];
       if (!room) throw ApiError.notFound('Classroom not found or inactive');
+      if (String(room.maintenance_status || '').toLowerCase() === 'maintenance') {
+        throw ApiError.conflict(`Classroom ${room.room_number} is currently under maintenance${room.maintenance_reason ? ` (${room.maintenance_reason})` : ''}`, 'ROOM_UNDER_MAINTENANCE');
+      }
 
       const cfg = (await client.query('SELECT id, academic_year_id FROM timetable_configs WHERE id = $1', [payload.timetableConfigId])).rows[0];
       if (!cfg) throw ApiError.notFound('Timetable configuration not found');
@@ -559,6 +592,247 @@ export const TimetableMasterService = {
     });
   },
 
+  async saveWorkingSettings(payload, actor) {
+    if (toMinutes(payload.openingTime) >= toMinutes(payload.closingTime)) {
+      throw ApiError.badRequest('College closing time must be after opening time');
+    }
+    return withTransaction(async (client) => {
+      await client.query(
+        `UPDATE timetable_working_settings
+         SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP
+         WHERE COALESCE(academic_year_id, 0) = COALESCE($1::int, 0)
+           AND COALESCE(branch_id, 0) = COALESCE($2::int, 0)
+           AND is_active = TRUE`,
+        [payload.academicYearId || null, payload.branchId || null]
+      );
+      const inserted = (
+        await client.query(
+          `INSERT INTO timetable_working_settings (
+             academic_year_id, branch_id, opening_time, closing_time, working_days, weekly_holidays,
+             periods_per_day, period_duration_mins, short_break_duration_mins, lunch_break_duration_mins,
+             afternoon_break_duration_mins, assembly_duration_mins, practical_duration_mins,
+             special_activity_duration_mins, saturday_mode, day_schedules, is_active
+           ) VALUES ($1,$2,$3::time,$4::time,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,TRUE) RETURNING *`,
+          [
+            payload.academicYearId || null,
+            payload.branchId || null,
+            payload.openingTime,
+            payload.closingTime,
+            payload.workingDays,
+            payload.weeklyHolidays,
+            payload.periodsPerDay,
+            payload.periodDurationMins,
+            payload.shortBreakDurationMins,
+            payload.lunchBreakDurationMins,
+            payload.afternoonBreakDurationMins,
+            payload.assemblyDurationMins,
+            payload.practicalDurationMins,
+            payload.specialActivityDurationMins,
+            payload.saturdayMode || 'REGULAR',
+            JSON.stringify(payload.daySchedules || {}),
+          ]
+        )
+      ).rows[0];
+
+      await AuditRepository.record({
+        actorId: actor?.id,
+        actorRole: actor?.role,
+        module: 'TIMETABLE',
+        action: 'WORKING_SETTINGS_UPDATED',
+        entityType: 'timetable_working_settings',
+        entityId: String(inserted.id),
+        newValues: inserted,
+      }).catch(() => {});
+      invalidateTimetableCaches();
+      return inserted;
+    });
+  },
+
+  async listLabs({ search = '', branchId = null, maintenanceStatus = null } = {}) {
+    return (
+      await query(
+        `SELECT l.*, b.code AS branch_code, b.name AS branch_name,
+                COUNT(DISTINCT tse.id) FILTER (WHERE UPPER(COALESCE(tse.status,'ACTIVE')) IN ('SCHEDULED','ACTIVE','PUBLISHED'))::int AS assigned_periods_count
+         FROM labs l
+         LEFT JOIN branches b ON b.id = l.branch_id
+         LEFT JOIN timetable_schedule_entries tse ON tse.lab_id = l.id
+         WHERE ($1::text = '' OR LOWER(l.name) LIKE LOWER($2) OR LOWER(l.code) LIKE LOWER($2) OR LOWER(COALESCE(l.location,'')) LIKE LOWER($2))
+           AND ($3::int IS NULL OR l.branch_id = $3)
+           AND ($4::text IS NULL OR LOWER(COALESCE(l.maintenance_status,'available')) = LOWER($4))
+         GROUP BY l.id, b.code, b.name
+         ORDER BY l.is_active DESC, l.name ASC`,
+        [search.trim(), `%${search.trim()}%`, branchId ? Number(branchId) : null, maintenanceStatus || null]
+      )
+    ).rows;
+  },
+
+  async upsertLab(id, payload, actor) {
+    const dup = await query(
+      'SELECT id FROM labs WHERE LOWER(TRIM(code)) = LOWER(TRIM($1)) AND ($2::int IS NULL OR id <> $2)',
+      [payload.code, id ? Number(id) : null]
+    );
+    if (dup.rows.length) {
+      throw ApiError.conflict(`Lab code "${payload.code}" already exists`, 'DUPLICATE_LAB_CODE');
+    }
+
+    let row;
+    if (id) {
+      row = (
+        await query(
+          `UPDATE labs
+           SET name = $2, code = $3, branch_id = $4, capacity = $5, location = $6, description = $7,
+               equipment_details = $8, room_type = $9, maintenance_status = $10, maintenance_reason = $11,
+               equipment_required = $12, is_active = $13, status = $14, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 RETURNING *`,
+          [
+            Number(id),
+            payload.name.trim(),
+            payload.code.trim().toUpperCase(),
+            payload.branchId || null,
+            payload.capacity,
+            payload.location || null,
+            payload.description || null,
+            payload.equipmentDetails || null,
+            payload.roomType || 'laboratory',
+            payload.maintenanceStatus || 'available',
+            payload.maintenanceReason || null,
+            JSON.stringify(payload.equipmentRequired || []),
+            payload.isActive !== false,
+            payload.isActive !== false ? 'active' : 'inactive',
+          ]
+        )
+      ).rows[0];
+    } else {
+      row = (
+        await query(
+          `INSERT INTO labs (
+             name, code, branch_id, capacity, location, description, equipment_details,
+             room_type, maintenance_status, maintenance_reason, equipment_required, is_active, status
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+          [
+            payload.name.trim(),
+            payload.code.trim().toUpperCase(),
+            payload.branchId || null,
+            payload.capacity,
+            payload.location || null,
+            payload.description || null,
+            payload.equipmentDetails || null,
+            payload.roomType || 'laboratory',
+            payload.maintenanceStatus || 'available',
+            payload.maintenanceReason || null,
+            JSON.stringify(payload.equipmentRequired || []),
+            payload.isActive !== false,
+            payload.isActive !== false ? 'active' : 'inactive',
+          ]
+        )
+      ).rows[0];
+    }
+    invalidateTimetableCaches();
+    return row;
+  },
+
+  async listFacultyAvailability({ facultyId = null, academicYearId = null } = {}) {
+    return (
+      await query(
+        `SELECT fa.*, TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name, fp.employee_code
+         FROM faculty_availability fa
+         JOIN faculty_profiles fp ON fp.id = fa.faculty_id
+         WHERE COALESCE(fa.is_active, TRUE) = TRUE
+           AND ($1::uuid IS NULL OR fa.faculty_id = $1)
+           AND ($2::int IS NULL OR fa.academic_year_id IS NULL OR fa.academic_year_id = $2)
+         ORDER BY fp.first_name ASC, fa.day_of_week ASC, fa.start_time ASC`,
+        [facultyId || null, academicYearId ? Number(academicYearId) : null]
+      )
+    ).rows;
+  },
+
+  async saveFacultyAvailability(payload, actor) {
+    if (toMinutes(payload.startTime) >= toMinutes(payload.endTime)) {
+      throw ApiError.badRequest('Availability end time must be after start time');
+    }
+    const row = (
+      await query(
+        `INSERT INTO faculty_availability (
+           faculty_id, day_of_week, start_time, end_time, availability_status, rule_type,
+           academic_year_id, reason, approved_by, is_active
+         ) VALUES ($1,$2,$3::time,$4::time,$5,$6,$7,$8,$9,$10) RETURNING *`,
+        [
+          payload.facultyId,
+          payload.dayOfWeek,
+          payload.startTime,
+          payload.endTime,
+          payload.availabilityStatus,
+          payload.ruleType || payload.availabilityStatus,
+          payload.academicYearId || null,
+          payload.reason || null,
+          actor?.id || null,
+          payload.isActive !== false,
+        ]
+      )
+    ).rows[0];
+    invalidateTimetableCaches();
+    return row;
+  },
+
+  async deleteFacultyAvailability(id) {
+    await query('UPDATE faculty_availability SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1', [id]);
+    invalidateTimetableCaches();
+    return { deleted: true, id };
+  },
+
+  async listRoomAvailability({ classroomId = null, labId = null } = {}) {
+    return (
+      await query(
+        `SELECT ra.*, c.room_number, c.classroom_name, l.name AS lab_name, l.code AS lab_code
+         FROM room_availability ra
+         LEFT JOIN classrooms c ON c.id = ra.classroom_id
+         LEFT JOIN labs l ON l.id = ra.lab_id
+         WHERE COALESCE(ra.is_active, TRUE) = TRUE
+           AND ($1::int IS NULL OR ra.classroom_id = $1)
+           AND ($2::int IS NULL OR ra.lab_id = $2)
+         ORDER BY ra.day_of_week ASC, ra.start_time ASC`,
+        [classroomId ? Number(classroomId) : null, labId ? Number(labId) : null]
+      )
+    ).rows;
+  },
+
+  async saveRoomAvailability(payload, actor) {
+    if (!payload.classroomId && !payload.labId) {
+      throw ApiError.badRequest('Select either a Classroom or a Laboratory');
+    }
+    if (toMinutes(payload.startTime) >= toMinutes(payload.endTime)) {
+      throw ApiError.badRequest('End time must be after start time');
+    }
+    const row = (
+      await query(
+        `INSERT INTO room_availability (
+           classroom_id, lab_id, day_of_week, start_time, end_time, availability_status,
+           academic_year_id, reason, created_by, is_active
+         ) VALUES ($1,$2,$3,$4::time,$5::time,$6,$7,$8,$9,$10) RETURNING *`,
+        [
+          payload.classroomId || null,
+          payload.labId || null,
+          payload.dayOfWeek,
+          payload.startTime,
+          payload.endTime,
+          payload.availabilityStatus,
+          payload.academicYearId || null,
+          payload.reason || null,
+          actor?.id || null,
+          payload.isActive !== false,
+        ]
+      )
+    ).rows[0];
+    invalidateTimetableCaches();
+    return row;
+  },
+
+  async deleteRoomAvailability(id) {
+    await query('UPDATE room_availability SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1', [id]);
+    invalidateTimetableCaches();
+    return { deleted: true, id };
+  },
+
   async updateSettings(payload, actor) {
     const res = await query(
       `UPDATE timetable_settings
@@ -569,7 +843,10 @@ export const TimetableMasterService = {
            enforce_lab_room_for_practical = COALESCE($5, enforce_lab_room_for_practical),
            notify_on_publish = COALESCE($6, notify_on_publish),
            notify_on_substitution = COALESCE($7, notify_on_substitution),
-           updated_by = $8, updated_at = CURRENT_TIMESTAMP
+           block_slot_on_approved_leave = COALESCE($8, block_slot_on_approved_leave),
+           enforce_double_period_for_lab = COALESCE($9, enforce_double_period_for_lab),
+           allow_draft_preview_for_hod = COALESCE($10, allow_draft_preview_for_hod),
+           updated_by = $11, updated_at = CURRENT_TIMESTAMP
        WHERE institution_id = 1 RETURNING *`,
       [
         payload.defaultMaxConsecutivePeriods ?? null,
@@ -579,6 +856,9 @@ export const TimetableMasterService = {
         payload.enforceLabRoomForPractical ?? null,
         payload.notifyOnPublish ?? null,
         payload.notifyOnSubstitution ?? null,
+        payload.blockSlotOnApprovedLeave ?? null,
+        payload.enforceDoublePeriodForLab ?? null,
+        payload.allowDraftPreviewForHOD ?? null,
         actor?.id || null,
       ]
     );

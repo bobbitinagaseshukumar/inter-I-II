@@ -343,4 +343,117 @@ export const TimetableV2Controller = {
       next(err);
     }
   },
+
+  async saveWorkingSettings(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableMasterService.saveWorkingSettings(req.body, getActor(req)), 'Working days and timing rules saved');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listLabs(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableMasterService.listLabs(req.query), 'Laboratories loaded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async upsertLab(req, res, next) {
+    try {
+      const saved = await TimetableMasterService.upsertLab(req.params.id || null, req.body, getActor(req));
+      return req.params.id ? ApiResponse.success(res, saved, 'Laboratory updated') : ApiResponse.created(res, saved, 'Laboratory created');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listFacultyAvailability(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableMasterService.listFacultyAvailability(req.query), 'Faculty availability rules loaded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async saveFacultyAvailability(req, res, next) {
+    try {
+      return ApiResponse.created(res, await TimetableMasterService.saveFacultyAvailability(req.body, getActor(req)), 'Faculty availability saved');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async deleteFacultyAvailability(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableMasterService.deleteFacultyAvailability(req.params.id), 'Faculty availability rule removed');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listRoomAvailability(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableMasterService.listRoomAvailability(req.query), 'Room availability rules loaded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async saveRoomAvailability(req, res, next) {
+    try {
+      return ApiResponse.created(res, await TimetableMasterService.saveRoomAvailability(req.body, getActor(req)), 'Room availability saved');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async deleteRoomAvailability(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableMasterService.deleteRoomAvailability(req.params.id), 'Room availability rule removed');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async copyDayTimetable(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableWorkflowService.copyDayTimetable(req.body, getActor(req)), 'Day timetable copied');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async compareVersions(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableWorkflowService.compareVersions(req.query), 'Version diff generated');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listChangeRequests(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableWorkflowService.listChangeRequests(req.query), 'Change requests loaded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async createChangeRequest(req, res, next) {
+    try {
+      return ApiResponse.created(res, await TimetableWorkflowService.createChangeRequest(req.body, getActor(req)), 'Timetable change request submitted');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async decideChangeRequest(req, res, next) {
+    try {
+      return ApiResponse.success(res, await TimetableWorkflowService.decideChangeRequest(req.params.id, req.body, getActor(req)), 'Change request updated');
+    } catch (err) {
+      next(err);
+    }
+  },
 };

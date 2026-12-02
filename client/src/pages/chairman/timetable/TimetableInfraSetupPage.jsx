@@ -17,8 +17,14 @@ export default function TimetableInfraSetupPage({ mode = 'periods' }) {
 
   const [pForm, setPForm] = useState({ timetableConfigId: '', periodNumber: 1, periodName: '', startTime: '09:00', endTime: '09:50', periodType: 'lecture', sessionMode: 'regular', isBreak: false });
   const [hForm, setHForm] = useState({ holidayName: '', startDate: '', endDate: '', dayCategory: 'Public Holiday', academicYearId: '', description: '', suspendNormalTimetable: true, isHalfDay: false });
-  const [cForm, setCForm] = useState({ roomNumber: '', classroomName: '', building: 'Main Block', floor: '1st Floor', roomType: 'Regular Classroom', capacity: 60, facilities: 'Projector, Whiteboard' });
+  const [cForm, setCForm] = useState({ roomNumber: '', classroomName: '', building: 'Main Block', floor: '1st Floor', roomType: 'Regular Classroom', capacity: 60, facilities: 'Projector, Whiteboard', maintenanceStatus: 'available', maintenanceReason: '' });
   const [aForm, setAForm] = useState({ timetableConfigId: '', classroomId: '', sectionId: '', dayOfWeek: 1, periodId: '', purpose: 'Primary Class Room' });
+  const [wForm, setWForm] = useState({
+    academicYearId: '', openingTime: '08:30', closingTime: '16:00',
+    workingDays: [1, 2, 3, 4, 5, 6], periodsPerDay: 8, periodDurationMins: 45,
+    shortBreakDurationMins: 15, lunchBreakDurationMins: 45, afternoonBreakDurationMins: 10,
+    assemblyDurationMins: 15, practicalDurationMins: 90, saturdayMode: 'REGULAR',
+  });
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -30,13 +36,31 @@ export default function TimetableInfraSetupPage({ mode = 'periods' }) {
         setPForm((p) => ({ ...p, timetableConfigId: rData.configs[0].id }));
         setAForm((p) => ({ ...p, timetableConfigId: rData.configs[0].id }));
       }
-      if (mode === 'periods' || mode === 'room-allocation') {
+      if (mode === 'periods' || mode === 'breaks' || mode === 'room-allocation') {
         const res = await apiClient.get('/timetables/v2/periods');
         setPeriods(res.data?.data || res.data || []);
       }
-      if (mode === 'holidays') {
+      if (mode === 'holidays' || mode === 'working-timings' || mode === 'saturday-special') {
         const res = await apiClient.get('/timetables/v2/calendar');
-        setCalendar(res.data?.data || res.data || { workingSettings: {}, events: [] });
+        const calData = res.data?.data || res.data || { workingSettings: {}, events: [] };
+        setCalendar(calData);
+        if (calData.workingSettings && Object.keys(calData.workingSettings).length) {
+          const ws = calData.workingSettings;
+          setWForm({
+            academicYearId: ws.academic_year_id || '',
+            openingTime: String(ws.opening_time || '08:30').slice(0, 5),
+            closingTime: String(ws.closing_time || '16:00').slice(0, 5),
+            workingDays: Array.isArray(ws.working_days) ? ws.working_days : [1, 2, 3, 4, 5, 6],
+            periodsPerDay: ws.periods_per_day || 8,
+            periodDurationMins: ws.period_duration_mins || 45,
+            shortBreakDurationMins: ws.short_break_duration_mins ?? 15,
+            lunchBreakDurationMins: ws.lunch_break_duration_mins ?? 45,
+            afternoonBreakDurationMins: ws.afternoon_break_duration_mins ?? 10,
+            assemblyDurationMins: ws.assembly_duration_mins ?? 15,
+            practicalDurationMins: ws.practical_duration_mins ?? 90,
+            saturdayMode: ws.saturday_mode || 'REGULAR',
+          });
+        }
       }
       if (mode === 'classrooms' || mode === 'room-allocation') {
         const res = await apiClient.get('/timetables/v2/classrooms', { params: { search: searchRoom || undefined, roomType: filterType || undefined } });
@@ -126,8 +150,36 @@ export default function TimetableInfraSetupPage({ mode = 'periods' }) {
     }
   };
 
+  const submitWorkingSettings = async (e) => {
+    e.preventDefault();
+    try {
+      const allDays = [1, 2, 3, 4, 5, 6, 7];
+      const weeklyHolidays = allDays.filter((d) => !wForm.workingDays.includes(d));
+      await apiClient.put('/timetables/v2/working-settings', {
+        ...wForm,
+        academicYearId: wForm.academicYearId ? Number(wForm.academicYearId) : null,
+        weeklyHolidays,
+      });
+      toast.success('Working days and timing rules saved cleanly');
+      loadAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to save working rules');
+    }
+  };
+
+  const toggleDayInWorking = (dayNum) => {
+    setWForm((p) => {
+      const has = p.workingDays.includes(dayNum);
+      const next = has ? p.workingDays.filter((d) => d !== dayNum) : [...p.workingDays, dayNum].sort();
+      return { ...p, workingDays: next.length ? next : [1] };
+    });
+  };
+
   const titles = {
     periods: 'Period Structure & Bell Schedule Management',
+    breaks: 'Short Break, Lunch & Assembly Timing Rules',
+    'working-timings': 'Institutional Working Days & Daily Opening/Closing Timings',
+    'saturday-special': 'Saturday Modes, Half-Day & Special Schedules',
     holidays: 'Working Days, College Holidays & Special Schedules',
     classrooms: 'Classroom, Laboratory & Venue Registry',
     'room-allocation': 'Classroom & Lab Period Allocation Manager',
@@ -141,7 +193,7 @@ export default function TimetableInfraSetupPage({ mode = 'periods' }) {
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">{titles[mode]}</h1>
         </div>
 
-        {mode === 'periods' && (
+        {(mode === 'periods' || mode === 'breaks') && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <form onSubmit={submitPeriod} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
               <h2 className="text-sm font-bold text-slate-900">Configure Period / Break</h2>
@@ -200,6 +252,41 @@ export default function TimetableInfraSetupPage({ mode = 'periods' }) {
               </table>
             </div>
           </div>
+        )}
+
+        {(mode === 'working-timings' || mode === 'saturday-special') && (
+          <form onSubmit={submitWorkingSettings} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-5 max-w-3xl text-xs">
+            <h2 className="text-sm font-bold text-slate-900">Working Days, College Hours & Saturday Schedule Rules</h2>
+            <div>
+              <label className="font-semibold text-slate-700 block mb-2">Active Working Days</label>
+              <div className="flex flex-wrap gap-2">
+                {[{ id: 1, l: 'Mon' }, { id: 2, l: 'Tue' }, { id: 3, l: 'Wed' }, { id: 4, l: 'Thu' }, { id: 5, l: 'Fri' }, { id: 6, l: 'Sat' }, { id: 7, l: 'Sun' }].map((d) => (
+                  <button type="button" key={d.id} onClick={() => toggleDayInWorking(d.id)} className={`px-3 py-1.5 rounded-lg font-semibold ${wForm.workingDays.includes(d.id) ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                    {d.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div><label className="font-semibold text-slate-600">Opening Time</label><input type="time" value={wForm.openingTime} onChange={(e) => setWForm((p) => ({ ...p, openingTime: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl" required /></div>
+              <div><label className="font-semibold text-slate-600">Closing Time</label><input type="time" value={wForm.closingTime} onChange={(e) => setWForm((p) => ({ ...p, closingTime: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl" required /></div>
+              <div><label className="font-semibold text-slate-600">Periods / Day</label><input type="number" min={1} max={16} value={wForm.periodsPerDay} onChange={(e) => setWForm((p) => ({ ...p, periodsPerDay: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><label className="font-semibold text-slate-600">Period (mins)</label><input type="number" min={15} max={180} value={wForm.periodDurationMins} onChange={(e) => setWForm((p) => ({ ...p, periodDurationMins: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><label className="font-semibold text-slate-600">Short Break (m)</label><input type="number" min={0} max={90} value={wForm.shortBreakDurationMins} onChange={(e) => setWForm((p) => ({ ...p, shortBreakDurationMins: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><label className="font-semibold text-slate-600">Lunch Break (m)</label><input type="number" min={0} max={120} value={wForm.lunchBreakDurationMins} onChange={(e) => setWForm((p) => ({ ...p, lunchBreakDurationMins: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div><label className="font-semibold text-slate-600">Practical Lab (m)</label><input type="number" min={30} max={240} value={wForm.practicalDurationMins} onChange={(e) => setWForm((p) => ({ ...p, practicalDurationMins: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl" /></div>
+              <div>
+                <label className="font-semibold text-slate-600">Saturday Mode</label>
+                <select value={wForm.saturdayMode} onChange={(e) => setWForm((p) => ({ ...p, saturdayMode: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl">
+                  <option value="REGULAR">Regular Schedule</option>
+                  <option value="HALF_DAY">Half Day Schedule</option>
+                  <option value="ALTERNATE">Alternate Saturdays</option>
+                  <option value="HOLIDAY">Weekly Off</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" className="px-5 py-2.5 font-semibold rounded-xl bg-blue-600 text-white">Save Working Days & Timing Rules</button>
+          </form>
         )}
 
         {mode === 'holidays' && (

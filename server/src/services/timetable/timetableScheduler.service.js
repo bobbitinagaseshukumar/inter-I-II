@@ -218,9 +218,53 @@ export const TimetableSchedulerService = {
       }
     }
 
-    // 4. Faculty unavailability check
-    const unavail = (await query("SELECT * FROM faculty_availability WHERE UPPER(COALESCE(availability_status,'')) = 'UNAVAILABLE'")).rows;
+    // 4. Faculty unavailability, approved leaves, lab overlaps & room maintenance checks
+    const [unavailRes, activeLeavesRes, maintRoomsRes, maintLabsRes] = await Promise.all([
+      query("SELECT * FROM faculty_availability WHERE COALESCE(is_active, TRUE) = TRUE AND UPPER(COALESCE(availability_status,'')) = 'UNAVAILABLE'"),
+      query("SELECT flr.*, TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name FROM faculty_leave_requests flr JOIN faculty_profiles fp ON fp.id = flr.faculty_id WHERE flr.status = 'APPROVED' AND flr.end_date >= CURRENT_DATE"),
+      query("SELECT id, room_number, maintenance_reason FROM classrooms WHERE LOWER(COALESCE(maintenance_status,'')) = 'maintenance'"),
+      query("SELECT id, name, maintenance_reason FROM labs WHERE LOWER(COALESCE(maintenance_status,'')) = 'maintenance'"),
+    ]);
+    const unavail = unavailRes.rows;
+    const maintRoomMap = new Map(maintRoomsRes.rows.map((r) => [r.id, r]));
+    const maintLabMap = new Map(maintLabsRes.rows.map((l) => [l.id, l]));
+    const byLabSlot = new Map();
+
     for (const e of entries) {
+      if (e.lab_id) {
+        const slotKey = `${e.day_of_week}:${e.period_number ?? `${e.start_time}-${e.end_time}`}`;
+        const lKey = `${e.lab_id}:${slotKey}`;
+        (byLabSlot.get(lKey) || byLabSlot.set(lKey, []).get(lKey)).push(e);
+      }
+      if (e.classroom_id && maintRoomMap.has(e.classroom_id)) {
+        const mr = maintRoomMap.get(e.classroom_id);
+        conflicts.push({
+          timetableConfigId: cfg.id,
+          scheduleEntryId: e.id,
+          conflictType: 'ROOM_UNDER_MAINTENANCE',
+          severity: 'CRITICAL',
+          sectionId: e.section_id,
+          classroomId: e.classroom_id,
+          dayOfWeek: e.day_of_week,
+          periodId: e.period_id,
+          description: `Classroom ${mr.room_number} assigned to ${e.section_code} is under maintenance (${mr.maintenance_reason || 'Blocked'})`,
+          suggestedResolution: 'Reassign class to an available classroom.',
+        });
+      }
+      if (e.lab_id && maintLabMap.has(e.lab_id)) {
+        const ml = maintLabMap.get(e.lab_id);
+        conflicts.push({
+          timetableConfigId: cfg.id,
+          scheduleEntryId: e.id,
+          conflictType: 'ROOM_UNDER_MAINTENANCE',
+          severity: 'CRITICAL',
+          sectionId: e.section_id,
+          dayOfWeek: e.day_of_week,
+          periodId: e.period_id,
+          description: `Laboratory ${ml.name} assigned to ${e.section_code} is under maintenance`,
+          suggestedResolution: 'Move practical session to another available lab.',
+        });
+      }
       for (const u of unavail) {
         if (u.faculty_id === e.faculty_id && Number(u.day_of_week) === Number(e.day_of_week) && e.start_time < u.end_time && e.end_time > u.start_time) {
           conflicts.push({
@@ -236,6 +280,40 @@ export const TimetableSchedulerService = {
             suggestedResolution: 'Shift slot outside faculty unavailable hours.',
           });
         }
+      }
+      for (const lv of activeLeavesRes.rows) {
+        if (lv.faculty_id === e.faculty_id) {
+          conflicts.push({
+            timetableConfigId: cfg.id,
+            scheduleEntryId: e.id,
+            conflictType: 'FACULTY_ON_LEAVE',
+            severity: 'WARNING',
+            sectionId: e.section_id,
+            facultyId: e.faculty_id,
+            dayOfWeek: e.day_of_week,
+            periodId: e.period_id,
+            description: `${lv.faculty_name} has approved leave (${String(lv.start_date).slice(0, 10)} to ${String(lv.end_date).slice(0, 10)}) — substitution recommended`,
+            suggestedResolution: 'Assign a temporary substitute faculty in Faculty Substitution.',
+          });
+        }
+      }
+    }
+    for (const [, list] of byLabSlot) {
+      if (list.length > 1) {
+        const first = list[0];
+        conflicts.push({
+          timetableConfigId: cfg.id,
+          scheduleEntryId: first.id,
+          conflictType: 'LAB_OVERLAP',
+          severity: 'CRITICAL',
+          sectionId: first.section_id,
+          facultyId: first.faculty_id,
+          subjectId: first.subject_id,
+          dayOfWeek: first.day_of_week,
+          periodId: first.period_id,
+          description: `Laboratory double-booked across sections ${list.map((x) => x.section_code).join(' & ')} on Day ${first.day_of_week} Period ${first.period_number}`,
+          suggestedResolution: 'Move one practical batch to an alternate period or lab.',
+        });
       }
     }
 

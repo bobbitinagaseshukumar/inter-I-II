@@ -36,6 +36,8 @@ export default function TimetableDashboardGridPage({ mode = 'overview' }) {
     sectionId: '',
     facultyId: '',
     subjectId: '',
+    classroomId: '',
+    labId: '',
     status: '',
   });
 
@@ -142,11 +144,15 @@ export default function TimetableDashboardGridPage({ mode = 'overview' }) {
 
   const modeTitles = {
     overview: 'Timetable Overview Dashboard',
+    master: 'Master College Timetable Matrix',
+    'year-wise': 'Academic Year Timetable Explorer',
     'class-wise': 'Class-wise Weekly & Daily Timetable',
     'faculty-wise': 'Faculty-wise Personal & Roster Timetable',
     'branch-wise': 'Branch-wise Section Schedule Comparison',
     'section-wise': 'Section-wise Complete Timetable',
     'subject-wise': 'Subject-wise Weekly Period Allocation & Audit',
+    'classroom-wise': 'Classroom-wise Occupancy Schedule',
+    'lab-wise': 'Laboratory-wise Practical Session Schedule',
   };
 
   return (
@@ -204,6 +210,21 @@ export default function TimetableDashboardGridPage({ mode = 'overview' }) {
               <option value="UNDER_REVIEW">Under Review</option>
               <option value="APPROVED">Approved</option>
               <option value="PUBLISHED">Published</option>
+            </select>
+          ) : mode === 'classroom-wise' ? (
+            <select value={filters.classroomId} onChange={(e) => setFilters((p) => ({ ...p, classroomId: e.target.value }))} className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white">
+              <option value="">All Classrooms</option>
+              {refs.classrooms?.map((c) => <option key={c.id} value={c.id}>{c.room_number} ({c.room_type})</option>)}
+            </select>
+          ) : mode === 'lab-wise' ? (
+            <select value={filters.labId} onChange={(e) => setFilters((p) => ({ ...p, labId: e.target.value }))} className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white">
+              <option value="">All Laboratories</option>
+              {refs.labs?.map((l) => <option key={l.id} value={l.id}>{l.code} — {l.name}</option>)}
+            </select>
+          ) : mode === 'year-wise' ? (
+            <select value={filters.yearId} onChange={(e) => setFilters((p) => ({ ...p, yearId: e.target.value }))} className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white">
+              <option value="">All Academic Years (1st/2nd Year)</option>
+              {refs.years?.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}
             </select>
           ) : (
             <select value={filters.subjectId} onChange={(e) => setFilters((p) => ({ ...p, subjectId: e.target.value }))} className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white">

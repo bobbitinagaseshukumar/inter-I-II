@@ -44,7 +44,8 @@ export default function TimetableBuilderSchedulerPage({ mode = 'create' }) {
   });
 
   const [slotModal, setSlotModal] = useState(null); // { dayOfWeek, period }
-  const [slotForm, setSlotForm] = useState({ subjectId: '', facultyId: '', classroomId: '', classType: 'THEORY' });
+  const [slotForm, setSlotForm] = useState({ subjectId: '', facultyId: '', classroomId: '', labId: '', classType: 'THEORY', doublePeriod: false, practicalGroup: '' });
+  const [copyDayForm, setCopyDayForm] = useState({ sourceDayOfWeek: 1, targetDayOfWeek: 2, overwriteTarget: false });
 
   const loadRefs = useCallback(async () => {
     try {
@@ -140,12 +141,31 @@ export default function TimetableBuilderSchedulerPage({ mode = 'create' }) {
         dayOfWeek: slotModal.dayOfWeek,
         periodId: slotModal.period.id,
         ...slotForm,
+        classroomId: slotForm.classroomId || null,
+        labId: slotForm.labId || null,
       });
-      toast.success('Period assigned without conflict');
+      toast.success(slotForm.doublePeriod ? 'Double-period practical booked without conflict' : 'Period assigned without conflict');
       setSlotModal(null);
       loadWorkspace();
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Conflict detected');
+    }
+  };
+
+  const handleCopyDay = async (e) => {
+    e.preventDefault();
+    if (!selectedConfigId || !selectedSectionId) return;
+    try {
+      const res = await apiClient.post('/timetables/v2/entries/copy-day', {
+        timetableConfigId: selectedConfigId,
+        sectionId: Number(selectedSectionId),
+        ...copyDayForm,
+      });
+      const d = res.data?.data;
+      toast.success(`Copied ${d?.copiedCount || 0} slot(s) (${d?.skippedCount || 0} skipped)`);
+      loadWorkspace();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Could not copy day schedule');
     }
   };
 
@@ -211,10 +231,10 @@ export default function TimetableBuilderSchedulerPage({ mode = 'create' }) {
         <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
-              {mode === 'academic' ? 'Academic Year Timetable Configurations' : '7-Step Timetable Editor & Constraint Scheduler'}
+              {mode === 'academic' ? 'Academic Year Timetable Configurations' : mode === 'lab-scheduler' ? 'Laboratory & Double-Period Practical Scheduler' : mode === 'copy-clone' ? 'Copy Day Schedule & Clone Wizard' : mode === 'auto-generator' ? 'CSP Constraint Solver & Auto Generator' : '7-Step Timetable Editor & Constraint Scheduler'}
             </span>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
-              {mode === 'academic' ? 'Academic Timetable Configuration' : 'Create & Generate Section Timetable'}
+              {mode === 'academic' ? 'Academic Timetable Configuration' : mode === 'lab-scheduler' ? 'Lab & Practical Scheduler' : mode === 'copy-clone' ? 'Copy / Clone Timetable Workspace' : mode === 'auto-generator' ? 'Automated Timetable Generator' : mode === 'manual-builder' ? 'Manual Weekly Grid Builder' : 'Create & Generate Section Timetable'}
             </h1>
           </div>
           {mode !== 'academic' && activeConfig && (
@@ -362,6 +382,28 @@ export default function TimetableBuilderSchedulerPage({ mode = 'create' }) {
               </button>
             </form>
 
+            {mode === 'copy-clone' && (
+              <form onSubmit={handleCopyDay} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs flex flex-wrap gap-3 items-end">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">Copy From Day</label>
+                  <select value={copyDayForm.sourceDayOfWeek} onChange={(e) => setCopyDayForm((p) => ({ ...p, sourceDayOfWeek: Number(e.target.value) }))} className="block px-3 py-2 text-xs border border-slate-200 rounded-xl">
+                    {DAYS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">Copy To Day</label>
+                  <select value={copyDayForm.targetDayOfWeek} onChange={(e) => setCopyDayForm((p) => ({ ...p, targetDayOfWeek: Number(e.target.value) }))} className="block px-3 py-2 text-xs border border-slate-200 rounded-xl">
+                    {DAYS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 text-xs py-2">
+                  <input type="checkbox" checked={copyDayForm.overwriteTarget} onChange={(e) => setCopyDayForm((p) => ({ ...p, overwriteTarget: e.target.checked }))} />
+                  Overwrite target day draft slots
+                </label>
+                <button type="submit" className="px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 text-white">Copy Day Schedule</button>
+              </form>
+            )}
+
             {/* Step 3: Interactive Grid */}
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs overflow-x-auto">
               <table className="w-full border-collapse text-xs">
@@ -426,15 +468,28 @@ export default function TimetableBuilderSchedulerPage({ mode = 'create' }) {
                 {refs.faculty?.map((f) => <option key={f.id} value={f.id}>{f.full_name} ({f.employee_code})</option>)}
               </select>
               <select value={slotForm.classroomId} onChange={(e) => setSlotForm((p) => ({ ...p, classroomId: e.target.value }))} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">
-                <option value="">Select Classroom</option>
+                <option value="">Select Classroom (Optional)</option>
                 {refs.classrooms?.map((c) => <option key={c.id} value={c.id}>{c.room_number} ({c.room_type}, Cap {c.capacity})</option>)}
               </select>
-              <select value={slotForm.classType} onChange={(e) => setSlotForm((p) => ({ ...p, classType: e.target.value }))} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">
-                <option value="THEORY">THEORY</option>
-                <option value="PRACTICAL">PRACTICAL</option>
-                <option value="LAB">LAB</option>
-                <option value="SPECIAL">SPECIAL</option>
+              <select value={slotForm.labId} onChange={(e) => setSlotForm((p) => ({ ...p, labId: e.target.value }))} className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">
+                <option value="">Select Laboratory (For Practicals / Lab)</option>
+                {refs.labs?.map((l) => <option key={l.id} value={l.id}>{l.code} — {l.name} (Cap {l.capacity})</option>)}
               </select>
+              <div className="grid grid-cols-2 gap-2">
+                <select value={slotForm.classType} onChange={(e) => setSlotForm((p) => ({ ...p, classType: e.target.value }))} className="px-3 py-2 text-xs border border-slate-200 rounded-xl">
+                  <option value="THEORY">THEORY</option>
+                  <option value="PRACTICAL">PRACTICAL</option>
+                  <option value="LAB">LAB</option>
+                  <option value="SPECIAL">SPECIAL</option>
+                  <option value="REVISION">REVISION</option>
+                  <option value="SPORTS">SPORTS</option>
+                </select>
+                <input value={slotForm.practicalGroup} onChange={(e) => setSlotForm((p) => ({ ...p, practicalGroup: e.target.value }))} placeholder="Batch (e.g. Batch A)" className="px-3 py-2 text-xs border border-slate-200 rounded-xl" />
+              </div>
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked={Boolean(slotForm.doublePeriod)} onChange={(e) => setSlotForm((p) => ({ ...p, doublePeriod: e.target.checked, classType: e.target.checked ? 'PRACTICAL' : p.classType }))} />
+                Book Double Period (2 consecutive slots atomically)
+              </label>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setSlotModal(null)} className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200">Cancel</button>
                 <button type="submit" className="px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 text-white">Assign Slot</button>

@@ -87,6 +87,8 @@ const TimetableDashboardGridPage = lazy(() => import('../pages/chairman/timetabl
 const TimetableBuilderSchedulerPage = lazy(() => import('../pages/chairman/timetable/TimetableBuilderSchedulerPage'));
 const TimetableInfraSetupPage = lazy(() => import('../pages/chairman/timetable/TimetableInfraSetupPage'));
 const TimetableOpsGovPage = lazy(() => import('../pages/chairman/timetable/TimetableOpsGovPage'));
+const TimetableResourcesAvailPage = lazy(() => import('../pages/chairman/timetable/TimetableResourcesAvailPage'));
+const TimetableChangeApprovalPage = lazy(() => import('../pages/chairman/timetable/TimetableChangeApprovalPage'));
 const PortalTimetableViewer = lazy(() => import('../pages/timetable/PortalTimetableViewer'));
 const AttendanceDashboardStudentsPage = lazy(() => import('../pages/chairman/attendance/AttendanceDashboardStudentsPage'));
 const AttendanceMarkingWorkspacesPage = lazy(() => import('../pages/chairman/attendance/AttendanceMarkingWorkspacesPage'));
@@ -376,25 +378,55 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/academics/documents" element={<ChairmanAcademicOpsPage mode="documents" />} />
             <Route path="/dashboard/chairman/documents" element={<ChairmanAcademicOpsPage mode="documents" />} />
 
-            {/* 6B. Complete Enterprise Timetable Management System (19 Dedicated Modules) */}
+            {/* 6B. Complete Enterprise Timetable Management System (44 Dedicated Modules — Sections A-F) */}
             <Route path="/dashboard/chairman/timetables" element={<TimetableDashboardGridPage mode="overview" />} />
             <Route path="/dashboard/chairman/timetables/overview" element={<TimetableDashboardGridPage mode="overview" />} />
+            <Route path="/dashboard/chairman/timetables/master" element={<TimetableDashboardGridPage mode="master" />} />
             <Route path="/dashboard/chairman/timetables/academic" element={<TimetableBuilderSchedulerPage mode="academic" />} />
-            <Route path="/dashboard/chairman/timetables/create" element={<TimetableBuilderSchedulerPage mode="create" />} />
+            <Route path="/dashboard/chairman/timetables/branch-wise" element={<TimetableDashboardGridPage mode="branch-wise" />} />
+            <Route path="/dashboard/chairman/timetables/year-wise" element={<TimetableDashboardGridPage mode="year-wise" />} />
+            <Route path="/dashboard/chairman/timetables/section-wise" element={<TimetableDashboardGridPage mode="section-wise" />} />
             <Route path="/dashboard/chairman/timetables/class-wise" element={<TimetableDashboardGridPage mode="class-wise" />} />
             <Route path="/dashboard/chairman/timetables/faculty-wise" element={<TimetableDashboardGridPage mode="faculty-wise" />} />
-            <Route path="/dashboard/chairman/timetables/branch-wise" element={<TimetableDashboardGridPage mode="branch-wise" />} />
-            <Route path="/dashboard/chairman/timetables/section-wise" element={<TimetableDashboardGridPage mode="section-wise" />} />
             <Route path="/dashboard/chairman/timetables/subject-wise" element={<TimetableDashboardGridPage mode="subject-wise" />} />
+            <Route path="/dashboard/chairman/timetables/classroom-wise" element={<TimetableDashboardGridPage mode="classroom-wise" />} />
+            <Route path="/dashboard/chairman/timetables/lab-wise" element={<TimetableDashboardGridPage mode="lab-wise" />} />
+
+            <Route path="/dashboard/chairman/timetables/working-timings" element={<TimetableInfraSetupPage mode="working-timings" />} />
             <Route path="/dashboard/chairman/timetables/periods" element={<TimetableInfraSetupPage mode="periods" />} />
+            <Route path="/dashboard/chairman/timetables/breaks" element={<TimetableInfraSetupPage mode="breaks" />} />
+            <Route path="/dashboard/chairman/timetables/saturday-special" element={<TimetableInfraSetupPage mode="saturday-special" />} />
             <Route path="/dashboard/chairman/timetables/holidays" element={<TimetableInfraSetupPage mode="holidays" />} />
-            <Route path="/dashboard/chairman/timetables/classrooms" element={<TimetableInfraSetupPage mode="classrooms" />} />
-            <Route path="/dashboard/chairman/timetables/room-allocation" element={<TimetableInfraSetupPage mode="room-allocation" />} />
-            <Route path="/dashboard/chairman/timetables/substitutions" element={<TimetableOpsGovPage mode="substitutions" />} />
-            <Route path="/dashboard/chairman/timetables/conflicts" element={<TimetableOpsGovPage mode="conflicts" />} />
+            <Route path="/dashboard/chairman/timetables/rules" element={<TimetableOpsGovPage mode="rules" />} />
+
+            <Route path="/dashboard/chairman/timetables/create" element={<TimetableBuilderSchedulerPage mode="create" />} />
+            <Route path="/dashboard/chairman/timetables/manual-builder" element={<TimetableBuilderSchedulerPage mode="manual-builder" />} />
+            <Route path="/dashboard/chairman/timetables/auto-generator" element={<TimetableBuilderSchedulerPage mode="auto-generator" />} />
+            <Route path="/dashboard/chairman/timetables/lab-scheduler" element={<TimetableBuilderSchedulerPage mode="lab-scheduler" />} />
+            <Route path="/dashboard/chairman/timetables/copy-clone" element={<TimetableBuilderSchedulerPage mode="copy-clone" />} />
             <Route path="/dashboard/chairman/timetables/templates" element={<TimetableOpsGovPage mode="templates" />} />
+            <Route path="/dashboard/chairman/timetables/drafts" element={<TimetableOpsGovPage mode="drafts" />} />
+
+            <Route path="/dashboard/chairman/timetables/classrooms" element={<TimetableInfraSetupPage mode="classrooms" />} />
+            <Route path="/dashboard/chairman/timetables/labs" element={<TimetableResourcesAvailPage mode="labs" />} />
+            <Route path="/dashboard/chairman/timetables/room-allocation" element={<TimetableInfraSetupPage mode="room-allocation" />} />
+            <Route path="/dashboard/chairman/timetables/room-availability" element={<TimetableResourcesAvailPage mode="room-availability" />} />
+            <Route path="/dashboard/chairman/timetables/faculty-availability" element={<TimetableResourcesAvailPage mode="faculty-availability" />} />
+            <Route path="/dashboard/chairman/timetables/faculty-workload" element={<TimetableResourcesAvailPage mode="faculty-workload" />} />
+            <Route path="/dashboard/chairman/timetables/free-finder" element={<TimetableResourcesAvailPage mode="free-finder" />} />
+
+            <Route path="/dashboard/chairman/timetables/substitutions" element={<TimetableOpsGovPage mode="substitutions" />} />
+            <Route path="/dashboard/chairman/timetables/leave-impact" element={<TimetableOpsGovPage mode="leave-impact" />} />
+            <Route path="/dashboard/chairman/timetables/conflicts" element={<TimetableOpsGovPage mode="conflicts" />} />
+            <Route path="/dashboard/chairman/timetables/change-requests" element={<TimetableChangeApprovalPage mode="change-requests" />} />
+            <Route path="/dashboard/chairman/timetables/approvals" element={<TimetableChangeApprovalPage mode="approvals" />} />
             <Route path="/dashboard/chairman/timetables/publishing" element={<TimetableOpsGovPage mode="publishing" />} />
             <Route path="/dashboard/chairman/timetables/history" element={<TimetableOpsGovPage mode="history" />} />
+            <Route path="/dashboard/chairman/timetables/audit-logs" element={<TimetableOpsGovPage mode="audit-logs" />} />
+
+            <Route path="/dashboard/chairman/timetables/student-parent-views" element={<TimetableChangeApprovalPage mode="student-parent-views" />} />
+            <Route path="/dashboard/chairman/timetables/faculty-summary" element={<TimetableChangeApprovalPage mode="faculty-summary" />} />
+            <Route path="/dashboard/chairman/timetables/export-center" element={<TimetableChangeApprovalPage mode="export-center" />} />
             <Route path="/dashboard/chairman/timetables/reports" element={<TimetableOpsGovPage mode="reports" />} />
             <Route path="/dashboard/chairman/timetables/settings" element={<TimetableOpsGovPage mode="settings" />} />
 
