@@ -1,5 +1,6 @@
 import { ApiResponse } from '../../utils/apiResponse.js';
-import { StudentMasterService } from '../../services/student/studentMaster.service.js';
+import { ApiError } from '../../utils/apiError.js';
+import { StudentMasterService, assertActorCanAccessStudent } from '../../services/student/studentMaster.service.js';
 import { StudentLifecycleService } from '../../services/student/studentLifecycle.service.js';
 import { StudentServicesModule } from '../../services/student/studentServices.service.js';
 
@@ -233,7 +234,14 @@ export const StudentV2Controller = {
   // Documents, ID Cards, Accounts, Import/Export, Custom Fields
   async listDocuments(req, res, next) {
     try {
-      const data = await StudentServicesModule.listDocuments({ ...req.query, studentId: req.params.studentId || req.query.studentId });
+      const actor = getActor(req);
+      const targetStudentId = req.params.studentId || req.query.studentId;
+      if (targetStudentId) {
+        await assertActorCanAccessStudent(actor, targetStudentId);
+      } else if (['student', 'parent'].includes(String(actor.role || '').toLowerCase())) {
+        throw ApiError.forbidden('Students and parents must query only their own verified student documents');
+      }
+      const data = await StudentServicesModule.listDocuments({ ...req.query, studentId: targetStudentId });
       return ApiResponse.success(res, data, 'Student documents retrieved');
     } catch (err) {
       next(err);
@@ -242,7 +250,9 @@ export const StudentV2Controller = {
 
   async uploadDocument(req, res, next) {
     try {
-      const data = await StudentServicesModule.uploadDocument(req.params.studentId, req.body, getActor(req));
+      const actor = getActor(req);
+      await assertActorCanAccessStudent(actor, req.params.studentId);
+      const data = await StudentServicesModule.uploadDocument(req.params.studentId, req.body, actor);
       return ApiResponse.created(res, data, 'Private student document metadata stored');
     } catch (err) {
       next(err);

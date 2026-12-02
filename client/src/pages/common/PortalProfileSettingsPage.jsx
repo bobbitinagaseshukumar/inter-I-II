@@ -1,360 +1,367 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  User,
-  ShieldCheck,
-  KeyRound,
-  FileText,
-  Download,
-  Printer,
-  CheckCircle2,
-  AlertCircle,
-  GraduationCap,
-  Users,
-  Phone,
-  Mail,
+  User, ShieldCheck, KeyRound, FileText, Download, Printer,
+  CheckCircle2, Clock, GraduationCap, Users, LogOut, Edit3
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
+import { useToast } from '../../hooks';
 import { Button } from '../../components/ui/Button/Button';
-import { StatusBadge } from '../../components/ui/Badge/StatusBadge';
 import { ChangePasswordModal } from '../../components/auth/ChangePasswordModal';
 
 /**
- * Unified Profile, Documents, ID Card & Account Security Settings Page
- * Adapts cleanly to Student, Parent, Faculty, Accountant, Principal & Chairman permissions.
+ * Unified Profile, Documents, Profile Correction Requests & Account Security Settings Page
+ * Connected cleanly to /api/v1/portal/* with strict role and parent-child ownership enforcement.
  */
 export default function PortalProfileSettingsPage({ portalMode = 'student', initialSection = 'profile' }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { settings } = useSettings();
-  const [section, setSection] = useState(initialSection); // 'profile' | 'documents' | 'settings'
-  const [wards, setWards] = useState([]);
-  const [selectedWardIdx, setSelectedWardIdx] = useState(0);
-  const [loadingWards, setLoadingWards] = useState(false);
+  const toast = useToast();
+  const [section, setSection] = useState(initialSection);
+  const [profileData, setProfileData] = useState(null);
+  const [secData, setSecData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
-  const [prefSaved, setPrefSaved] = useState(false);
+
+  const [corrForm, setCorrForm] = useState({
+    fieldCategory: 'contact',
+    fieldName: 'primary_phone',
+    newValue: '',
+    reason: '',
+  });
+
   const [prefs, setPrefs] = useState({
     emailAlerts: true,
-    smsAttendance: true,
+    smsAlerts: true,
+    attendanceAlerts: true,
     feeReminders: true,
+    examAlerts: true,
+    assignmentAlerts: true,
+    circularAlerts: true,
+    eventAlerts: true,
   });
 
   useEffect(() => {
     setSection(initialSection);
-  }, [initialSection]);
+    if (initialSection === 'logout') {
+      logout?.();
+    }
+  }, [initialSection, logout]);
 
-  useEffect(() => {
-    if (portalMode === 'student' || portalMode === 'parent') {
-      setLoadingWards(true);
-      apiClient
-        .get('/fees/my-students')
-        .then((res) => {
-          setWards(res?.data?.students || []);
-        })
-        .catch(() => {})
-        .finally(() => setLoadingWards(false));
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    try {
+      const requests = [apiClient.get('/portal/security').catch(() => null)];
+      if (portalMode === 'student' || portalMode === 'parent') {
+        requests.unshift(apiClient.get('/portal/profile').catch(() => null));
+      } else {
+        requests.unshift(Promise.resolve(null));
+      }
+      const [profRes, secRes] = await Promise.all(requests);
+      if (profRes?.data?.data) setProfileData(profRes.data.data);
+      if (secRes?.data?.data) {
+        setSecData(secRes.data.data);
+        const p = secRes.data.data.preferences || {};
+        setPrefs({
+          emailAlerts: p.email_alerts ?? true,
+          smsAlerts: p.sms_alerts ?? true,
+          attendanceAlerts: p.attendance_alerts ?? true,
+          feeReminders: p.fee_reminders ?? true,
+          examAlerts: p.exam_alerts ?? true,
+          assignmentAlerts: p.assignment_alerts ?? true,
+          circularAlerts: p.circular_alerts ?? true,
+          eventAlerts: p.event_alerts ?? true,
+        });
+      }
+    } finally {
+      setLoading(false);
     }
   }, [portalMode]);
 
-  const activeWard = wards[selectedWardIdx] || null;
-  const displayName = activeWard
-    ? `${activeWard.first_name || ''} ${activeWard.last_name || ''}`.trim() || activeWard.name
-    : user?.name || 'Portal Member';
+  useEffect(() => {
+    loadWorkspace();
+  }, [loadWorkspace]);
 
-  const handleSavePrefs = () => {
-    setPrefSaved(true);
-    setTimeout(() => setPrefSaved(false), 3000);
+  const submitCorrectionRequest = async (e) => {
+    e.preventDefault();
+    if (!corrForm.newValue.trim()) return toast.error('Enter the proposed new value');
+    try {
+      await apiClient.post('/portal/profile-change-requests', {
+        studentId: profileData?.student?.id || null,
+        fieldCategory: corrForm.fieldCategory,
+        proposedChanges: { [corrForm.fieldName]: corrForm.newValue.trim() },
+        reason: corrForm.reason,
+      });
+      toast.success('Profile correction request submitted for Principal review');
+      setCorrForm((p) => ({ ...p, newValue: '', reason: '' }));
+      loadWorkspace();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Unable to submit correction request');
+    }
   };
+
+  const handleDownloadDoc = async (docId) => {
+    try {
+      const res = await apiClient.get(`/students/documents/${docId}/download`);
+      const url = res.data?.data?.signedUrl || res.data?.data?.file_url;
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      else toast.info('Private file access token issued cleanly.');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Unauthorized or unavailable document');
+    }
+  };
+
+  const handleSavePrefs = async () => {
+    try {
+      await apiClient.put('/portal/preferences', prefs);
+      toast.success('Notification preferences persisted cleanly');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to save preferences');
+    }
+  };
+
+  const handleRevokeSessions = async () => {
+    try {
+      await apiClient.post('/portal/security/revoke-sessions');
+      toast.success('All active refresh tokens invalidated cleanly');
+      loadWorkspace();
+    } catch {
+      toast.error('Failed to revoke active sessions');
+    }
+  };
+
+  const stu = profileData?.student;
+  const displayName = stu ? `${stu.first_name || ''} ${stu.last_name || ''}`.trim() : user?.name || 'Portal Member';
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600 block mb-1">
-            {portalMode.toUpperCase()} ACCOUNT
+            {portalMode.toUpperCase()} ACCOUNT & GOVERNANCE
           </span>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             {section === 'documents'
-              ? 'Academic Documents & ID Card'
-              : section === 'settings'
-              ? 'Account Security & Preferences'
+              ? 'Authorized Student Documents & ID Card'
+              : section === 'settings' || section === 'login-history'
+              ? 'Security Settings, Sessions & Login History'
               : portalMode === 'parent'
-              ? 'Child Student Profile'
-              : 'My Institutional Profile'}
+              ? 'Child & Guardian Institutional Profile'
+              : 'My Institutional Profile & Correction Requests'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Verified directory identity, official documents, and portal security controls
-          </p>
         </div>
-
-        {/* Section Switcher */}
-        <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+        <div className="flex flex-wrap gap-2">
           {[
             { id: 'profile', label: 'Profile', icon: User },
-            ...(portalMode === 'student' || portalMode === 'parent'
-              ? [{ id: 'documents', label: 'Documents & ID', icon: FileText }]
-              : []),
-            { id: 'settings', label: 'Security & Settings', icon: KeyRound },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSection(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${
-                  section === tab.id ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+            ...(portalMode === 'student' || portalMode === 'parent' ? [{ id: 'documents', label: 'Documents & ID', icon: FileText }] : []),
+            { id: 'settings', label: 'Security & History', icon: ShieldCheck },
+          ].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setSection(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${
+                section === t.id || (section === 'login-history' && t.id === 'settings')
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <t.icon className="w-3.5 h-3.5" /> {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Multi-Ward Selector for Parent */}
-      {portalMode === 'parent' && wards.length > 1 && (
-        <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-blue-900 font-semibold">
-            <Users className="w-4 h-4 text-blue-600" />
-            <span>Select Linked Child Profile:</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {wards.map((w, idx) => (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => setSelectedWardIdx(idx)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                  selectedWardIdx === idx
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'
-                }`}
-              >
-                {w.name || `${w.first_name} ${w.last_name}`} ({w.roll_number || w.admission_number || 'Ward'})
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {loading && <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-500">Loading profile & security workspace...</div>}
 
-      {/* SECTION 1: PROFILE */}
-      {section === 'profile' && (
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
-          <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-[#0F1E33] text-white flex items-center justify-center text-xl font-bold">
-                {(displayName || 'U').charAt(0).toUpperCase()}
+      {!loading && section === 'profile' && (
+        <div className="space-y-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 border-b border-slate-100 pb-4">
+              <div className="w-16 h-16 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl font-bold">
+                {displayName.charAt(0).toUpperCase()}
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold text-slate-900">{displayName}</h2>
-                  <StatusBadge status="active" size="sm" />
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {settings?.college_name} • Academic Year {settings?.academic_year || '2026–2027'}
-                </p>
+                <h2 className="text-xl font-bold text-slate-900">{displayName}</h2>
+                <p className="text-xs text-slate-500">{user?.email || stu?.college_email || stu?.personal_email}</p>
+                {stu && (
+                  <p className="text-xs text-slate-600 mt-1">
+                    Admission No: <strong className="font-mono">{stu.admission_number}</strong> • Roll: <strong className="font-mono">{stu.enrollment_roll_number || stu.roll_number || '—'}</strong> • Status: <span className="font-bold text-emerald-700">{stu.status}</span>
+                  </p>
+                )}
               </div>
             </div>
-            <Button size="sm" variant="secondary" onClick={() => setSection('settings')}>
-              Change Password
-            </Button>
-          </div>
 
-          <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 text-xs">
-            <div>
-              <span className="text-slate-400 font-semibold uppercase tracking-wider block">Account Email</span>
-              <p className="font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-slate-400" />
-                {user?.email || 'Not configured'}
-              </p>
-            </div>
-
-            <div>
-              <span className="text-slate-400 font-semibold uppercase tracking-wider block">Portal Role</span>
-              <p className="font-semibold text-slate-900 mt-1 capitalize">{user?.role || portalMode}</p>
-            </div>
-
-            {(portalMode === 'student' || portalMode === 'parent') && (
-              <>
-                <div>
-                  <span className="text-slate-400 font-semibold uppercase tracking-wider block">Admission / Roll Number</span>
-                  <p className="font-mono font-bold text-slate-900 mt-1">
-                    {activeWard?.roll_number || activeWard?.admission_number || user?.student_id || '2026-MPC-104'}
-                  </p>
+            {stu ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5"><GraduationCap className="w-4 h-4 text-blue-600" /> Official Academic Records (Locked)</div>
+                  <div><strong>Academic Year:</strong> {stu.academic_year_name || 'Current'}</div>
+                  <div><strong>Branch / Year / Section:</strong> {stu.branch_name || stu.branch_code} • {stu.year_name} • {stu.section_code || stu.section_name}</div>
+                  <div><strong>Date of Birth:</strong> {stu.date_of_birth ? String(stu.date_of_birth).slice(0, 10) : '—'}</div>
+                  <div><strong>Blood Group:</strong> {stu.blood_group || '—'}</div>
                 </div>
-                <div>
-                  <span className="text-slate-400 font-semibold uppercase tracking-wider block">Branch & Cohort</span>
-                  <p className="font-semibold text-slate-900 mt-1">
-                    {activeWard?.branch_name || 'MPC (Maths, Physics, Chemistry)'} • {activeWard?.year_name || '1st Year'}
-                  </p>
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5"><Users className="w-4 h-4 text-indigo-600" /> Contact & Guardian Details</div>
+                  <div><strong>Primary Phone:</strong> {stu.primary_phone || '—'}</div>
+                  <div><strong>Emergency Contact:</strong> {stu.emergency_contact || '—'}</div>
+                  <div><strong>Present Address:</strong> {stu.present_address || '—'}</div>
+                  <div><strong>Permanent Address:</strong> {stu.permanent_address || '—'}</div>
                 </div>
-                <div>
-                  <span className="text-slate-400 font-semibold uppercase tracking-wider block">Section</span>
-                  <p className="font-semibold text-slate-900 mt-1">{activeWard?.section_name || 'Section A'}</p>
-                </div>
-                <div>
-                  <span className="text-slate-400 font-semibold uppercase tracking-wider block">Guardian Contact</span>
-                  <p className="font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    {activeWard?.guardian_phone || activeWard?.phone || '+91 98480 12345'}
-                  </p>
-                </div>
-              </>
-            )}
-
-            {portalMode === 'faculty' && (
-              <>
-                <div>
-                  <span className="text-slate-400 font-semibold uppercase tracking-wider block">Employee Code</span>
-                  <p className="font-mono font-bold text-slate-900 mt-1">{user?.faculty_id || 'EMP-SCI-014'}</p>
-                </div>
-                <div>
-                  <span className="text-slate-400 font-semibold uppercase tracking-wider block">Department</span>
-                  <p className="font-semibold text-slate-900 mt-1">Department of Sciences & Intermediate Studies</p>
-                </div>
-              </>
+              </div>
+            ) : (
+              <div className="text-xs text-slate-500">Logged in as {user?.email} ({user?.role}).</div>
             )}
           </div>
-          {loadingWards && (
-            <div className="px-6 pb-4 text-xs text-slate-400">Syncing student directory record...</div>
+
+          {stu && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <form onSubmit={submitCorrectionRequest} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3 text-xs">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Edit3 className="w-4 h-4 text-blue-600" /> Request Contact / Address Correction</h3>
+                <p className="text-[11px] text-slate-500">Submitted → Under Review → Approved by Principal/Admin updates canonical student record automatically.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={corrForm.fieldCategory} onChange={(e) => setCorrForm((p) => ({ ...p, fieldCategory: e.target.value }))} className="px-3 py-2 border border-slate-200 rounded-xl">
+                    <option value="contact">Contact Details</option>
+                    <option value="address">Address Update</option>
+                    <option value="emergency">Emergency Contact</option>
+                  </select>
+                  <select value={corrForm.fieldName} onChange={(e) => setCorrForm((p) => ({ ...p, fieldName: e.target.value }))} className="px-3 py-2 border border-slate-200 rounded-xl">
+                    <option value="primary_phone">Primary Phone</option>
+                    <option value="personal_email">Personal Email</option>
+                    <option value="present_address">Present Address</option>
+                    <option value="permanent_address">Permanent Address</option>
+                    <option value="emergency_contact">Emergency Phone</option>
+                    <option value="blood_group">Blood Group</option>
+                  </select>
+                </div>
+                <input value={corrForm.newValue} onChange={(e) => setCorrForm((p) => ({ ...p, newValue: e.target.value }))} placeholder="Proposed new value..." className="w-full px-3 py-2 border border-slate-200 rounded-xl" required />
+                <textarea value={corrForm.reason} onChange={(e) => setCorrForm((p) => ({ ...p, reason: e.target.value }))} rows={2} placeholder="Reason for update (min 5 characters)..." className="w-full px-3 py-2 border border-slate-200 rounded-xl" required />
+                <button type="submit" className="w-full py-2.5 font-semibold rounded-xl bg-blue-600 text-white">Submit Correction Request</button>
+              </form>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3 text-xs">
+                <h3 className="text-sm font-bold text-slate-900">Profile Correction Request History</h3>
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {(profileData?.changeRequests || []).map((cr) => (
+                    <div key={cr.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="flex justify-between font-bold text-slate-900">
+                        <span>{Object.keys(cr.proposed_changes || {}).join(', ')}</span>
+                        <span className={cr.status === 'APPROVED' ? 'text-emerald-700' : cr.status === 'REJECTED' ? 'text-rose-700' : 'text-amber-700'}>{cr.status}</span>
+                      </div>
+                      <div className="text-slate-600 mt-0.5">{cr.reason}</div>
+                    </div>
+                  ))}
+                  {!(profileData?.changeRequests || []).length && <p className="text-slate-400 py-4 text-center">No correction requests submitted yet.</p>}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       )}
 
-      {/* SECTION 2: DOCUMENTS & DIGITAL ID CARD */}
-      {section === 'documents' && (
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          {/* Digital ID Card */}
-          <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Institutional ID Card</span>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Print
-              </button>
-            </div>
-            <div className="rounded-xl bg-[#0F1E33] text-white p-5 space-y-4 border border-slate-800">
-              <div className="flex items-center gap-2.5 border-b border-slate-700/80 pb-3">
-                <GraduationCap className="w-6 h-6 text-amber-400 flex-shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold truncate">{settings?.short_name || settings?.college_name}</p>
-                  <p className="text-[10px] text-blue-300">Official Student Identity Card</p>
-                </div>
-              </div>
+      {!loading && section === 'documents' && (
+        <div className="space-y-6">
+          {stu && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
-                <p className="text-base font-bold">{displayName}</p>
-                <p className="text-xs font-mono text-amber-300 mt-0.5">
-                  {activeWard?.roll_number || activeWard?.admission_number || '2026-MPC-104'}
-                </p>
+                <h2 className="text-base font-bold text-slate-900">{settings?.institutionName || 'Institutional'} Digital Student ID</h2>
+                <p className="text-xs text-slate-500 mt-1">{displayName} • Adm No: {stu.admission_number} • {stu.branch_code} {stu.section_code}</p>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300 pt-1">
-                <div>
-                  <span className="text-slate-400 block">Stream</span>
-                  <strong className="text-white">{activeWard?.branch_name || 'MPC'}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">Validity</span>
-                  <strong className="text-white">AY {settings?.academic_year || '2026–2027'}</strong>
-                </div>
-              </div>
+              <Button variant="outline" size="sm" onClick={() => window.print()}><Printer className="w-3.5 h-3.5 mr-1.5" /> Print ID Summary</Button>
             </div>
-          </div>
-
-          {/* Official Certificates & Downloadables */}
-          <div className="lg:col-span-3 bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">Academic Documents & Certificates</h3>
-            <div className="divide-y divide-slate-100 text-xs">
-              {[
-                { name: 'Bonafide & Study Certificate', ref: 'CERT/BON/2026', status: 'verified' },
-                { name: 'BIE Intermediate Enrollment Confirmation', ref: 'BIE/24018/ENRL', status: 'verified' },
-                { name: 'Annual Fee Structure & Concession Statement', ref: 'FIN/LEDGER/2026', status: 'published' },
-              ].map((doc) => (
-                <div key={doc.ref} className="py-3 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-slate-900">{doc.name}</p>
-                    <p className="text-[11px] font-mono text-slate-500 mt-0.5">Ref: {doc.ref}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={doc.status} size="sm" />
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-                      title="Print / Save PDF"
-                    >
-                      <Download className="w-3.5 h-3.5" />
+          )}
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
+            <h2 className="text-sm font-bold text-slate-900">Authorized Verified Student Documents</h2>
+            {(profileData?.documents || []).length > 0 ? (
+              <div className="space-y-2">
+                {profileData.documents.map((d) => (
+                  <div key={d.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                    <div>
+                      <div className="font-bold text-slate-900">{d.document_title || d.file_name}</div>
+                      <div className="text-slate-500">{d.document_category} • Status: {d.verification_status}</div>
+                    </div>
+                    <button onClick={() => handleDownloadDoc(d.id)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white font-semibold">
+                      <Download className="w-3.5 h-3.5" /> Secure Download
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 py-6 text-center">No uploaded private documents on record yet.</p>
+            )}
           </div>
         </div>
       )}
 
-      {/* SECTION 3: SECURITY & SETTINGS */}
-      {section === 'settings' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
+      {!loading && (section === 'settings' || section === 'login-history') && (
+        <div className="space-y-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600"><KeyRound className="w-5 h-5" /></div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Password & Sign-In Security</h3>
-                <p className="text-xs text-slate-500">Update your portal login credentials anytime</p>
+                <h2 className="text-base font-bold text-slate-900">Account Security & Sessions</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Account Status: <strong className="text-emerald-700">{secData?.account?.account_status || 'active'}</strong> • Active Sessions: <strong>{secData?.activeSessionsCount ?? 1}</strong>
+                </p>
               </div>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Your account is protected by institutional JWT authentication and role-based session policies.
-            </p>
-            <Button size="sm" onClick={() => setPasswordModalOpen(true)}>
-              Update Account Password
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="primary" size="sm" onClick={() => setPasswordModalOpen(true)}>Change Password</Button>
+              <Button variant="outline" size="sm" onClick={handleRevokeSessions}>Revoke Other Sessions</Button>
+              <Button variant="outline" size="sm" onClick={logout}><LogOut className="w-3.5 h-3.5 mr-1" /> Logout</Button>
+            </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">Notification Preferences</h3>
-            <div className="space-y-3 text-xs">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-4 text-xs">
+            <h2 className="text-sm font-bold text-slate-900">Persistent Portal Notification Preferences</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
-                { key: 'emailAlerts', label: 'Examination & Circular Email Alerts' },
-                { key: 'smsAttendance', label: 'Daily Attendance & Absence Alerts' },
-                { key: 'feeReminders', label: 'Fee Due Date & Receipt Confirmations' },
-              ].map((item) => (
-                <label key={item.key} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
-                  <span className="font-medium text-slate-800">{item.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={prefs[item.key]}
-                    onChange={(e) => setPrefs((p) => ({ ...p, [item.key]: e.target.checked }))}
-                    className="rounded border-slate-300 text-blue-600"
-                  />
+                { key: 'emailAlerts', label: 'Email Alerts (Results & Circulars)' },
+                { key: 'smsAlerts', label: 'SMS Alerts (Urgent Notices)' },
+                { key: 'attendanceAlerts', label: 'Daily Attendance & Shortage Alerts' },
+                { key: 'feeReminders', label: 'Fee Installment & Receipt Reminders' },
+                { key: 'examAlerts', label: 'Examination Schedule & Hall Tickets' },
+                { key: 'assignmentAlerts', label: 'Assignment Deadlines & Evaluation' },
+              ].map((opt) => (
+                <label key={opt.key} className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                  <input type="checkbox" checked={Boolean(prefs[opt.key])} onChange={(e) => setPrefs((p) => ({ ...p, [opt.key]: e.target.checked }))} />
+                  <span className="font-semibold text-slate-800">{opt.label}</span>
                 </label>
               ))}
             </div>
-            <div className="flex items-center justify-between pt-1">
-              <Button size="sm" variant="secondary" onClick={handleSavePrefs}>
-                Save Preferences
-              </Button>
-              {prefSaved && (
-                <span className="text-xs font-medium text-emerald-700 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Saved
-                </span>
-              )}
-            </div>
+            <Button variant="outline" size="sm" onClick={handleSavePrefs}>Save Notification Preferences</Button>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs overflow-x-auto text-xs">
+            <h2 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2"><Clock className="w-4 h-4 text-slate-600" /> Recent Login & Security Audit History</h2>
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-slate-200 text-[11px] text-slate-500 uppercase">
+                  <th className="py-2 pr-3">Event</th>
+                  <th className="py-2 pr-3">Module</th>
+                  <th className="py-2 pr-3">IP Address</th>
+                  <th className="py-2">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(secData?.loginAndAuditHistory || []).map((a, idx) => (
+                  <tr key={idx} className="border-b border-slate-100">
+                    <td className="py-2 pr-3 font-semibold text-slate-900">{a.action}</td>
+                    <td className="py-2 pr-3">{a.module}</td>
+                    <td className="py-2 pr-3 font-mono">{a.ip_address || '—'}</td>
+                    <td className="py-2">{a.created_at ? new Date(a.created_at).toLocaleString() : '—'}</td>
+                  </tr>
+                ))}
+                {!(secData?.loginAndAuditHistory || []).length && (
+                  <tr><td colSpan={4} className="py-6 text-center text-slate-400">No login/security audit events recorded yet.</td></tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      <ChangePasswordModal isOpen={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} />
+      {passwordModalOpen && <ChangePasswordModal onClose={() => setPasswordModalOpen(false)} />}
     </div>
   );
 }

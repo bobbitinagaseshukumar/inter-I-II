@@ -1,284 +1,217 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import {
-  CalendarCheck,
-  Award,
-  CreditCard,
-  Bell,
-  ArrowRight,
-  MessageSquare,
-  Users,
-  FileText,
-  Download,
-  Clock,
+  CalendarCheck, Award, CreditCard, Bell, ArrowRight,
+  MessageSquare, Users, FileText, Clock, AlertTriangle
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { useSettings } from '../../context/SettingsContext';
-import { StatusBadge } from '../../components/ui/Badge/StatusBadge';
 import { formatINR } from '../../components/fees/feeUtils';
 
 export const ParentDashboard = () => {
   const { user } = useAuth();
-  const { settings } = useSettings();
-  const [wards, setWards] = useState([]);
-  const [selectedIdx, setSelectedIdx] = useState(0);
-  const [ledger, setLedger] = useState(null);
-  const [attendance, setAttendance] = useState(null);
-  const [marks, setMarks] = useState(null);
-  const [notices, setNotices] = useState([]);
+  const { studentId: routeStudentId } = useParams();
+  const [payload, setPayload] = useState(null);
+  const [selectedStudentId, setSelectedStudentId] = useState(routeStudentId || '');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    const loadParentOverview = async () => {
-      setLoading(true);
-      try {
-        const [stRes, pubRes] = await Promise.allSettled([
-          apiClient.get('/fees/my-students'),
-          apiClient.get('/public/homepage-bundle'),
-        ]);
-        const list = stRes.status === 'fulfilled' ? stRes.value?.data?.students || [] : [];
-        setWards(list);
-        if (pubRes.status === 'fulfilled' && pubRes.value?.data) {
-          setNotices([
-            ...(pubRes.value.data.notices || []).slice(0, 2),
-            ...(pubRes.value.data.events || []).slice(0, 1),
-          ]);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadParentOverview();
+  const loadDashboard = useCallback((stuId = '') => {
+    setLoading(true);
+    setError('');
+    apiClient
+      .get('/portal/parent/dashboard', { params: stuId ? { studentId: stuId } : {} })
+      .then((res) => {
+        const d = res.data?.data || null;
+        setPayload(d);
+        if (d?.activeStudentId) setSelectedStudentId(d.activeStudentId);
+      })
+      .catch((err) => setError(err?.response?.data?.message || 'Unable to load Parent Portal dashboard'))
+      .finally(() => setLoading(false));
   }, []);
 
-  const activeWard = wards[selectedIdx] || null;
-
   useEffect(() => {
-    const stuId = activeWard?.id || 'stu-101';
-    Promise.allSettled([
-      activeWard?.id ? apiClient.get(`/fees/student/${activeWard.id}/ledger`) : Promise.resolve(null),
-      apiClient.get(`/attendance/parent/${stuId}`),
-      apiClient.get(`/marks/parent/${stuId}`),
-    ]).then(([led, att, mk]) => {
-      if (led.status === 'fulfilled' && led.value?.data) setLedger(led.value.data);
-      if (att.status === 'fulfilled' && att.value?.data) setAttendance(att.value.data?.data || att.value.data);
-      if (mk.status === 'fulfilled' && mk.value?.data) setMarks(mk.value.data?.data || mk.value.data);
-    });
-  }, [activeWard?.id]);
+    loadDashboard(routeStudentId || '');
+  }, [loadDashboard, routeStudentId]);
 
-  const wardName = activeWard
-    ? `${activeWard.first_name || ''} ${activeWard.last_name || ''}`.trim() || activeWard.name
-    : 'Your Ward';
-  const rollNumber = activeWard?.roll_number || activeWard?.admission_number || '2026-MPC-104';
+  if (loading && !payload) {
+    return <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">Loading verified parent dashboard...</div>;
+  }
 
-  const account = ledger?.account;
-  const totalFee = Number(account?.net_payable ?? account?.total_fee ?? 0);
-  const paidFee = Number(account?.total_paid ?? 0);
-  const pendingFee = Number(account?.balance_due ?? 0);
+  if (error) {
+    return (
+      <div className="bg-white border border-rose-200 rounded-2xl p-6 text-sm text-rose-700">
+        {error}
+      </div>
+    );
+  }
 
-  const presentDays = attendance?.overallMetrics?.presentCount ?? 42;
-  const absentDays = attendance?.overallMetrics?.absentCount ?? 3;
-  const attPct = attendance?.overallMetrics?.percentage ?? 93;
-  const marksPct = marks?.summary?.overallPercentage ?? '94.8';
+  const children = payload?.children || [];
+  const dash = payload?.activeDashboard || {};
+  const stu = dash.student || {};
+  const att = dash.attendance || {};
+  const fees = dash.fees || {};
+  const assign = dash.assignments || {};
+  const exams = dash.examinations || {};
+  const notifs = payload?.parentNotifications || [];
 
   return (
     <div className="space-y-6">
-      {/* 1. Simple Ward Identity & Selector */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xs">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xl font-bold flex-shrink-0">
-            {wardName.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">
-              Parent Progress View • Welcome, {user?.name || 'Parent'}
-            </span>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">{wardName}</h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Roll No: <strong className="font-mono text-slate-800">{rollNumber}</strong> •{' '}
-              {activeWard?.branch_name || 'MPC'} ({activeWard?.year_name || '1st Year'},{' '}
-              {activeWard?.section_name || 'Section A'}) • AY {settings?.academic_year || '2026–2027'}
-            </p>
-          </div>
-        </div>
-
-        {/* Multi-child selector if parent has >1 linked ward */}
-        <div className="flex flex-wrap items-center gap-2">
-          {wards.length > 1 && (
-            <div className="flex items-center gap-1.5 mr-2">
-              <Users className="w-4 h-4 text-slate-500" />
-              <select
-                value={selectedIdx}
-                onChange={(e) => setSelectedIdx(Number(e.target.value))}
-                className="text-xs font-semibold border border-slate-300 rounded-lg px-2.5 py-2 bg-white text-slate-800"
-              >
-                {wards.map((w, i) => (
-                  <option key={w.id} value={i}>
-                    {w.name || `${w.first_name} ${w.last_name}`} ({w.roll_number || w.admission_number})
-                  </option>
-                ))}
-              </select>
+      {/* 1. Multi-Child Verified Selector */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xl font-bold flex-shrink-0">
+              {(stu.fullName || 'C').charAt(0).toUpperCase()}
             </div>
-          )}
-          <Link
-            to="/dashboard/parent/fees"
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
-          >
-            <CreditCard className="w-4 h-4" />
-            <span>{pendingFee > 0 ? 'Pay Fees Online' : 'View Fee Receipts'}</span>
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">
+                Parent Portal • Welcome, {user?.name || payload?.parentProfile?.father_name || 'Parent'}
+              </span>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">{stu.fullName || 'Linked Child'}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Adm No: <strong className="font-mono text-slate-800">{stu.admissionNumber}</strong> •{' '}
+                {stu.branchName || stu.branchCode || 'Branch'} ({stu.yearName || 'Year'} • {stu.sectionCode || stu.sectionName || 'Section'})
+              </p>
+            </div>
+          </div>
+          <Link to="/dashboard/parent/fees" className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+            {fees.balanceDue > 0 ? 'Pay Fees Online' : 'View Fee Receipts'}
           </Link>
         </div>
+
+        {children.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+            <span className="text-[11px] font-bold uppercase text-slate-400 self-center mr-1 flex items-center gap-1"><Users className="w-3.5 h-3.5" /> Verified Children:</span>
+            {children.map((c) => {
+              const active = String(c.id) === String(selectedStudentId);
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => {
+                    setSelectedStudentId(c.id);
+                    loadDashboard(c.id);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                    active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {c.fullName} ({c.branchCode || 'Stream'} • {c.sectionCode || 'Sec'})
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* 2. Four Plain-Language Summary Boxes */}
+      {/* Attendance Shortage Alert */}
+      {att.percentage != null && att.percentage < 75 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 text-amber-600" />
+            Attendance Shortage Alert: {stu.fullName}'s verified attendance is {att.percentage}% (below institutional 75% threshold).
+          </div>
+          <Link to="/dashboard/parent/attendance" className="font-bold text-amber-900 underline whitespace-nowrap">Review Dates</Link>
+        </div>
+      )}
+
+      {/* 2. Child Key Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link
-          to="/dashboard/parent/attendance"
-          className="bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-5 shadow-2xs transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Attendance Status</span>
-            <StatusBadge status={Number(attPct) >= 75 ? 'present' : 'absent'} size="sm" />
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Child Attendance</span>
+            <CalendarCheck className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2">{attPct}%</p>
-          <p className="text-xs text-slate-600 mt-1">
-            <strong className="text-emerald-700">{presentDays}</strong> days present •{' '}
-            <strong className="text-rose-600">{absentDays}</strong> absent
-          </p>
-        </Link>
+          {att.percentage != null ? (
+            <>
+              <div className="text-2xl font-bold text-slate-900 mt-2">{att.percentage}%</div>
+              <div className="text-[11px] text-slate-500 mt-1">{att.presentCount} Present • {att.absentCount} Absent • {att.approvedLeavesCount} Approved Leave</div>
+            </>
+          ) : (
+            <div className="text-sm font-medium text-slate-400 mt-3">No attendance sessions recorded</div>
+          )}
+        </div>
 
-        <Link
-          to="/dashboard/parent/marks"
-          className="bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-5 shadow-2xs transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Recent Marks</span>
-            <Award className="w-4 h-4 text-blue-600" />
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Latest Published Result</span>
+            <Award className="w-4 h-4 text-indigo-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2">{marksPct}%</p>
-          <p className="text-xs text-blue-600 font-medium mt-1 flex items-center gap-1">
-            <span>View Full Report Card</span>
-            <ArrowRight className="w-3 h-3" />
-          </p>
-        </Link>
+          {exams.recentPublishedResults?.[0] ? (
+            <>
+              <div className="text-2xl font-bold text-slate-900 mt-2">{Number(exams.recentPublishedResults[0].percentage || 0).toFixed(1)}%</div>
+              <div className="text-[11px] text-slate-500 mt-1">{exams.recentPublishedResults[0].examination_title} (Grade {exams.recentPublishedResults[0].grade})</div>
+            </>
+          ) : (
+            <div className="text-sm font-medium text-slate-400 mt-3">No published exam results yet</div>
+          )}
+        </div>
 
-        <Link
-          to="/dashboard/parent/fees"
-          className="bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-5 shadow-2xs transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Remaining Fee Balance</span>
-            <StatusBadge status={pendingFee > 0 ? 'pending' : 'paid'} size="sm" />
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Outstanding Fees</span>
+            <CreditCard className="w-4 h-4 text-rose-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2 tabular-nums">
-            {loading && !ledger ? '—' : formatINR(pendingFee)}
-          </p>
-          <p className="text-xs text-slate-600 mt-1">
-            Paid: <strong className="text-emerald-700">{formatINR(paidFee)}</strong> of {formatINR(totalFee)}
-          </p>
-        </Link>
+          {fees.balanceDue != null ? (
+            <>
+              <div className="text-2xl font-bold text-slate-900 mt-2">{formatINR(fees.balanceDue)}</div>
+              <div className="text-[11px] text-slate-500 mt-1">Paid: {formatINR(fees.totalPaid)}</div>
+            </>
+          ) : (
+            <div className="text-sm font-medium text-slate-400 mt-3">Fee ledger not configured</div>
+          )}
+        </div>
 
-        <Link
-          to="/dashboard/parent/timetable"
-          className="bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-5 shadow-2xs transition-colors"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Timetable & Homework</span>
-            <Clock className="w-4 h-4 text-blue-600" />
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Pending Assignments</span>
+            <FileText className="w-4 h-4 text-amber-600" />
           </div>
-          <p className="text-lg font-bold text-slate-900 mt-2">Class Schedule</p>
-          <p className="text-xs text-blue-600 font-medium mt-1 flex items-center gap-1">
-            <span>Check daily classes & tasks</span>
-            <ArrowRight className="w-3 h-3" />
-          </p>
-        </Link>
+          <div className="text-2xl font-bold text-slate-900 mt-2">{assign.pendingCount ?? 0}</div>
+          <div className="text-[11px] text-slate-500 mt-1">Out of {assign.totalCount ?? 0} tasks • {exams.upcoming?.length || 0} Upcoming Exam(s)</div>
+        </div>
       </div>
 
-      {/* 3. Clear Parent Action & Updates Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Fee & Receipt Helper */}
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
+      {/* 3. Timetable, Assignments & Notifications */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">Fee Payment & Receipts</h2>
-            <Link to="/dashboard/parent/fees" className="text-xs font-semibold text-blue-600 hover:underline">
-              Open Fee Portal →
-            </Link>
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Clock className="w-4 h-4 text-blue-600" /> Today's Child Classes (Published)</h2>
+            <Link to="/dashboard/parent/timetable" className="text-xs font-semibold text-blue-600 flex items-center gap-1">Weekly View <ArrowRight className="w-3 h-3" /></Link>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Review assigned term fees, pay securely online, upload UTR payment proof if paid by bank transfer, or download official stamped receipts.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-            <Link
-              to="/dashboard/parent/fees"
-              className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-50 font-semibold text-blue-900 flex items-center justify-between"
-            >
-              <span className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-blue-600" />
-                {pendingFee > 0 ? 'Pay Fees / Submit UTR' : 'View Fee History'}
-              </span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              to="/dashboard/parent/documents"
-              className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-800 flex items-center justify-between"
-            >
-              <span className="flex items-center gap-2">
-                <Download className="w-4 h-4 text-slate-600" />
-                ID Card & Certificates
-              </span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-
-        {/* College Notices & Mentor Communication */}
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Bell className="w-4 h-4 text-blue-600" />
-              <span>School Notices & Teacher Remarks</span>
-            </h2>
-            <Link to="/dashboard/parent/announcements" className="text-xs font-semibold text-blue-600 hover:underline">
-              All Notices →
-            </Link>
-          </div>
-
-          <div className="space-y-2.5 text-xs">
-            {notices.length > 0 ? (
-              notices.map((n) => (
-                <div key={n.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <p className="font-bold text-slate-900 line-clamp-1">{n.title}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{n.summary}</p>
-                </div>
-              ))
-            ) : (
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-slate-600">
-                No urgent alerts right now. Your child’s attendance and fee status are up to date.
+          {(dash.timetable?.todayClasses || []).length > 0 ? dash.timetable.todayClasses.map((c) => (
+            <div key={c.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between text-xs">
+              <div>
+                <div className="font-bold text-slate-900">{c.subject_name}</div>
+                <div className="text-slate-500">{c.faculty_name} • Room {c.room_number || c.lab_name || 'TBA'}</div>
               </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2.5 pt-1 text-xs">
-            <Link
-              to="/dashboard/parent/remarks"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-blue-600" />
-              <span>Teacher Remarks & Message</span>
-            </Link>
-            <Link
-              to="/dashboard/parent/complaints"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700"
-            >
-              <FileText className="w-3.5 h-3.5 text-slate-600" />
-              <span>Submit Support Request</span>
-            </Link>
-          </div>
+              <span className="font-mono font-semibold text-slate-700">{String(c.start_time || '').slice(0, 5)}–{String(c.end_time || '').slice(0, 5)}</span>
+            </div>
+          )) : <p className="text-xs text-slate-400 py-4 text-center">No published classes today.</p>}
         </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Bell className="w-4 h-4 text-indigo-600" /> Recent College Notifications</h2>
+            <Link to="/dashboard/parent/notifications" className="text-xs font-semibold text-blue-600 flex items-center gap-1">Inbox <ArrowRight className="w-3 h-3" /></Link>
+          </div>
+          {notifs.slice(0, 5).map((n) => (
+            <div key={n.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div className="font-bold text-slate-900">{n.title}</div>
+              <div className="text-slate-600 mt-0.5">{n.message}</div>
+            </div>
+          ))}
+          {!notifs.length && <p className="text-xs text-slate-400 py-4 text-center">No notifications received yet.</p>}
+        </div>
+      </div>
+
+      {/* 4. Quick Portal Navigation */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs flex flex-wrap gap-2.5 text-xs font-semibold">
+        <Link to="/dashboard/parent/leaves" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Apply for Child Leave</Link>
+        <Link to="/dashboard/parent/communication" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5"><MessageSquare className="w-3.5 h-3.5 text-blue-600" /> Message Class Teacher</Link>
+        <Link to="/dashboard/parent/appointments" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Request PTM Appointment</Link>
+        <Link to="/dashboard/parent/learning" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Monitor Homework & Assignments</Link>
       </div>
     </div>
   );
 };
-
-export default ParentDashboard;

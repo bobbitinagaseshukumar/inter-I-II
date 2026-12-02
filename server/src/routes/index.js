@@ -32,6 +32,7 @@ import transportRoutes from './transportRoutes.js';
 import hostelRoutes from './hostelRoutes.js';
 import inventoryRoutes from './inventoryRoutes.js';
 import hrRoutes from './hrRoutes.js';
+import portalRoutes from './portalRoutes.js';
 
 const router = Router();
 
@@ -69,6 +70,7 @@ router.use('/transport', transportRoutes);
 router.use('/hostel', hostelRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/hr', hrRoutes);
+router.use('/portal', portalRoutes);
 router.use('/academic-documents', academicDocumentRoutes);
 router.use('/homework', academicDocumentRoutes);
 

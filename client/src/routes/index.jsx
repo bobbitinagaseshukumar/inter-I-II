@@ -90,6 +90,9 @@ const TimetableOpsGovPage = lazy(() => import('../pages/chairman/timetable/Timet
 const TimetableResourcesAvailPage = lazy(() => import('../pages/chairman/timetable/TimetableResourcesAvailPage'));
 const TimetableChangeApprovalPage = lazy(() => import('../pages/chairman/timetable/TimetableChangeApprovalPage'));
 const PortalTimetableViewer = lazy(() => import('../pages/timetable/PortalTimetableViewer'));
+const PortalAcademicOverviewPage = lazy(() => import('../pages/portal/PortalAcademicOverviewPage'));
+const PortalNotificationCenterPage = lazy(() => import('../pages/portal/PortalNotificationCenterPage'));
+const PortalChildrenOverviewPage = lazy(() => import('../pages/portal/PortalChildrenOverviewPage'));
 const AttendanceDashboardStudentsPage = lazy(() => import('../pages/chairman/attendance/AttendanceDashboardStudentsPage'));
 const AttendanceMarkingWorkspacesPage = lazy(() => import('../pages/chairman/attendance/AttendanceMarkingWorkspacesPage'));
 const AttendanceFacultyLeavePage = lazy(() => import('../pages/chairman/attendance/AttendanceFacultyLeavePage'));
@@ -986,35 +989,86 @@ export const AppRouter = () => {
             <Route path="/dashboard/principal/*" element={<SuperAdminDashboard />} />
           </Route>
 
-          {/* Student Portal (Digital Campus) */}
+          {/* Student Portal (Complete 58-Module Digital Campus + Clean Aliases) */}
           <Route element={<DashboardLayout role="student" />}>
             <Route path="/dashboard/student" element={<StudentDashboard />} />
+            <Route path="/student/dashboard" element={<StudentDashboard />} />
             <Route path="/dashboard/student/profile" element={<PortalProfileSettingsPage portalMode="student" initialSection="profile" />} />
+            <Route path="/student/profile" element={<PortalProfileSettingsPage portalMode="student" initialSection="profile" />} />
+            <Route path="/dashboard/student/academics" element={<PortalAcademicOverviewPage roleMode="student" initialTab="academics" />} />
+            <Route path="/student/academics" element={<PortalAcademicOverviewPage roleMode="student" initialTab="academics" />} />
+            <Route path="/dashboard/student/subjects" element={<PortalAcademicOverviewPage roleMode="student" initialTab="subjects" />} />
+            <Route path="/dashboard/student/performance" element={<PortalAcademicOverviewPage roleMode="student" initialTab="progress" />} />
+            <Route path="/dashboard/student/subject-progress" element={<PortalAcademicOverviewPage roleMode="student" initialTab="progress" />} />
+            <Route path="/dashboard/student/calendar" element={<PortalAcademicOverviewPage roleMode="student" initialTab="calendar" />} />
             <Route path="/dashboard/student/documents" element={<PortalProfileSettingsPage portalMode="student" initialSection="documents" />} />
+            <Route path="/student/documents" element={<PortalProfileSettingsPage portalMode="student" initialSection="documents" />} />
+            <Route path="/dashboard/student/notifications" element={<PortalNotificationCenterPage roleMode="student" />} />
             <Route path="/dashboard/student/settings" element={<PortalProfileSettingsPage portalMode="student" initialSection="settings" />} />
+            <Route path="/dashboard/student/change-password" element={<PortalProfileSettingsPage portalMode="student" initialSection="settings" />} />
+            <Route path="/dashboard/student/login-history" element={<PortalProfileSettingsPage portalMode="student" initialSection="login-history" />} />
+            <Route path="/dashboard/student/logout" element={<PortalProfileSettingsPage portalMode="student" initialSection="logout" />} />
             <Route path="/dashboard/student/attendance" element={<PortalAttendanceViewer roleMode="student" />} />
+            <Route path="/student/attendance" element={<PortalAttendanceViewer roleMode="student" />} />
+            <Route path="/dashboard/student/attendance-calendar" element={<PortalAttendanceViewer roleMode="student" />} />
+            <Route path="/dashboard/student/attendance-percentage" element={<PortalAttendanceViewer roleMode="student" />} />
             <Route path="/dashboard/student/leaves" element={<PortalLeaveWorkspace roleMode="student" />} />
+            <Route path="/student/leave" element={<PortalLeaveWorkspace roleMode="student" />} />
+            <Route path="/dashboard/student/permissions" element={<PortalLeaveWorkspace roleMode="student" />} />
+            <Route path="/dashboard/student/on-duty" element={<PortalLeaveWorkspace roleMode="student" />} />
+            <Route path="/dashboard/student/leave-history" element={<PortalLeaveWorkspace roleMode="student" />} />
             <Route path="/dashboard/student/marks" element={<PortalResultsViewer roleMode="student" defaultSection="results" />} />
+            <Route path="/dashboard/student/report-cards" element={<PortalResultsViewer roleMode="student" defaultSection="results" />} />
             <Route path="/dashboard/student/exams" element={<PortalResultsViewer roleMode="student" defaultSection="exams" />} />
+            <Route path="/student/examinations" element={<PortalResultsViewer roleMode="student" defaultSection="exams" />} />
             <Route path="/dashboard/student/fees" element={<PortalFeePaymentViewer roleMode="student" />} />
             <Route path="/student/fees" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/fee-agreement" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/installments" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/pay-fees" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/payments" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/student/payments" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/receipts" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/outstanding-fees" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/scholarships" element={<PortalFeePaymentViewer roleMode="student" />} />
+            <Route path="/dashboard/student/refunds" element={<PortalFeePaymentViewer roleMode="student" />} />
             <Route path="/student/learning-portal" element={<StudentLearningPortal defaultTab="timetable" />} />
             <Route path="/dashboard/student/timetable" element={<PortalTimetableViewer roleMode="student" />} />
             <Route path="/student/timetable" element={<PortalTimetableViewer roleMode="student" />} />
+            <Route path="/dashboard/student/today-classes" element={<PortalTimetableViewer roleMode="student" />} />
+            <Route path="/dashboard/student/classroom" element={<PortalDigitalClassroom roleMode="student" />} />
             <Route path="/dashboard/student/homework" element={<PortalDigitalClassroom roleMode="student" />} />
             <Route path="/student/homework" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/assignments" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/student/assignments" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/submit-assignment" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/assignment-history" element={<PortalDigitalClassroom roleMode="student" />} />
             <Route path="/dashboard/student/answersheets" element={<StudentLearningPortal defaultTab="answersheets" />} />
             <Route path="/student/answer-sheets" element={<StudentLearningPortal defaultTab="answersheets" />} />
             <Route path="/dashboard/student/questionpapers" element={<PortalDigitalClassroom roleMode="student" />} />
             <Route path="/dashboard/student/materials" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/videos" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/practicals" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/projects" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/doubts" element={<PortalDigitalClassroom roleMode="student" />} />
+            <Route path="/dashboard/student/feedback" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="complaints" />} />
             <Route path="/dashboard/student/library" element={<PortalLibraryWorkspace role="student" />} />
             <Route path="/student/library" element={<PortalLibraryWorkspace role="student" />} />
+            <Route path="/dashboard/student/issued-books" element={<PortalLibraryWorkspace role="student" />} />
+            <Route path="/dashboard/student/book-reservations" element={<PortalLibraryWorkspace role="student" />} />
+            <Route path="/dashboard/student/library-fines" element={<PortalLibraryWorkspace role="student" />} />
             <Route path="/dashboard/student/transport" element={<PortalTransportWorkspace role="student" />} />
             <Route path="/dashboard/student/hostel" element={<PortalHostelWorkspace role="student" />} />
             <Route path="/dashboard/student/inventory" element={<PortalInventoryWorkspace role="student" />} />
             <Route path="/dashboard/student/communication" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="messages" />} />
+            <Route path="/student/communication" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="messages" />} />
+            <Route path="/dashboard/student/appointments" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="meetings" />} />
             <Route path="/dashboard/student/events" element={<PortalEventsWorkspace roleMode="student" />} />
+            <Route path="/student/events" element={<PortalEventsWorkspace roleMode="student" />} />
+            <Route path="/dashboard/student/event-registration" element={<PortalEventsWorkspace roleMode="student" />} />
+            <Route path="/dashboard/student/certificates" element={<PortalEventsWorkspace roleMode="student" />} />
             <Route path="/dashboard/student/announcements" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="notices" />} />
+            <Route path="/dashboard/student/circulars" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="notices" />} />
             <Route path="/dashboard/student/complaints" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="complaints" />} />
             <Route path="/dashboard/student/*" element={<StudentDashboard />} />
           </Route>
@@ -1046,28 +1100,75 @@ export const AppRouter = () => {
             <Route path="/dashboard/faculty/*" element={<FacultyDashboard />} />
           </Route>
 
-          {/* Parent Portal (Family Progress View) */}
+          {/* Parent Portal (Complete 51-Module Family Portal + Verified Child Routes) */}
           <Route element={<DashboardLayout role="parent" />}>
             <Route path="/dashboard/parent" element={<ParentDashboard />} />
+            <Route path="/parent/dashboard" element={<ParentDashboard />} />
+            <Route path="/dashboard/parent/children" element={<PortalChildrenOverviewPage />} />
+            <Route path="/parent/children" element={<PortalChildrenOverviewPage />} />
+            <Route path="/parent/children/:studentId" element={<PortalChildrenOverviewPage />} />
+            <Route path="/dashboard/parent/notifications" element={<PortalNotificationCenterPage roleMode="parent" />} />
+            <Route path="/parent/notifications" element={<PortalNotificationCenterPage roleMode="parent" />} />
             <Route path="/dashboard/parent/profile" element={<PortalProfileSettingsPage portalMode="parent" initialSection="profile" />} />
+            <Route path="/parent/profile" element={<PortalProfileSettingsPage portalMode="parent" initialSection="profile" />} />
+            <Route path="/dashboard/parent/parent-profile" element={<PortalProfileSettingsPage portalMode="parent" initialSection="profile" />} />
             <Route path="/dashboard/parent/documents" element={<PortalProfileSettingsPage portalMode="parent" initialSection="documents" />} />
             <Route path="/dashboard/parent/settings" element={<PortalProfileSettingsPage portalMode="parent" initialSection="settings" />} />
+            <Route path="/dashboard/parent/change-password" element={<PortalProfileSettingsPage portalMode="parent" initialSection="settings" />} />
+            <Route path="/dashboard/parent/login-history" element={<PortalProfileSettingsPage portalMode="parent" initialSection="login-history" />} />
+            <Route path="/dashboard/parent/logout" element={<PortalProfileSettingsPage portalMode="parent" initialSection="logout" />} />
+            <Route path="/dashboard/parent/academics" element={<PortalAcademicOverviewPage roleMode="parent" initialTab="academics" />} />
+            <Route path="/parent/academics" element={<PortalAcademicOverviewPage roleMode="parent" initialTab="academics" />} />
+            <Route path="/dashboard/parent/performance" element={<PortalAcademicOverviewPage roleMode="parent" initialTab="progress" />} />
+            <Route path="/dashboard/parent/subject-progress" element={<PortalAcademicOverviewPage roleMode="parent" initialTab="progress" />} />
+            <Route path="/dashboard/parent/calendar" element={<PortalAcademicOverviewPage roleMode="parent" initialTab="calendar" />} />
             <Route path="/dashboard/parent/attendance" element={<PortalAttendanceViewer roleMode="parent" />} />
+            <Route path="/parent/attendance" element={<PortalAttendanceViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/attendance-calendar" element={<PortalAttendanceViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/attendance-alerts" element={<PortalAttendanceViewer roleMode="parent" />} />
             <Route path="/dashboard/parent/leaves" element={<PortalLeaveWorkspace roleMode="parent" />} />
+            <Route path="/parent/leave" element={<PortalLeaveWorkspace roleMode="parent" />} />
+            <Route path="/dashboard/parent/permissions" element={<PortalLeaveWorkspace roleMode="parent" />} />
+            <Route path="/dashboard/parent/leave-history" element={<PortalLeaveWorkspace roleMode="parent" />} />
             <Route path="/dashboard/parent/learning" element={<PortalDigitalClassroom roleMode="parent" />} />
+            <Route path="/dashboard/parent/pending-assignments" element={<PortalDigitalClassroom roleMode="parent" />} />
+            <Route path="/dashboard/parent/submitted-assignments" element={<PortalDigitalClassroom roleMode="parent" />} />
+            <Route path="/dashboard/parent/assignment-evaluation" element={<PortalDigitalClassroom roleMode="parent" />} />
+            <Route path="/dashboard/parent/materials" element={<PortalDigitalClassroom roleMode="parent" />} />
+            <Route path="/dashboard/parent/feedback" element={<PortalDigitalClassroom roleMode="parent" />} />
+            <Route path="/dashboard/parent/learning-progress" element={<PortalDigitalClassroom roleMode="parent" />} />
             <Route path="/dashboard/parent/marks" element={<PortalResultsViewer roleMode="parent" defaultSection="results" />} />
+            <Route path="/dashboard/parent/report-cards" element={<PortalResultsViewer roleMode="parent" defaultSection="results" />} />
             <Route path="/dashboard/parent/exams" element={<PortalResultsViewer roleMode="parent" defaultSection="exams" />} />
+            <Route path="/parent/examinations" element={<PortalResultsViewer roleMode="parent" defaultSection="exams" />} />
             <Route path="/dashboard/parent/timetable" element={<PortalTimetableViewer roleMode="parent" />} />
+            <Route path="/parent/timetable" element={<PortalTimetableViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/today-classes" element={<PortalTimetableViewer roleMode="parent" />} />
             <Route path="/dashboard/parent/fees" element={<PortalFeePaymentViewer roleMode="parent" />} />
             <Route path="/parent/fees" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/fee-agreement" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/installments" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/pay-fees" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/payments" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/parent/payments" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/receipts" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/outstanding-fees" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/scholarships" element={<PortalFeePaymentViewer roleMode="parent" />} />
+            <Route path="/dashboard/parent/refunds" element={<PortalFeePaymentViewer roleMode="parent" />} />
             <Route path="/dashboard/parent/communication" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="messages" />} />
+            <Route path="/parent/communication" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="messages" />} />
+            <Route path="/dashboard/parent/appointments" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="meetings" />} />
+            <Route path="/parent/appointments" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="meetings" />} />
             <Route path="/dashboard/parent/events" element={<PortalEventsWorkspace roleMode="parent" />} />
             <Route path="/dashboard/parent/library" element={<PortalLibraryWorkspace role="parent" />} />
             <Route path="/dashboard/parent/transport" element={<PortalTransportWorkspace role="parent" />} />
             <Route path="/dashboard/parent/hostel" element={<PortalHostelWorkspace role="parent" />} />
             <Route path="/dashboard/parent/remarks" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="meetings" />} />
+            <Route path="/dashboard/parent/circulars" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="notices" />} />
             <Route path="/dashboard/parent/announcements" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="notices" />} />
+            <Route path="/dashboard/parent/emergency" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="notices" />} />
             <Route path="/dashboard/parent/complaints" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="complaints" />} />
+            <Route path="/dashboard/parent/complaint-tracking" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="complaints" />} />
             <Route path="/dashboard/parent/*" element={<ParentDashboard />} />
           </Route>
 

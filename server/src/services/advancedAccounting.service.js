@@ -604,25 +604,19 @@ export class AdvancedAccountingService {
     if (studentRes.rows.length === 0) throw ApiError.notFound('Student profile not found.');
     const student = studentRes.rows[0];
 
-    // If parentUserId is provided, verify relationship
+    // Strict backend parent-student relationship verification
     if (parentUserId) {
       const linkCheck = await query(`
-        SELECT id FROM parent_student_links
-        WHERE parent_id IN (SELECT id FROM parent_profiles WHERE user_id = $1)
-          AND student_id = $2
+        SELECT psl.id FROM parent_student_links psl
+        JOIN parent_profiles pp ON pp.id = psl.parent_id
+        WHERE pp.user_id = $1
+          AND psl.student_id = $2
+          AND COALESCE(psl.verification_status, 'verified') IN ('verified', 'approved')
+        LIMIT 1
       `, [parentUserId, studentId]);
 
-      // If parent_student_links has records, require verification; otherwise allow authorized parent view
       if (linkCheck.rows.length === 0) {
-        const pCheck = await query('SELECT id FROM parent_profiles WHERE user_id = $1', [parentUserId]);
-        if (pCheck.rows.length > 0) {
-          // Parent profile exists but not linked to this student
-          // check if parent_student_links has any entries at all
-          const totalLinks = await query('SELECT COUNT(*) as c FROM parent_student_links');
-          if (Number(totalLinks.rows[0]?.c || 0) > 0) {
-            throw ApiError.forbidden('You are not authorized to view financial records for this student.');
-          }
-        }
+        throw ApiError.forbidden('You are not authorized to view financial records for this student.');
       }
     }
 
