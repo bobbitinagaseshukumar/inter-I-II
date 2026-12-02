@@ -13,6 +13,7 @@ import { apiLimiter } from './middleware/rateLimiter.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import apiV1Routes from './routes/index.js';
+import { CmsController } from './controllers/cmsController.js';
 
 const app = express();
 
@@ -41,7 +42,9 @@ app.use(cookieParser(env.COOKIE_SECRET));
 // 8. General API Rate Limiter
 app.use(env.API_PREFIX, apiLimiter);
 
-// 9. Root redirect to health check
+// 9. Root SEO & health routes
+app.get('/sitemap.xml', CmsController.getSitemapXml);
+app.get('/robots.txt', CmsController.getRobotsTxt);
 app.get('/', (req, res) => {
   res.redirect(`${env.API_PREFIX}/health`);
 });

@@ -99,11 +99,16 @@ export class PublicContentController {
   }
 
   /**
-   * Public publication by slug
+   * Public publication by slug (STRICT: published only)
    */
   static async getPublicationBySlug(req, res, next) {
     try {
       const data = await PublicationService.getPublicationByIdOrSlug(req.params.slug);
+      if (!data || String(data.status || '').toLowerCase() !== 'published') {
+        const err = new Error('Publication not found');
+        err.statusCode = 404;
+        throw err;
+      }
       return ApiResponse.success(res, data, 'Publication retrieved');
     } catch (err) {
       next(err);

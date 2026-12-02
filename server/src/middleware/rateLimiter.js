@@ -50,4 +50,14 @@ export const authLimiter = rateLimit({
   handler: standardRateLimitHandler,
 });
 
+// Public Contact & Enquiry rate limiter (25 submissions per 15 minutes per IP)
+export const contactEnquiryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many enquiries submitted from this IP. Please wait a few minutes before submitting again.',
+  handler: standardRateLimitHandler,
+});
+
 export default apiLimiter;

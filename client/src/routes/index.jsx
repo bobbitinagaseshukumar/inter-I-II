@@ -51,6 +51,18 @@ const ChairmanCommunicationCentre = lazy(() => import('../pages/chairman/Chairma
 const ChairmanComplaintsCentre = lazy(() => import('../pages/chairman/ChairmanComplaintsCentre'));
 const ChairmanPublicationsCentre = lazy(() => import('../pages/chairman/ChairmanPublicationsCentre'));
 const ChairmanWebsiteControlPage = lazy(() => import('../pages/chairman/ChairmanWebsiteControlPage'));
+const CmsOverviewPagesBuilderWorkspace = lazy(() => import('../pages/chairman/cms/CmsOverviewPagesBuilderWorkspace'));
+const CmsMediaGalleryBranchesWorkspace = lazy(() => import('../pages/chairman/cms/CmsMediaGalleryBranchesWorkspace'));
+const CmsNavSeoEnquiriesWorkspace = lazy(() => import('../pages/chairman/cms/CmsNavSeoEnquiriesWorkspace'));
+const CmsDynamicPage = lazy(() => import('../pages/public/PublicCmsSitePages'));
+const PublicBranchesPage = lazy(() => import('../pages/public/PublicBranchesFacultyPages').then((m) => ({ default: m.PublicBranchesPage })));
+const PublicBranchDetailPage = lazy(() => import('../pages/public/PublicBranchesFacultyPages').then((m) => ({ default: m.PublicBranchDetailPage })));
+const PublicFacultyDirectoryPage = lazy(() => import('../pages/public/PublicBranchesFacultyPages').then((m) => ({ default: m.PublicFacultyDirectoryPage })));
+const PublicFacultyDetailPage = lazy(() => import('../pages/public/PublicBranchesFacultyPages').then((m) => ({ default: m.PublicFacultyDetailPage })));
+const PublicEventsNewsPage = lazy(() => import('../pages/public/PublicMediaContactPages').then((m) => ({ default: m.PublicEventsNewsPage })));
+const PublicGalleryPage = lazy(() => import('../pages/public/PublicMediaContactPages').then((m) => ({ default: m.PublicGalleryPage })));
+const PublicDownloadsPage = lazy(() => import('../pages/public/PublicMediaContactPages').then((m) => ({ default: m.PublicDownloadsPage })));
+const PublicContactPage = lazy(() => import('../pages/public/PublicMediaContactPages').then((m) => ({ default: m.PublicContactPage })));
 const ChairmanGovernanceCentre = lazy(() => import('../pages/chairman/ChairmanGovernanceCentre'));
 const AcademicYearDashboardPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearDashboardPage'));
 const AcademicYearWizardPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearWizardPage'));
@@ -182,14 +194,35 @@ export const AppRouter = () => {
     <RouteErrorBoundary>
       <Suspense fallback={<FullPageLoader message="Initializing frontend route components..." />}>
         <Routes>
-          {/* Public College Website Shell (Root '/' and official public pages) */}
+          {/* Public College Website Shell (Root '/' and official CMS-powered public pages) */}
           <Route element={<PublicLayout />}>
             <Route path={ROUTES.ROOT} element={<HomePage />} />
             <Route path="/home" element={<HomePage />} />
-            <Route path="/about" element={<HomePage />} />
-            <Route path="/branches" element={<HomePage />} />
-            <Route path="/facilities" element={<HomePage />} />
-            <Route path="/contact" element={<HomePage />} />
+            <Route path="/about" element={<CmsDynamicPage fixedSlug="about" />} />
+            <Route path="/about/vision-mission" element={<CmsDynamicPage fixedSlug="about-vision-mission" />} />
+            <Route path="/about/leadership" element={<CmsDynamicPage fixedSlug="about-leadership" />} />
+            <Route path="/about/facilities" element={<CmsDynamicPage fixedSlug="about-facilities" />} />
+            <Route path="/facilities" element={<CmsDynamicPage fixedSlug="about-facilities" />} />
+            <Route path="/academics" element={<CmsDynamicPage fixedSlug="academics" />} />
+            <Route path="/academics/branches" element={<PublicBranchesPage />} />
+            <Route path="/academics/branches/:slug" element={<PublicBranchDetailPage />} />
+            <Route path="/branches" element={<PublicBranchesPage />} />
+            <Route path="/faculty" element={<PublicFacultyDirectoryPage />} />
+            <Route path="/faculty-directory" element={<PublicFacultyDirectoryPage />} />
+            <Route path="/faculty/:slug" element={<PublicFacultyDetailPage />} />
+            <Route path="/student-life" element={<CmsDynamicPage fixedSlug="student-life" />} />
+            <Route path="/events" element={<PublicEventsNewsPage defaultTab="events" />} />
+            <Route path="/events/:slug" element={<PublicEventsNewsPage defaultTab="events" />} />
+            <Route path="/news" element={<PublicEventsNewsPage defaultTab="news" />} />
+            <Route path="/news/:slug" element={<PublicEventsNewsPage defaultTab="news" />} />
+            <Route path="/announcements" element={<PublicEventsNewsPage defaultTab="notices" />} />
+            <Route path="/gallery" element={<PublicGalleryPage />} />
+            <Route path="/gallery/:slug" element={<PublicGalleryPage />} />
+            <Route path="/downloads" element={<PublicDownloadsPage />} />
+            <Route path="/contact" element={<PublicContactPage />} />
+            <Route path="/privacy-policy" element={<CmsDynamicPage fixedSlug="privacy-policy" />} />
+            <Route path="/terms-and-conditions" element={<CmsDynamicPage fixedSlug="terms-and-conditions" />} />
+            <Route path="/pages/:slug" element={<CmsDynamicPage />} />
             <Route path={ROUTES.ADMISSIONS} element={<PublicAdmissionsPortalPage mode="portal" />} />
             <Route path="/admissions/apply" element={<PublicAdmissionsPortalPage mode="apply" />} />
             <Route path="/admissions/track" element={<PublicAdmissionsPortalPage mode="track" />} />
@@ -924,13 +957,38 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/publications/news" element={<ChairmanPublicationsCentre mode="news" />} />
             <Route path="/dashboard/chairman/publications/gallery" element={<ChairmanPublicationsCentre mode="gallery" />} />
 
-            {/* 14. Website Content Management */}
+            {/* 14. Complete Website Content Management System (24+ Dedicated Routes) */}
+            <Route path="/admin/website" element={<CmsOverviewPagesBuilderWorkspace mode="dashboard" />} />
+            <Route path="/admin/website/pages" element={<CmsOverviewPagesBuilderWorkspace mode="pages" />} />
+            <Route path="/admin/website/page-builder" element={<CmsOverviewPagesBuilderWorkspace mode="page-builder" />} />
+            <Route path="/admin/website/revisions" element={<CmsOverviewPagesBuilderWorkspace mode="revisions" />} />
+            <Route path="/admin/website/homepage" element={<CmsOverviewPagesBuilderWorkspace mode="homepage" />} />
+            <Route path="/admin/website/navigation" element={<CmsNavSeoEnquiriesWorkspace mode="navigation" />} />
+            <Route path="/admin/website/menus" element={<CmsNavSeoEnquiriesWorkspace mode="menus" />} />
+            <Route path="/admin/website/banners" element={<CmsMediaGalleryBranchesWorkspace mode="banners" />} />
+            <Route path="/admin/website/news" element={<ChairmanPublicationsCentre mode="news" />} />
+            <Route path="/admin/website/announcements" element={<ChairmanPublicationsCentre mode="news" />} />
+            <Route path="/admin/website/events" element={<ChairmanPublicationsCentre mode="news" />} />
+            <Route path="/admin/website/gallery" element={<CmsMediaGalleryBranchesWorkspace mode="gallery" />} />
+            <Route path="/admin/website/faculty" element={<CmsMediaGalleryBranchesWorkspace mode="faculty" />} />
+            <Route path="/admin/website/branches" element={<CmsMediaGalleryBranchesWorkspace mode="branches" />} />
+            <Route path="/admin/website/downloads" element={<CmsMediaGalleryBranchesWorkspace mode="downloads" />} />
+            <Route path="/admin/website/media" element={<ChairmanWebsiteControlPage mode="media-library" />} />
+            <Route path="/admin/website/seo" element={<CmsNavSeoEnquiriesWorkspace mode="seo" />} />
+            <Route path="/admin/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
+            <Route path="/admin/website/forms" element={<CmsNavSeoEnquiriesWorkspace mode="forms" />} />
+            <Route path="/admin/website/footer" element={<ChairmanWebsiteControlPage mode="footer" />} />
+            <Route path="/admin/website/appearance" element={<ChairmanWebsiteControlPage mode="theme" />} />
+            <Route path="/admin/website/analytics" element={<CmsNavSeoEnquiriesWorkspace mode="analytics" />} />
+            <Route path="/admin/website/settings" element={<CmsNavSeoEnquiriesWorkspace mode="settings" />} />
+            <Route path="/dashboard/chairman/website" element={<CmsOverviewPagesBuilderWorkspace mode="dashboard" />} />
             <Route path="/dashboard/chairman/website/homepage" element={<ChairmanWebsiteControlPage mode="homepage" />} />
             <Route path="/dashboard/chairman/website/college-info" element={<ChairmanWebsiteControlPage mode="college-info" />} />
-            <Route path="/dashboard/chairman/website/branches" element={<ChairmanWebsiteControlPage mode="branches" />} />
+            <Route path="/dashboard/chairman/website/branches" element={<CmsMediaGalleryBranchesWorkspace mode="branches" />} />
             <Route path="/dashboard/chairman/website/media-library" element={<ChairmanWebsiteControlPage mode="media-library" />} />
             <Route path="/dashboard/chairman/website/footer" element={<ChairmanWebsiteControlPage mode="footer" />} />
             <Route path="/dashboard/chairman/website/reviews" element={<ChairmanWebsiteControlPage mode="reviews" />} />
+            <Route path="/dashboard/chairman/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
 
             {/* 15. Website Design & Customization */}
             <Route path="/dashboard/chairman/design/theme" element={<ChairmanWebsiteControlPage mode="theme" />} />

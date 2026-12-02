@@ -48,7 +48,9 @@ import { useSettings } from '../../context/SettingsContext';
 export const HomePage = () => {
   const { settings } = useSettings();
   const [facilitiesFilter, setFacilitiesFilter] = useState('all');
-  const [visitSubmitted, setVisitSubmitted] = useState(false);
+  const [visitSubmitted, setVisitSubmitted] = useState(null);
+  const [visitSubmitting, setVisitSubmitting] = useState(false);
+  const [visitError, setVisitError] = useState('');
   const [activeMediaTab, setActiveMediaTab] = useState('news'); // 'news', 'timetables', 'exams', 'holidays'
   const [selectedPublication, setSelectedPublication] = useState(null);
 
@@ -111,19 +113,33 @@ export const HomePage = () => {
     visitDate: '',
   });
 
-  const handleVisitSubmit = (e) => {
+  const handleVisitSubmit = async (e) => {
     e.preventDefault();
-    if (visitForm.name && visitForm.phone) {
-      setVisitSubmitted(true);
-      setTimeout(() => {
-        setVisitForm({
-          name: '',
-          phone: '',
-          email: '',
-          stream: 'MPC (Mathematics, Physics, Chemistry)',
-          visitDate: '',
-        });
-      }, 5000);
+    if (!visitForm.name || !visitForm.phone) return;
+    setVisitSubmitting(true);
+    setVisitError('');
+    try {
+      const res = await apiClient.post('/public/contact', {
+        full_name: visitForm.name,
+        email: visitForm.email || 'visitor@collegeportal.edu',
+        phone: visitForm.phone,
+        enquiry_type: 'admission',
+        branch_interested: visitForm.stream,
+        subject: `Campus Visit Request — ${visitForm.stream}`,
+        message: `Requested campus tour on ${visitForm.visitDate || 'earliest convenient date'} for ${visitForm.stream}.`,
+      });
+      setVisitSubmitted(res?.data?.reference_number || 'CONFIRMED');
+      setVisitForm({
+        name: '',
+        phone: '',
+        email: '',
+        stream: 'MPC (Mathematics, Physics, Chemistry)',
+        visitDate: '',
+      });
+    } catch (err) {
+      setVisitError(err?.response?.data?.message || err?.message || 'Unable to submit tour request right now.');
+    } finally {
+      setVisitSubmitting(false);
     }
   };
 
@@ -1363,15 +1379,18 @@ export const HomePage = () => {
               </p>
 
               {visitSubmitted ? (
-                <div className="p-5 rounded-lg bg-emerald-50 border border-emerald-200 text-center space-y-1">
+                <div className="p-5 rounded-lg bg-emerald-50 border border-emerald-200 text-center space-y-1.5">
                   <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
                   <h4 className="text-sm font-bold text-emerald-900">Tour Request Received</h4>
                   <p className="text-xs text-emerald-700">
-                    Thank you, {visitForm.name || 'Scholar'}. We will reach out to confirm your tour details shortly.
+                    Reference Code: <span className="font-mono font-bold">{visitSubmitted}</span>. Our admissions coordinator will contact you shortly.
                   </p>
                 </div>
               ) : (
                 <form onSubmit={handleVisitSubmit} className="space-y-4">
+                  {visitError && (
+                    <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">{visitError}</div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-medium text-[#171717] block mb-1">

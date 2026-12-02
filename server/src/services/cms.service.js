@@ -1,0 +1,1506 @@
+import { db, withTransaction } from '../database/index.js';
+import { ApiError } from '../utils/apiError.js';
+import { sanitizeRichHtml, sanitizePlainText, sanitizeSafeUrl, sanitizeBuilderSections } from '../utils/htmlSanitizer.js';
+import { cache } from '../utils/cache.js';
+
+function invalidatePublicCaches() {
+  try {
+    cache.del('public_homepage_bundle');
+    cache.del('public_cms_bootstrap');
+  } catch {
+    // Non-blocking cache invalidation
+  }
+}
+
+async function logCmsActivity(clientOrDb, actor, { entityType, entityId, action, summary, metadata = {}, ip = null }) {
+  await clientOrDb.query(
+    `INSERT INTO website_activity_logs (actor_id, actor_name, actor_role, entity_type, entity_id, action, summary, metadata, ip_address)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      actor?.id || null,
+      actor?.name || actor?.email || 'CMS Admin',
+      actor?.role || 'chairman',
+      entityType,
+      entityId ? String(entityId) : null,
+      action,
+      sanitizePlainText(summary || action),
+      JSON.stringify(metadata || {}),
+      ip || null,
+    ]
+  );
+}
+
+function buildNavTree(rows) {
+  const map = new Map();
+  const roots = [];
+  for (const r of rows) {
+    map.set(r.id, { ...r, children: [] });
+  }
+  for (const r of rows) {
+    const node = map.get(r.id);
+    if (r.parent_id && map.has(r.parent_id)) {
+      map.get(r.parent_id).children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+  return roots;
+}
+
+export class CmsService {
+  // =========================================================================
+  // 1. PUBLIC WEBSITE BOOTSTRAP & DYNAMIC PAGES (ANONYMOUS SAFE, NO DRAFTS)
+  // =========================================================================
+
+  static async getPublicBootstrap() {
+    const [settingsRes, navRes, sectionsRes, heroRes, announcementRes, footerPagesRes] = await Promise.all([
+      db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`),
+      db.query(`
+        SELECT id, menu_location, parent_id, label, url, page_slug, description, target, badge_text, display_order, is_cta
+        FROM website_navigation_items
+        WHERE is_visible = TRUE
+        ORDER BY display_order ASC, created_at ASC
+      `),
+      db.query(`
+        SELECT section_key, display_name, is_visible, display_order, heading, subheading, max_items, layout_style, section_config
+        FROM homepage_section_settings
+        WHERE is_visible = TRUE
+        ORDER BY display_order ASC
+      `),
+      db.query(`
+        SELECT id, title, subtitle, badge_text, image_url, mobile_image_url, cta_text, cta_url, secondary_cta_text, secondary_cta_url, placement, display_order
+        FROM website_banners
+        WHERE status = 'published' AND is_active = TRUE AND placement = 'hero'
+          AND (starts_at IS NULL OR starts_at <= NOW())
+          AND (ends_at IS NULL OR ends_at >= NOW())
+        ORDER BY display_order ASC, created_at DESC
+      `),
+      db.query(`
+        SELECT id, title, subtitle, badge_text, cta_text, cta_url, display_order
+        FROM website_banners
+        WHERE status = 'published' AND is_active = TRUE AND placement = 'announcement_bar'
+          AND (starts_at IS NULL OR starts_at <= NOW())
+          AND (ends_at IS NULL OR ends_at >= NOW())
+        ORDER BY display_order ASC, created_at DESC
+      `),
+      db.query(`
+        SELECT id, title, slug, page_type
+        FROM website_pages
+        WHERE status = 'PUBLISHED' AND show_in_menu = TRUE AND (publish_at IS NULL OR publish_at <= NOW())
+        ORDER BY title ASC
+      `),
+    ]);
+
+    const s = settingsRes.rows[0] || {};
+    const headerItems = buildNavTree(navRes.rows.filter((r) => r.menu_location === 'header'));
+
+    return {
+      settings: {
+        collegeName: s.college_name,
+        shortName: s.short_name || s.college_name,
+        tagline: s.tagline,
+        code: s.code,
+        logoUrl: s.logo_url,
+        faviconUrl: s.favicon_url,
+        address: s.address,
+        phone: s.phone,
+        altPhone: s.alt_phone,
+        email: s.email,
+        admissionPhone: s.admission_phone,
+        admissionEmail: s.admission_email,
+        supportEmail: s.support_email,
+        officeHours: s.office_hours,
+        website: s.website,
+        estdYear: s.estd_year,
+        accreditationText: s.accreditation_text,
+        footerText: s.footer_text,
+        principalName: s.principal_name,
+        principalMessage: s.principal_message,
+        principalPhotoUrl: s.principal_photo_url,
+        chairmanName: s.chairman_name,
+        chairmanMessage: s.chairman_message,
+        chairmanPhotoUrl: s.chairman_photo_url,
+        aboutText: s.about_text,
+        visionText: s.vision_text,
+        missionText: s.mission_text,
+        heroTitle: s.hero_title,
+        heroSubtitle: s.hero_subtitle,
+        heroCtaText: s.hero_cta_text,
+        heroImageUrl: s.hero_image_url,
+        heroVideoUrl: s.hero_video_url,
+        admissionsOpen: s.admissions_open,
+        admissionDeadline: s.admission_deadline,
+        admissionFee: s.admission_fee,
+        primaryColor: s.primary_color || '#183B56',
+        secondaryColor: s.secondary_color || '#0F1E33',
+        accentColor: s.accent_color || '#2563EB',
+        fontFamily: s.font_family || 'Inter',
+        socialLinks: s.social_links || {},
+        footerColumns: s.footer_columns || [],
+        themeConfig: s.theme_config || {},
+        admissionsBannerConfig: s.admissions_banner_config || {},
+        facilitiesShowcase: s.facilities_showcase || [],
+        quickStats: s.quick_stats || [],
+        campusMapEmbedUrl: s.campus_map_embed_url,
+        seoDefaultTitle: s.seo_default_title,
+        seoDefaultDescription: s.seo_default_description,
+        seoKeywords: s.seo_keywords,
+        ogDefaultImageUrl: s.og_default_image_url,
+        robotsIndexable: s.robots_indexable !== false,
+      },
+      navigation: {
+        header: headerItems,
+        customMenuPages: footerPagesRes.rows,
+      },
+      sections: sectionsRes.rows,
+      heroBanners: heroRes.rows,
+      announcementBars: announcementRes.rows,
+    };
+  }
+
+  static async getPublicPageBySlug(slug) {
+    const normalized = String(slug || '').trim().toLowerCase();
+    if (!normalized) throw ApiError.notFound('Page not found');
+
+    const res = await db.query(
+      `SELECT id, title, slug, page_type, template, summary, content_html, sections_json,
+              seo_title, seo_description, seo_keywords, og_image_url, no_index, publish_at, published_at, updated_at, version_number
+       FROM website_pages
+       WHERE LOWER(slug) = $1
+         AND status = 'PUBLISHED'
+         AND (publish_at IS NULL OR publish_at <= NOW())
+       LIMIT 1`,
+      [normalized]
+    );
+
+    if (res.rows.length === 0) {
+      throw ApiError.notFound('Published page not found');
+    }
+
+    return res.rows[0];
+  }
+
+  // =========================================================================
+  // 2. PUBLIC BRANCHES, PRIVACY-SAFE FACULTY, ADMISSIONS, EVENTS, GALLERY, DOWNLOADS
+  // =========================================================================
+
+  static async listPublicBranches() {
+    const [branchRes, subjectRes] = await Promise.all([
+      db.query(`
+        SELECT b.id, b.code, b.name, b.display_name, b.branch_category, b.description,
+               b.eligibility_criteria, b.seat_capacity, b.coordinator_name,
+               b.public_slug, b.public_summary, b.career_outcomes, b.highlights, b.brochure_url,
+               b.seo_title, b.seo_description, d.name AS department_name
+        FROM branches b
+        LEFT JOIN departments d ON d.id = b.department_id
+        WHERE b.is_deleted = FALSE
+          AND b.is_active = TRUE
+          AND COALESCE(b.show_on_website, TRUE) = TRUE
+        ORDER BY b.id ASC
+      `),
+      db.query(`
+        SELECT s.id, s.code, s.name, s.branch_id, s.year_id,
+               CASE WHEN s.is_practical THEN 'Practical' ELSE 'Core Theory' END AS subject_type,
+               y.name AS year_name
+        FROM subjects s
+        LEFT JOIN years y ON y.id = s.year_id
+        WHERE COALESCE(s.is_active, TRUE) = TRUE
+        ORDER BY s.year_id ASC NULLS LAST, s.name ASC
+      `),
+    ]);
+
+    const subjectsByBranch = new Map();
+    for (const s of subjectRes.rows) {
+      if (!s.branch_id) continue;
+      if (!subjectsByBranch.has(s.branch_id)) subjectsByBranch.set(s.branch_id, []);
+      subjectsByBranch.get(s.branch_id).push({
+        id: s.id,
+        code: s.code,
+        name: s.name,
+        subject_type: s.subject_type,
+        year_name: s.year_name || (s.year_id === 2 ? '2nd Year' : '1st Year'),
+      });
+    }
+
+    return branchRes.rows.map((b) => ({
+      ...b,
+      slug: b.public_slug || String(b.code).toLowerCase(),
+      subjects: subjectsByBranch.get(b.id) || [],
+    }));
+  }
+
+  static async getPublicBranchBySlug(slug) {
+    const branches = await this.listPublicBranches();
+    const target = String(slug || '').trim().toLowerCase();
+    const branch = branches.find(
+      (b) => String(b.slug).toLowerCase() === target || String(b.code).toLowerCase() === target
+    );
+    if (!branch) throw ApiError.notFound('Academic branch not found');
+
+    const faculty = await this.listPublicFaculty({ branchId: branch.id });
+    return { ...branch, faculty };
+  }
+
+  /**
+   * STRICT PRIVACY GUARD:
+   * Only returns faculty with is_public_visible = TRUE, is_active = TRUE, is_deleted = FALSE.
+   * NEVER selects contact_phone, official_email, personal_email, addresses, salary, emergency_contact, or user_id.
+   */
+  static async listPublicFaculty({ departmentId, branchId, search } = {}) {
+    const params = [];
+    const conds = [
+      `fp.is_deleted = FALSE`,
+      `fp.is_active = TRUE`,
+      `COALESCE(fp.is_public_visible, TRUE) = TRUE`,
+    ];
+
+    if (departmentId) {
+      params.push(parseInt(departmentId, 10));
+      conds.push(`fp.department_id = $${params.length}`);
+    }
+
+    if (branchId) {
+      params.push(parseInt(branchId, 10));
+      conds.push(`EXISTS (
+        SELECT 1 FROM faculty_assignments fa
+        WHERE fa.faculty_id = fp.id AND fa.branch_id = $${params.length}
+      )`);
+    }
+
+    if (search) {
+      params.push(`%${String(search).trim()}%`);
+      conds.push(`(fp.first_name ILIKE $${params.length} OR fp.last_name ILIKE $${params.length} OR fp.designation ILIKE $${params.length} OR fp.specialization ILIKE $${params.length})`);
+    }
+
+    const res = await db.query(
+      `SELECT
+          fp.id,
+          fp.public_slug,
+          fp.first_name,
+          fp.last_name,
+          fp.designation,
+          fp.qualifications,
+          fp.specialization,
+          fp.years_of_experience,
+          COALESCE(fp.public_bio, fp.bio) AS public_bio,
+          fp.profile_photo_url AS photo_url,
+          fp.show_subjects_public,
+          d.id AS department_id,
+          d.name AS department_name
+       FROM faculty_profiles fp
+       LEFT JOIN departments d ON d.id = fp.department_id
+       WHERE ${conds.join(' AND ')}
+       ORDER BY COALESCE(fp.public_display_order, 0) ASC, fp.designation ASC, fp.first_name ASC`,
+      params
+    );
+
+    // Attach public subject titles ONLY when show_subjects_public is TRUE
+    const subjRes = await db.query(`
+      SELECT fa.faculty_id, array_agg(DISTINCT s.name) AS subject_names, array_agg(DISTINCT b.code) AS branch_codes
+      FROM faculty_assignments fa
+      LEFT JOIN subjects s ON s.id = fa.subject_id
+      LEFT JOIN branches b ON b.id = fa.branch_id
+      GROUP BY fa.faculty_id
+    `);
+
+    const subjMap = new Map(subjRes.rows.map((r) => [r.faculty_id, r]));
+
+    return res.rows.map((row) => {
+      const extra = subjMap.get(row.id);
+      return {
+        id: row.id,
+        slug: row.public_slug || row.id,
+        full_name: `${row.first_name} ${row.last_name}`.trim(),
+        first_name: row.first_name,
+        last_name: row.last_name,
+        designation: row.designation,
+        qualifications: row.qualifications,
+        specialization: row.specialization,
+        years_of_experience: row.years_of_experience,
+        bio: row.public_bio,
+        photo_url: row.photo_url,
+        department_id: row.department_id,
+        department_name: row.department_name,
+        subjects: row.show_subjects_public && extra?.subject_names ? extra.subject_names.filter(Boolean) : [],
+        branches: extra?.branch_codes ? extra.branch_codes.filter(Boolean) : [],
+      };
+    });
+  }
+
+  static async getPublicFacultyBySlug(slug) {
+    const list = await this.listPublicFaculty();
+    const target = String(slug || '').trim().toLowerCase();
+    const item = list.find(
+      (f) => String(f.slug).toLowerCase() === target || String(f.id).toLowerCase() === target
+    );
+    if (!item) throw ApiError.notFound('Faculty profile not found');
+    return item;
+  }
+
+  static async getPublicAdmissionsInfo() {
+    const [settingsRes, campaignsRes, docsRes, branches] = await Promise.all([
+      db.query(`SELECT admissions_open, admission_deadline, admission_fee, admission_phone, admission_email, admissions_banner_config FROM college_settings ORDER BY id ASC LIMIT 1`),
+      db.query(`
+        SELECT id, title, description, start_date, end_date, application_fee, status, prospectus_url, available_branches
+        FROM admission_campaigns
+        WHERE COALESCE(status, 'active') IN ('active', 'open', 'published')
+        ORDER BY created_at DESC LIMIT 5
+      `).catch(() => ({ rows: [] })),
+      db.query(`
+        SELECT id, title, slug, category, description, file_url, file_size_label, academic_year
+        FROM website_public_documents
+        WHERE status = 'published' AND category IN ('prospectus', 'admission_form', 'scholarship_form')
+        ORDER BY display_order ASC
+      `).catch(() => ({ rows: [] })),
+      this.listPublicBranches(),
+    ]);
+
+    return {
+      settings: settingsRes.rows[0] || {},
+      campaigns: campaignsRes.rows,
+      documents: docsRes.rows,
+      branches,
+    };
+  }
+
+  static async listPublicGalleryAlbums() {
+    const [albumsRes, mediaRes] = await Promise.all([
+      db.query(`
+        SELECT a.id, a.title, a.slug, a.description, a.category, a.cover_image_url, a.event_date, a.is_featured, a.display_order,
+               COUNT(m.id)::int AS item_count
+        FROM website_gallery_albums a
+        LEFT JOIN media_assets m ON m.album_id = a.id AND m.is_published = TRUE
+        WHERE a.status = 'published'
+        GROUP BY a.id
+        ORDER BY a.is_featured DESC, a.display_order ASC, a.created_at DESC
+      `),
+      db.query(`
+        SELECT id, title, category, file_type, url, alt_text, caption, gallery_group, album_id, is_featured, created_at
+        FROM media_assets
+        WHERE is_published = TRUE
+        ORDER BY is_featured DESC, display_order ASC, created_at DESC
+        LIMIT 60
+      `),
+    ]);
+
+    return {
+      albums: albumsRes.rows,
+      media: mediaRes.rows,
+    };
+  }
+
+  static async getPublicGalleryAlbumBySlug(slug) {
+    const albumRes = await db.query(
+      `SELECT id, title, slug, description, category, cover_image_url, event_date, is_featured
+       FROM website_gallery_albums
+       WHERE LOWER(slug) = $1 AND status = 'published'
+       LIMIT 1`,
+      [String(slug || '').trim().toLowerCase()]
+    );
+    if (albumRes.rows.length === 0) throw ApiError.notFound('Gallery album not found');
+    const album = albumRes.rows[0];
+
+    const mediaRes = await db.query(
+      `SELECT id, title, category, file_type, url, alt_text, caption, created_at
+       FROM media_assets
+       WHERE is_published = TRUE AND (album_id = $1 OR LOWER(gallery_group) = LOWER($2))
+       ORDER BY display_order ASC, created_at DESC`,
+      [album.id, album.title]
+    );
+
+    return { album, items: mediaRes.rows };
+  }
+
+  static async listPublicDocuments({ category, academicYear } = {}) {
+    const params = [];
+    const conds = [`status = 'published'`];
+    if (category && category !== 'all') {
+      params.push(category);
+      conds.push(`category = $${params.length}`);
+    }
+    if (academicYear && academicYear !== 'all') {
+      params.push(academicYear);
+      conds.push(`academic_year = $${params.length}`);
+    }
+    const res = await db.query(
+      `SELECT id, title, slug, category, description, file_url, file_size_label, academic_year, branch_code, download_count, is_featured
+       FROM website_public_documents
+       WHERE ${conds.join(' AND ')}
+       ORDER BY is_featured DESC, display_order ASC, created_at DESC`,
+      params
+    );
+    return res.rows;
+  }
+
+  static async recordPublicDocumentDownload(slugOrId) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slugOrId);
+    const res = await db.query(
+      `UPDATE website_public_documents
+       SET download_count = download_count + 1
+       WHERE ${isUuid ? 'id = $1' : 'LOWER(slug) = LOWER($1)'} AND status = 'published'
+       RETURNING id, title, slug, file_url, download_count`,
+      [slugOrId]
+    );
+    if (res.rows.length === 0) throw ApiError.notFound('Published document not found');
+    return res.rows[0];
+  }
+
+  static async submitContactEnquiry(payload, meta = {}) {
+    const referenceNumber = `ENQ-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+    const fullName = sanitizePlainText(payload.full_name);
+    const email = sanitizePlainText(payload.email);
+    const phone = sanitizePlainText(payload.phone);
+    const subject = sanitizePlainText(payload.subject);
+    const message = sanitizePlainText(payload.message);
+
+    const res = await db.query(
+      `INSERT INTO website_contact_enquiries
+        (reference_number, full_name, email, phone, enquiry_type, branch_interested, academic_year_interested, subject, message, status, source_ip, user_agent)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new', $10, $11)
+       RETURNING id, reference_number, full_name, enquiry_type, subject, status, created_at`,
+      [
+        referenceNumber,
+        fullName,
+        email,
+        phone,
+        payload.enquiry_type || 'general',
+        payload.branch_interested ? sanitizePlainText(payload.branch_interested) : null,
+        payload.academic_year_interested ? sanitizePlainText(payload.academic_year_interested) : null,
+        subject,
+        message,
+        meta.ip || null,
+        meta.userAgent ? String(meta.userAgent).slice(0, 300) : null,
+      ]
+    );
+
+    // Best-effort notification to Chairman / Principal if notifications table exists
+    try {
+      await db.query(
+        `INSERT INTO notifications (user_id, title, message, type, link)
+         SELECT id, $1, $2, 'enquiry', '/admin/website/contact'
+         FROM users WHERE role_id IN (SELECT id FROM roles WHERE LOWER(name) IN ('chairman', 'principal', 'super_admin')) AND is_active = TRUE LIMIT 5`,
+        [`New Website Enquiry (${referenceNumber})`, `${fullName} submitted an enquiry: ${subject}`]
+      );
+    } catch {
+      // Notifications table schema mismatch or unavailable is non-fatal
+    }
+
+    return res.rows[0];
+  }
+
+  static async resolveRedirect(fromPath) {
+    const cleanPath = String(fromPath || '').trim();
+    if (!cleanPath) return null;
+    const res = await db.query(
+      `UPDATE website_redirects
+       SET hit_count = hit_count + 1
+       WHERE LOWER(from_path) = LOWER($1) AND is_active = TRUE
+       RETURNING from_path, to_path, status_code`,
+      [cleanPath]
+    );
+    return res.rows[0] || null;
+  }
+
+  static async generateSitemapXml(baseUrl = 'https://collegeportal.edu') {
+    const origin = String(baseUrl).replace(/\/+$/, '');
+    const [pagesRes, branches, pubRes, albumsRes] = await Promise.all([
+      db.query(`
+        SELECT slug, updated_at FROM website_pages
+        WHERE status = 'PUBLISHED' AND no_index = FALSE AND (publish_at IS NULL OR publish_at <= NOW())
+        ORDER BY updated_at DESC
+      `),
+      this.listPublicBranches(),
+      db.query(`
+        SELECT slug, content_type, updated_at FROM college_publications
+        WHERE status = 'published' AND content_type IN ('news', 'event')
+        ORDER BY updated_at DESC LIMIT 100
+      `),
+      db.query(`SELECT slug, updated_at FROM website_gallery_albums WHERE status = 'published' ORDER BY updated_at DESC`),
+    ]);
+
+    const urls = [
+      { loc: `${origin}/`, changefreq: 'daily', priority: '1.0' },
+      { loc: `${origin}/about`, changefreq: 'monthly', priority: '0.8' },
+      { loc: `${origin}/academics/branches`, changefreq: 'weekly', priority: '0.9' },
+      { loc: `${origin}/faculty`, changefreq: 'weekly', priority: '0.8' },
+      { loc: `${origin}/admissions`, changefreq: 'daily', priority: '0.95' },
+      { loc: `${origin}/events`, changefreq: 'weekly', priority: '0.8' },
+      { loc: `${origin}/news`, changefreq: 'weekly', priority: '0.8' },
+      { loc: `${origin}/gallery`, changefreq: 'monthly', priority: '0.7' },
+      { loc: `${origin}/downloads`, changefreq: 'monthly', priority: '0.7' },
+      { loc: `${origin}/contact`, changefreq: 'monthly', priority: '0.8' },
+    ];
+
+    const seen = new Set(urls.map((u) => u.loc));
+    const pushUrl = (loc, lastmod, changefreq = 'weekly', priority = '0.7') => {
+      if (seen.has(loc)) return;
+      seen.add(loc);
+      urls.push({ loc, lastmod, changefreq, priority });
+    };
+
+    for (const p of pagesRes.rows) {
+      pushUrl(`${origin}/pages/${encodeURIComponent(p.slug)}`, p.updated_at?.toISOString?.());
+    }
+    for (const b of branches) {
+      pushUrl(`${origin}/academics/branches/${encodeURIComponent(b.slug)}`, null, 'monthly', '0.85');
+    }
+    for (const pub of pubRes.rows) {
+      const prefix = pub.content_type === 'event' ? 'events' : 'news';
+      pushUrl(`${origin}/${prefix}/${encodeURIComponent(pub.slug)}`, pub.updated_at?.toISOString?.(), 'weekly', '0.65');
+    }
+    for (const a of albumsRes.rows) {
+      pushUrl(`${origin}/gallery/${encodeURIComponent(a.slug)}`, a.updated_at?.toISOString?.(), 'monthly', '0.6');
+    }
+
+    const entries = urls
+      .map(
+        (u) =>
+          `  <url>\n    <loc>${u.loc}</loc>${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ''}\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+      )
+      .join('\n');
+
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>`;
+  }
+
+  static async generateRobotsTxt(baseUrl = 'https://collegeportal.edu') {
+    const origin = String(baseUrl).replace(/\/+$/, '');
+    const res = await db.query(`SELECT robots_indexable FROM college_settings ORDER BY id ASC LIMIT 1`);
+    const allow = res.rows[0]?.robots_indexable !== false;
+    if (!allow) {
+      return `User-agent: *\nDisallow: /\n`;
+    }
+    return [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /admin',
+      'Disallow: /dashboard',
+      'Disallow: /api/',
+      'Disallow: /login',
+      `Sitemap: ${origin}/api/v1/public/sitemap.xml`,
+      '',
+    ].join('\n');
+  }
+
+  // =========================================================================
+  // 3. PROTECTED CMS ADMIN OPERATIONS (CHAIRMAN / SUPER ADMIN / PRINCIPAL)
+  // =========================================================================
+
+  static async getDashboardStats() {
+    const [pagesStat, navCount, bannersCount, mediaCount, albumsCount, docsCount, enqStat, redirectsCount, logsRes] = await Promise.all([
+      db.query(`SELECT status, COUNT(*)::int AS count FROM website_pages GROUP BY status`),
+      db.query(`SELECT COUNT(*)::int AS count FROM website_navigation_items WHERE is_visible = TRUE`),
+      db.query(`SELECT COUNT(*)::int AS count FROM website_banners WHERE status = 'published' AND is_active = TRUE`),
+      db.query(`SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE is_published = TRUE)::int AS published FROM media_assets`),
+      db.query(`SELECT COUNT(*)::int AS count FROM website_gallery_albums WHERE status = 'published'`),
+      db.query(`SELECT COUNT(*)::int AS count, COALESCE(SUM(download_count), 0)::int AS total_downloads FROM website_public_documents WHERE status = 'published'`),
+      db.query(`SELECT status, COUNT(*)::int AS count FROM website_contact_enquiries GROUP BY status`),
+      db.query(`SELECT COUNT(*)::int AS count FROM website_redirects WHERE is_active = TRUE`),
+      db.query(`SELECT * FROM website_activity_logs ORDER BY created_at DESC LIMIT 15`),
+    ]);
+
+    const pagesByStatus = Object.fromEntries(pagesStat.rows.map((r) => [r.status, r.count]));
+    const enquiriesByStatus = Object.fromEntries(enqStat.rows.map((r) => [r.status, r.count]));
+
+    return {
+      pages: {
+        published: pagesByStatus.PUBLISHED || 0,
+        draft: pagesByStatus.DRAFT || 0,
+        submitted: pagesByStatus.SUBMITTED || 0,
+        approved: pagesByStatus.APPROVED || 0,
+        archived: pagesByStatus.ARCHIVED || 0,
+        total: Object.values(pagesByStatus).reduce((a, b) => a + b, 0),
+      },
+      navigationCount: navCount.rows[0]?.count || 0,
+      activeBanners: bannersCount.rows[0]?.count || 0,
+      mediaTotal: mediaCount.rows[0]?.count || 0,
+      mediaPublished: mediaCount.rows[0]?.published || 0,
+      publishedAlbums: albumsCount.rows[0]?.count || 0,
+      publishedDocuments: docsCount.rows[0]?.count || 0,
+      totalDocumentDownloads: docsCount.rows[0]?.total_downloads || 0,
+      enquiries: {
+        new: enquiriesByStatus.new || 0,
+        in_review: enquiriesByStatus.in_review || 0,
+        responded: enquiriesByStatus.responded || 0,
+        closed: enquiriesByStatus.closed || 0,
+        total: Object.values(enquiriesByStatus).reduce((a, b) => a + b, 0),
+      },
+      activeRedirects: redirectsCount.rows[0]?.count || 0,
+      recentActivity: logsRes.rows,
+    };
+  }
+
+  static async listPages({ status, pageType, search } = {}) {
+    const params = [];
+    const conds = [];
+    if (status && status !== 'all') {
+      params.push(status);
+      conds.push(`status = $${params.length}`);
+    }
+    if (pageType && pageType !== 'all') {
+      params.push(pageType);
+      conds.push(`page_type = $${params.length}`);
+    }
+    if (search) {
+      params.push(`%${String(search).trim()}%`);
+      conds.push(`(title ILIKE $${params.length} OR slug ILIKE $${params.length})`);
+    }
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+    const res = await db.query(
+      `SELECT id, title, slug, page_type, template, status, summary, seo_title, no_index, is_system, show_in_menu, version_number, published_at, updated_at, author_name
+       FROM website_pages ${where}
+       ORDER BY is_system DESC, updated_at DESC`,
+      params
+    );
+    return res.rows;
+  }
+
+  static async getPageById(id) {
+    const res = await db.query(`SELECT * FROM website_pages WHERE id = $1`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('CMS Page not found');
+    const revisionsRes = await db.query(
+      `SELECT id, version_number, title, slug, status_snapshot, change_note, created_by_name, created_at
+       FROM website_page_revisions WHERE page_id = $1 ORDER BY version_number DESC LIMIT 30`,
+      [id]
+    );
+    return { ...res.rows[0], revisions: revisionsRes.rows };
+  }
+
+  static async createPage(data, user, ip) {
+    return withTransaction(async (client) => {
+      const cleanSlug = String(data.slug).trim().toLowerCase();
+      const dup = await client.query(`SELECT id FROM website_pages WHERE LOWER(slug) = $1`, [cleanSlug]);
+      if (dup.rows.length > 0) {
+        throw ApiError.conflict(`A CMS page with slug "${cleanSlug}" already exists.`);
+      }
+
+      const safeHtml = sanitizeRichHtml(data.content_html || '');
+      const safeSections = sanitizeBuilderSections(data.sections_json || []);
+
+      const pageRes = await client.query(
+        `INSERT INTO website_pages
+          (title, slug, page_type, template, status, summary, content_html, sections_json, seo_title, seo_description, seo_keywords, og_image_url, no_index, show_in_menu, author_id, author_name, version_number)
+         VALUES ($1, $2, $3, $4, 'DRAFT', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 1)
+         RETURNING *`,
+        [
+          sanitizePlainText(data.title),
+          cleanSlug,
+          data.page_type || 'custom',
+          data.template || 'standard',
+          data.summary ? sanitizePlainText(data.summary) : null,
+          safeHtml,
+          JSON.stringify(safeSections),
+          data.seo_title ? sanitizePlainText(data.seo_title) : sanitizePlainText(data.title),
+          data.seo_description ? sanitizePlainText(data.seo_description) : null,
+          data.seo_keywords ? sanitizePlainText(data.seo_keywords) : null,
+          data.og_image_url ? sanitizeSafeUrl(data.og_image_url) : null,
+          Boolean(data.no_index),
+          Boolean(data.show_in_menu),
+          user.id,
+          user.name || user.email || 'CMS Editor',
+        ]
+      );
+
+      const page = pageRes.rows[0];
+      await client.query(
+        `INSERT INTO website_page_revisions (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json, seo_title, seo_description, change_note, created_by, created_by_name)
+         VALUES ($1, 1, $2, $3, 'DRAFT', $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [
+          page.id,
+          page.title,
+          page.slug,
+          page.summary,
+          page.content_html,
+          JSON.stringify(safeSections),
+          page.seo_title,
+          page.seo_description,
+          data.change_note || 'Initial draft created',
+          user.id,
+          user.name || user.email,
+        ]
+      );
+
+      await logCmsActivity(client, user, {
+        entityType: 'page',
+        entityId: page.id,
+        action: 'create_page',
+        summary: `Created draft CMS page "${page.title}" (/${page.slug})`,
+        ip,
+      });
+
+      return page;
+    });
+  }
+
+  static async updatePage(id, data, user, ip) {
+    return withTransaction(async (client) => {
+      const curRes = await client.query(`SELECT * FROM website_pages WHERE id = $1 FOR UPDATE`, [id]);
+      if (curRes.rows.length === 0) throw ApiError.notFound('CMS Page not found');
+      const cur = curRes.rows[0];
+
+      let nextSlug = cur.slug;
+      if (data.slug && data.slug.toLowerCase() !== cur.slug) {
+        nextSlug = data.slug.toLowerCase();
+        const dup = await client.query(`SELECT id FROM website_pages WHERE LOWER(slug) = $1 AND id <> $2`, [nextSlug, id]);
+        if (dup.rows.length > 0) throw ApiError.conflict(`Slug "${nextSlug}" is already in use.`);
+      }
+
+      const nextTitle = data.title !== undefined ? sanitizePlainText(data.title) : cur.title;
+      const nextSummary = data.summary !== undefined ? (data.summary ? sanitizePlainText(data.summary) : null) : cur.summary;
+      const nextHtml = data.content_html !== undefined ? sanitizeRichHtml(data.content_html || '') : cur.content_html;
+      const nextSections = data.sections_json !== undefined ? sanitizeBuilderSections(data.sections_json) : cur.sections_json;
+      const nextSeoTitle = data.seo_title !== undefined ? (data.seo_title ? sanitizePlainText(data.seo_title) : null) : cur.seo_title;
+      const nextSeoDesc = data.seo_description !== undefined ? (data.seo_description ? sanitizePlainText(data.seo_description) : null) : cur.seo_description;
+      const nextVersion = cur.version_number + 1;
+
+      const updRes = await client.query(
+        `UPDATE website_pages
+         SET title = $1, slug = $2, page_type = $3, template = $4, summary = $5,
+             content_html = $6, sections_json = $7, seo_title = $8, seo_description = $9,
+             seo_keywords = $10, og_image_url = $11, no_index = $12, show_in_menu = $13,
+             version_number = $14, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $15
+         RETURNING *`,
+        [
+          nextTitle,
+          nextSlug,
+          data.page_type || cur.page_type,
+          data.template || cur.template,
+          nextSummary,
+          nextHtml,
+          JSON.stringify(nextSections),
+          nextSeoTitle,
+          nextSeoDesc,
+          data.seo_keywords !== undefined ? sanitizePlainText(data.seo_keywords) : cur.seo_keywords,
+          data.og_image_url !== undefined ? sanitizeSafeUrl(data.og_image_url) : cur.og_image_url,
+          data.no_index !== undefined ? Boolean(data.no_index) : cur.no_index,
+          data.show_in_menu !== undefined ? Boolean(data.show_in_menu) : cur.show_in_menu,
+          nextVersion,
+          id,
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO website_page_revisions (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json, seo_title, seo_description, change_note, created_by, created_by_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          id,
+          nextVersion,
+          nextTitle,
+          nextSlug,
+          cur.status,
+          nextSummary,
+          nextHtml,
+          JSON.stringify(nextSections),
+          nextSeoTitle,
+          nextSeoDesc,
+          data.change_note || `Updated content (v${nextVersion})`,
+          user.id,
+          user.name || user.email,
+        ]
+      );
+
+      await logCmsActivity(client, user, {
+        entityType: 'page',
+        entityId: id,
+        action: 'update_page',
+        summary: `Updated CMS page "${nextTitle}" to v${nextVersion}`,
+        ip,
+      });
+
+      invalidatePublicCaches();
+      return updRes.rows[0];
+    });
+  }
+
+  static async transitionPageStatus(id, { status, scheduled_for, note }, user, ip) {
+    return withTransaction(async (client) => {
+      const curRes = await client.query(`SELECT * FROM website_pages WHERE id = $1 FOR UPDATE`, [id]);
+      if (curRes.rows.length === 0) throw ApiError.notFound('CMS Page not found');
+      const cur = curRes.rows[0];
+
+      const isApprover = ['chairman', 'super_admin', 'principal'].includes(String(user.role || '').toLowerCase());
+      if (['APPROVED', 'PUBLISHED', 'SCHEDULED'].includes(status) && !isApprover) {
+        throw ApiError.forbidden('Only Chairman, Super Admin, or Principal can approve or publish CMS pages.');
+      }
+
+      const publishAt = status === 'PUBLISHED' ? new Date() : status === 'SCHEDULED' && scheduled_for ? new Date(scheduled_for) : cur.publish_at;
+      const approvedBy = status === 'APPROVED' || status === 'PUBLISHED' ? user.id : cur.approved_by;
+      const approvedAt = status === 'APPROVED' || status === 'PUBLISHED' ? cur.approved_at || new Date() : cur.approved_at;
+      const publishedBy = status === 'PUBLISHED' ? user.id : cur.published_by;
+      const publishedAt = status === 'PUBLISHED' ? new Date() : cur.published_at;
+
+      const updRes = await client.query(
+        `UPDATE website_pages
+         SET status = $1,
+             approved_by = $2,
+             approved_at = $3,
+             published_by = $4,
+             published_at = $5,
+             publish_at = $6,
+             scheduled_for = $7,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $8
+         RETURNING *`,
+        [status, approvedBy, approvedAt, publishedBy, publishedAt, publishAt, status === 'SCHEDULED' ? publishAt : null, id]
+      );
+
+      await logCmsActivity(client, user, {
+        entityType: 'page',
+        entityId: id,
+        action: 'workflow_transition',
+        summary: `Changed status of "${cur.title}" from ${cur.status} to ${status}${note ? `: ${note}` : ''}`,
+        ip,
+      });
+
+      invalidatePublicCaches();
+      return updRes.rows[0];
+    });
+  }
+
+  static async restorePageRevision(pageId, revisionId, user, ip) {
+    return withTransaction(async (client) => {
+      const pageRes = await client.query(`SELECT * FROM website_pages WHERE id = $1 FOR UPDATE`, [pageId]);
+      if (pageRes.rows.length === 0) throw ApiError.notFound('CMS Page not found');
+      const cur = pageRes.rows[0];
+
+      const revRes = await client.query(
+        `SELECT * FROM website_page_revisions WHERE id = $1 AND page_id = $2`,
+        [revisionId, pageId]
+      );
+      if (revRes.rows.length === 0) throw ApiError.notFound('Page revision not found');
+      const rev = revRes.rows[0];
+
+      const nextVersion = cur.version_number + 1;
+      const restored = await client.query(
+        `UPDATE website_pages
+         SET title = $1, summary = $2, content_html = $3, sections_json = $4,
+             seo_title = $5, seo_description = $6, version_number = $7, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $8
+         RETURNING *`,
+        [
+          rev.title,
+          rev.summary,
+          rev.content_html,
+          JSON.stringify(rev.sections_json || []),
+          rev.seo_title,
+          rev.seo_description,
+          nextVersion,
+          pageId,
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO website_page_revisions (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json, seo_title, seo_description, change_note, created_by, created_by_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          pageId,
+          nextVersion,
+          rev.title,
+          cur.slug,
+          cur.status,
+          rev.summary,
+          rev.content_html,
+          JSON.stringify(rev.sections_json || []),
+          rev.seo_title,
+          rev.seo_description,
+          `Restored from version v${rev.version_number}`,
+          user.id,
+          user.name || user.email,
+        ]
+      );
+
+      await logCmsActivity(client, user, {
+        entityType: 'page',
+        entityId: pageId,
+        action: 'restore_revision',
+        summary: `Restored "${cur.title}" from v${rev.version_number} as v${nextVersion}`,
+        ip,
+      });
+
+      invalidatePublicCaches();
+      return restored.rows[0];
+    });
+  }
+
+  static async deletePage(id, user, ip) {
+    const res = await db.query(`SELECT id, title, is_system FROM website_pages WHERE id = $1`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('CMS Page not found');
+    if (res.rows[0].is_system) throw ApiError.badRequest('System pages cannot be deleted; archive them instead.');
+    await db.query(`DELETE FROM website_pages WHERE id = $1`, [id]);
+    await logCmsActivity(db, user, { entityType: 'page', entityId: id, action: 'delete_page', summary: `Deleted custom page "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return { deleted: true };
+  }
+
+  // =========================================================================
+  // 4. HOMEPAGE SECTIONS, NAVIGATION, BANNERS, ALBUMS, MEDIA & DOCUMENTS
+  // =========================================================================
+
+  static async listHomepageSections() {
+    const res = await db.query(`SELECT * FROM homepage_section_settings ORDER BY display_order ASC`);
+    return res.rows;
+  }
+
+  static async updateHomepageSection(sectionKey, payload, user, ip) {
+    const res = await db.query(
+      `UPDATE homepage_section_settings
+       SET display_name = COALESCE($1, display_name),
+           is_visible = COALESCE($2, is_visible),
+           display_order = COALESCE($3, display_order),
+           heading = COALESCE($4, heading),
+           subheading = COALESCE($5, subheading),
+           max_items = COALESCE($6, max_items),
+           layout_style = COALESCE($7, layout_style),
+           section_config = COALESCE($8, section_config),
+           updated_by = $9,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE section_key = $10
+       RETURNING *`,
+      [
+        payload.display_name || null,
+        payload.is_visible !== undefined ? Boolean(payload.is_visible) : null,
+        payload.display_order !== undefined ? parseInt(payload.display_order, 10) : null,
+        payload.heading !== undefined ? sanitizePlainText(payload.heading) : null,
+        payload.subheading !== undefined ? sanitizePlainText(payload.subheading) : null,
+        payload.max_items !== undefined ? parseInt(payload.max_items, 10) : null,
+        payload.layout_style || null,
+        payload.section_config ? JSON.stringify(payload.section_config) : null,
+        user.id,
+        sectionKey,
+      ]
+    );
+    if (res.rows.length === 0) throw ApiError.notFound('Homepage section not found');
+    await logCmsActivity(db, user, { entityType: 'homepage', entityId: sectionKey, action: 'update_section', summary: `Updated homepage section "${sectionKey}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async listNavigationItems() {
+    const res = await db.query(`SELECT * FROM website_navigation_items ORDER BY menu_location ASC, display_order ASC, created_at ASC`);
+    return res.rows;
+  }
+
+  static async createNavigationItem(data, user, ip) {
+    const res = await db.query(
+      `INSERT INTO website_navigation_items (menu_location, parent_id, label, url, page_slug, description, target, badge_text, display_order, is_visible, is_cta, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       RETURNING *`,
+      [
+        data.menu_location || 'header',
+        data.parent_id || null,
+        sanitizePlainText(data.label),
+        sanitizeSafeUrl(data.url),
+        data.page_slug || null,
+        data.description ? sanitizePlainText(data.description) : null,
+        data.target || '_self',
+        data.badge_text ? sanitizePlainText(data.badge_text) : null,
+        data.display_order || 0,
+        data.is_visible !== false,
+        Boolean(data.is_cta),
+        user.id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'navigation', entityId: res.rows[0].id, action: 'create_nav_item', summary: `Added navigation link "${res.rows[0].label}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async updateNavigationItem(id, data, user, ip) {
+    const cur = await db.query(`SELECT * FROM website_navigation_items WHERE id = $1`, [id]);
+    if (cur.rows.length === 0) throw ApiError.notFound('Navigation item not found');
+    const c = cur.rows[0];
+    const res = await db.query(
+      `UPDATE website_navigation_items
+       SET label = $1, url = $2, page_slug = $3, description = $4, target = $5,
+           badge_text = $6, display_order = $7, is_visible = $8, is_cta = $9,
+           parent_id = $10, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $11
+       RETURNING *`,
+      [
+        data.label ? sanitizePlainText(data.label) : c.label,
+        data.url ? sanitizeSafeUrl(data.url) : c.url,
+        data.page_slug !== undefined ? data.page_slug : c.page_slug,
+        data.description !== undefined ? sanitizePlainText(data.description) : c.description,
+        data.target || c.target,
+        data.badge_text !== undefined ? data.badge_text : c.badge_text,
+        data.display_order !== undefined ? data.display_order : c.display_order,
+        data.is_visible !== undefined ? Boolean(data.is_visible) : c.is_visible,
+        data.is_cta !== undefined ? Boolean(data.is_cta) : c.is_cta,
+        data.parent_id !== undefined ? data.parent_id : c.parent_id,
+        id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'navigation', entityId: id, action: 'update_nav_item', summary: `Updated navigation link "${res.rows[0].label}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async deleteNavigationItem(id, user, ip) {
+    const res = await db.query(`DELETE FROM website_navigation_items WHERE id = $1 RETURNING label`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('Navigation item not found');
+    await logCmsActivity(db, user, { entityType: 'navigation', entityId: id, action: 'delete_nav_item', summary: `Removed navigation link "${res.rows[0].label}"`, ip });
+    invalidatePublicCaches();
+    return { deleted: true };
+  }
+
+  static async listBanners() {
+    const res = await db.query(`SELECT * FROM website_banners ORDER BY placement ASC, display_order ASC, created_at DESC`);
+    return res.rows;
+  }
+
+  static async createBanner(data, user, ip) {
+    const res = await db.query(
+      `INSERT INTO website_banners
+        (title, subtitle, badge_text, image_url, mobile_image_url, cta_text, cta_url, secondary_cta_text, secondary_cta_url, placement, status, starts_at, ends_at, display_order, is_active, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       RETURNING *`,
+      [
+        sanitizePlainText(data.title),
+        data.subtitle ? sanitizePlainText(data.subtitle) : null,
+        data.badge_text ? sanitizePlainText(data.badge_text) : null,
+        data.image_url ? sanitizeSafeUrl(data.image_url) : null,
+        data.mobile_image_url ? sanitizeSafeUrl(data.mobile_image_url) : null,
+        data.cta_text ? sanitizePlainText(data.cta_text) : null,
+        data.cta_url ? sanitizeSafeUrl(data.cta_url) : null,
+        data.secondary_cta_text ? sanitizePlainText(data.secondary_cta_text) : null,
+        data.secondary_cta_url ? sanitizeSafeUrl(data.secondary_cta_url) : null,
+        data.placement || 'hero',
+        data.status || 'published',
+        data.starts_at || null,
+        data.ends_at || null,
+        data.display_order || 0,
+        data.is_active !== false,
+        user.id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'banner', entityId: res.rows[0].id, action: 'create_banner', summary: `Created banner "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async updateBanner(id, data, user, ip) {
+    const cur = await db.query(`SELECT * FROM website_banners WHERE id = $1`, [id]);
+    if (cur.rows.length === 0) throw ApiError.notFound('Banner not found');
+    const c = cur.rows[0];
+    const res = await db.query(
+      `UPDATE website_banners
+       SET title = $1, subtitle = $2, badge_text = $3, image_url = $4, cta_text = $5, cta_url = $6,
+           secondary_cta_text = $7, secondary_cta_url = $8, placement = $9, status = $10,
+           display_order = $11, is_active = $12, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $13
+       RETURNING *`,
+      [
+        data.title ? sanitizePlainText(data.title) : c.title,
+        data.subtitle !== undefined ? sanitizePlainText(data.subtitle) : c.subtitle,
+        data.badge_text !== undefined ? sanitizePlainText(data.badge_text) : c.badge_text,
+        data.image_url !== undefined ? sanitizeSafeUrl(data.image_url) : c.image_url,
+        data.cta_text !== undefined ? sanitizePlainText(data.cta_text) : c.cta_text,
+        data.cta_url !== undefined ? sanitizeSafeUrl(data.cta_url) : c.cta_url,
+        data.secondary_cta_text !== undefined ? sanitizePlainText(data.secondary_cta_text) : c.secondary_cta_text,
+        data.secondary_cta_url !== undefined ? sanitizeSafeUrl(data.secondary_cta_url) : c.secondary_cta_url,
+        data.placement || c.placement,
+        data.status || c.status,
+        data.display_order !== undefined ? data.display_order : c.display_order,
+        data.is_active !== undefined ? Boolean(data.is_active) : c.is_active,
+        id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'banner', entityId: id, action: 'update_banner', summary: `Updated banner "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async deleteBanner(id, user, ip) {
+    const res = await db.query(`DELETE FROM website_banners WHERE id = $1 RETURNING title`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('Banner not found');
+    await logCmsActivity(db, user, { entityType: 'banner', entityId: id, action: 'delete_banner', summary: `Deleted banner "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return { deleted: true };
+  }
+
+  static async listAlbums() {
+    const res = await db.query(`
+      SELECT a.*, COUNT(m.id)::int AS media_count
+      FROM website_gallery_albums a
+      LEFT JOIN media_assets m ON m.album_id = a.id
+      GROUP BY a.id
+      ORDER BY a.display_order ASC, a.created_at DESC
+    `);
+    return res.rows;
+  }
+
+  static async createAlbum(data, user, ip) {
+    const res = await db.query(
+      `INSERT INTO website_gallery_albums (title, slug, description, category, cover_image_url, event_date, status, is_featured, display_order, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        sanitizePlainText(data.title),
+        data.slug.toLowerCase(),
+        data.description ? sanitizePlainText(data.description) : null,
+        data.category || 'Campus Life',
+        data.cover_image_url ? sanitizeSafeUrl(data.cover_image_url) : null,
+        data.event_date || null,
+        data.status || 'published',
+        Boolean(data.is_featured),
+        data.display_order || 0,
+        user.id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'album', entityId: res.rows[0].id, action: 'create_album', summary: `Created gallery album "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async updateAlbum(id, data, user, ip) {
+    const cur = await db.query(`SELECT * FROM website_gallery_albums WHERE id = $1`, [id]);
+    if (cur.rows.length === 0) throw ApiError.notFound('Gallery album not found');
+    const c = cur.rows[0];
+    const res = await db.query(
+      `UPDATE website_gallery_albums
+       SET title = $1, description = $2, category = $3, cover_image_url = $4,
+           event_date = $5, status = $6, is_featured = $7, display_order = $8, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $9
+       RETURNING *`,
+      [
+        data.title ? sanitizePlainText(data.title) : c.title,
+        data.description !== undefined ? sanitizePlainText(data.description) : c.description,
+        data.category || c.category,
+        data.cover_image_url !== undefined ? sanitizeSafeUrl(data.cover_image_url) : c.cover_image_url,
+        data.event_date !== undefined ? data.event_date : c.event_date,
+        data.status || c.status,
+        data.is_featured !== undefined ? Boolean(data.is_featured) : c.is_featured,
+        data.display_order !== undefined ? data.display_order : c.display_order,
+        id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'album', entityId: id, action: 'update_album', summary: `Updated gallery album "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async deleteAlbum(id, user, ip) {
+    const linked = await db.query(`SELECT COUNT(*)::int AS cnt FROM media_assets WHERE album_id = $1`, [id]);
+    if (linked.rows[0]?.cnt > 0) {
+      throw ApiError.conflict(`Cannot delete album with ${linked.rows[0].cnt} linked media assets. Unlink or reassign media first.`);
+    }
+    const res = await db.query(`DELETE FROM website_gallery_albums WHERE id = $1 RETURNING title`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('Gallery album not found');
+    await logCmsActivity(db, user, { entityType: 'album', entityId: id, action: 'delete_album', summary: `Deleted gallery album "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return { deleted: true };
+  }
+
+  static async safeDeleteMediaAsset(id, user, ip) {
+    const assetRes = await db.query(`SELECT * FROM media_assets WHERE id = $1`, [id]);
+    if (assetRes.rows.length === 0) throw ApiError.notFound('Media asset not found');
+    const url = assetRes.rows[0].url;
+
+    const [bannersRef, albumsRef, pagesRef] = await Promise.all([
+      db.query(`SELECT COUNT(*)::int AS cnt FROM website_banners WHERE image_url = $1 OR mobile_image_url = $1`, [url]),
+      db.query(`SELECT COUNT(*)::int AS cnt FROM website_gallery_albums WHERE cover_image_url = $1`, [url]),
+      db.query(`SELECT COUNT(*)::int AS cnt FROM website_pages WHERE og_image_url = $1 OR content_html LIKE $2`, [url, `%${url}%`]),
+    ]);
+
+    const refCount = (bannersRef.rows[0]?.cnt || 0) + (albumsRef.rows[0]?.cnt || 0) + (pagesRef.rows[0]?.cnt || 0);
+    if (refCount > 0) {
+      throw ApiError.conflict(`Cannot delete media "${assetRes.rows[0].title}": still referenced by ${refCount} published banner/album/page item(s).`);
+    }
+
+    await db.query(`DELETE FROM media_assets WHERE id = $1`, [id]);
+    await logCmsActivity(db, user, { entityType: 'media', entityId: id, action: 'delete_media', summary: `Deleted unused media asset "${assetRes.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return { deleted: true };
+  }
+
+  static async listDocuments() {
+    const res = await db.query(`SELECT * FROM website_public_documents ORDER BY display_order ASC, created_at DESC`);
+    return res.rows;
+  }
+
+  static async createDocument(data, user, ip) {
+    const res = await db.query(
+      `INSERT INTO website_public_documents (title, slug, category, description, file_url, storage_key, file_size_label, academic_year, branch_code, status, is_featured, display_order, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       RETURNING *`,
+      [
+        sanitizePlainText(data.title),
+        data.slug.toLowerCase(),
+        data.category || 'prospectus',
+        data.description ? sanitizePlainText(data.description) : null,
+        sanitizeSafeUrl(data.file_url),
+        data.storage_key || null,
+        data.file_size_label || 'PDF',
+        data.academic_year || '2026-2027',
+        data.branch_code || null,
+        data.status || 'published',
+        Boolean(data.is_featured),
+        data.display_order || 0,
+        user.id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'document', entityId: res.rows[0].id, action: 'create_document', summary: `Published downloadable document "${res.rows[0].title}"`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async updateDocument(id, data, user, ip) {
+    const cur = await db.query(`SELECT * FROM website_public_documents WHERE id = $1`, [id]);
+    if (cur.rows.length === 0) throw ApiError.notFound('Document not found');
+    const c = cur.rows[0];
+    const res = await db.query(
+      `UPDATE website_public_documents
+       SET title = $1, category = $2, description = $3, file_url = $4, file_size_label = $5,
+           academic_year = $6, branch_code = $7, status = $8, is_featured = $9, display_order = $10,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $11
+       RETURNING *`,
+      [
+        data.title ? sanitizePlainText(data.title) : c.title,
+        data.category || c.category,
+        data.description !== undefined ? sanitizePlainText(data.description) : c.description,
+        data.file_url ? sanitizeSafeUrl(data.file_url) : c.file_url,
+        data.file_size_label || c.file_size_label,
+        data.academic_year || c.academic_year,
+        data.branch_code !== undefined ? data.branch_code : c.branch_code,
+        data.status || c.status,
+        data.is_featured !== undefined ? Boolean(data.is_featured) : c.is_featured,
+        data.display_order !== undefined ? data.display_order : c.display_order,
+        id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'document', entityId: id, action: 'update_document', summary: `Updated document "${res.rows[0].title}"`, ip });
+    return res.rows[0];
+  }
+
+  static async deleteDocument(id, user, ip) {
+    const res = await db.query(`DELETE FROM website_public_documents WHERE id = $1 RETURNING title`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('Document not found');
+    await logCmsActivity(db, user, { entityType: 'document', entityId: id, action: 'delete_document', summary: `Removed document "${res.rows[0].title}"`, ip });
+    return { deleted: true };
+  }
+
+  // =========================================================================
+  // 5. BRANCHES & FACULTY PUBLIC VISIBILITY GOVERNANCE
+  // =========================================================================
+
+  static async listBranchesForCms() {
+    const res = await db.query(`
+      SELECT id, code, name, display_name, branch_category, description, show_on_website,
+             public_slug, public_summary, career_outcomes, highlights, brochure_url, seo_title, seo_description, is_active
+      FROM branches WHERE is_deleted = FALSE ORDER BY id ASC
+    `);
+    return res.rows;
+  }
+
+  static async updateBranchPublicSettings(branchId, payload, user, ip) {
+    const cur = await db.query(`SELECT * FROM branches WHERE id = $1 AND is_deleted = FALSE`, [branchId]);
+    if (cur.rows.length === 0) throw ApiError.notFound('Branch not found');
+    const c = cur.rows[0];
+    const res = await db.query(
+      `UPDATE branches
+       SET show_on_website = $1,
+           public_slug = $2,
+           public_summary = $3,
+           career_outcomes = $4,
+           highlights = $5,
+           brochure_url = $6,
+           seo_title = $7,
+           seo_description = $8,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $9
+       RETURNING id, code, name, show_on_website, public_slug, public_summary, career_outcomes, highlights, brochure_url, seo_title, seo_description`,
+      [
+        payload.show_on_website !== undefined ? Boolean(payload.show_on_website) : c.show_on_website,
+        payload.public_slug ? String(payload.public_slug).trim().toLowerCase() : c.public_slug,
+        payload.public_summary !== undefined ? sanitizePlainText(payload.public_summary) : c.public_summary,
+        payload.career_outcomes !== undefined ? sanitizePlainText(payload.career_outcomes) : c.career_outcomes,
+        payload.highlights !== undefined ? JSON.stringify(payload.highlights) : JSON.stringify(c.highlights || []),
+        payload.brochure_url !== undefined ? sanitizeSafeUrl(payload.brochure_url) : c.brochure_url,
+        payload.seo_title !== undefined ? sanitizePlainText(payload.seo_title) : c.seo_title,
+        payload.seo_description !== undefined ? sanitizePlainText(payload.seo_description) : c.seo_description,
+        branchId,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'branch', entityId: branchId, action: 'update_branch_public', summary: `Updated public showcase settings for branch ${c.code}`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async listFacultyForCms() {
+    const res = await db.query(`
+      SELECT fp.id, fp.employee_code, fp.first_name, fp.last_name, fp.designation,
+             fp.qualifications, fp.specialization, fp.years_of_experience, fp.profile_photo_url,
+             COALESCE(fp.is_public_visible, TRUE) AS is_public_visible,
+             fp.public_slug, fp.public_bio, COALESCE(fp.show_subjects_public, TRUE) AS show_subjects_public,
+             fp.public_display_order, fp.is_active, d.name AS department_name
+      FROM faculty_profiles fp
+      LEFT JOIN departments d ON d.id = fp.department_id
+      WHERE fp.is_deleted = FALSE
+      ORDER BY fp.public_display_order ASC, fp.first_name ASC
+    `);
+    return res.rows;
+  }
+
+  static async updateFacultyPublicSettings(facultyId, payload, user, ip) {
+    const cur = await db.query(`SELECT * FROM faculty_profiles WHERE id = $1 AND is_deleted = FALSE`, [facultyId]);
+    if (cur.rows.length === 0) throw ApiError.notFound('Faculty profile not found');
+    const c = cur.rows[0];
+    const res = await db.query(
+      `UPDATE faculty_profiles
+       SET is_public_visible = $1,
+           public_bio = $2,
+           show_subjects_public = $3,
+           public_display_order = $4,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5
+       RETURNING id, employee_code, first_name, last_name, is_public_visible, public_slug, public_bio, show_subjects_public, public_display_order`,
+      [
+        payload.is_public_visible !== undefined ? Boolean(payload.is_public_visible) : c.is_public_visible,
+        payload.public_bio !== undefined ? sanitizePlainText(payload.public_bio) : c.public_bio,
+        payload.show_subjects_public !== undefined ? Boolean(payload.show_subjects_public) : c.show_subjects_public,
+        payload.public_display_order !== undefined ? parseInt(payload.public_display_order, 10) : (c.public_display_order || 0),
+        facultyId,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'faculty', entityId: facultyId, action: 'update_faculty_public', summary: `Updated public profile visibility for ${c.first_name} ${c.last_name}`, ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  // =========================================================================
+  // 6. SEO, SETTINGS, REDIRECTS, ENQUIRIES & ACTIVITY LOGS
+  // =========================================================================
+
+  static async getWebsiteSettings() {
+    const res = await db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`);
+    return res.rows[0] || {};
+  }
+
+  static async updateWebsiteSettings(payload, user, ip) {
+    const curRes = await db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`);
+    if (curRes.rows.length === 0) throw ApiError.notFound('College settings row missing');
+    const c = curRes.rows[0];
+
+    const res = await db.query(
+      `UPDATE college_settings
+       SET seo_default_title = COALESCE($1, seo_default_title),
+           seo_default_description = COALESCE($2, seo_default_description),
+           seo_keywords = COALESCE($3, seo_keywords),
+           og_default_image_url = COALESCE($4, og_default_image_url),
+           robots_indexable = COALESCE($5, robots_indexable),
+           google_analytics_id = COALESCE($6, google_analytics_id),
+           footer_columns = COALESCE($7, footer_columns),
+           footer_text = COALESCE($8, footer_text),
+           social_links = COALESCE($9, social_links),
+           admissions_banner_config = COALESCE($10, admissions_banner_config),
+           facilities_showcase = COALESCE($11, facilities_showcase),
+           quick_stats = COALESCE($12, quick_stats),
+           theme_config = COALESCE($13, theme_config),
+           campus_map_embed_url = COALESCE($14, campus_map_embed_url),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $15
+       RETURNING *`,
+      [
+        payload.seo_default_title !== undefined ? sanitizePlainText(payload.seo_default_title) : null,
+        payload.seo_default_description !== undefined ? sanitizePlainText(payload.seo_default_description) : null,
+        payload.seo_keywords !== undefined ? sanitizePlainText(payload.seo_keywords) : null,
+        payload.og_default_image_url !== undefined ? sanitizeSafeUrl(payload.og_default_image_url) : null,
+        payload.robots_indexable !== undefined ? Boolean(payload.robots_indexable) : null,
+        payload.google_analytics_id !== undefined ? sanitizePlainText(payload.google_analytics_id) : null,
+        payload.footer_columns ? JSON.stringify(payload.footer_columns) : null,
+        payload.footer_text !== undefined ? sanitizePlainText(payload.footer_text) : null,
+        payload.social_links ? JSON.stringify(payload.social_links) : null,
+        payload.admissions_banner_config ? JSON.stringify(payload.admissions_banner_config) : null,
+        payload.facilities_showcase ? JSON.stringify(payload.facilities_showcase) : null,
+        payload.quick_stats ? JSON.stringify(payload.quick_stats) : null,
+        payload.theme_config ? JSON.stringify(payload.theme_config) : null,
+        payload.campus_map_embed_url !== undefined ? sanitizeSafeUrl(payload.campus_map_embed_url) : null,
+        c.id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'settings', entityId: c.id, action: 'update_website_settings', summary: 'Updated website SEO/footer/theme settings', ip });
+    invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async listRedirects() {
+    const res = await db.query(`SELECT * FROM website_redirects ORDER BY created_at DESC`);
+    return res.rows;
+  }
+
+  static async createRedirect(data, user, ip) {
+    const res = await db.query(
+      `INSERT INTO website_redirects (from_path, to_path, status_code, is_active, created_by)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (from_path) DO UPDATE SET to_path = EXCLUDED.to_path, status_code = EXCLUDED.status_code, is_active = EXCLUDED.is_active, updated_at = CURRENT_TIMESTAMP
+       RETURNING *`,
+      [data.from_path.trim(), sanitizeSafeUrl(data.to_path), data.status_code || 301, data.is_active !== false, user.id]
+    );
+    await logCmsActivity(db, user, { entityType: 'seo', entityId: res.rows[0].id, action: 'upsert_redirect', summary: `Configured redirect ${data.from_path} -> ${data.to_path}`, ip });
+    return res.rows[0];
+  }
+
+  static async deleteRedirect(id, user, ip) {
+    const res = await db.query(`DELETE FROM website_redirects WHERE id = $1 RETURNING from_path`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('Redirect not found');
+    await logCmsActivity(db, user, { entityType: 'seo', entityId: id, action: 'delete_redirect', summary: `Removed redirect ${res.rows[0].from_path}`, ip });
+    return { deleted: true };
+  }
+
+  static async listEnquiries({ status, search } = {}) {
+    const params = [];
+    const conds = [];
+    if (status && status !== 'all') {
+      params.push(status);
+      conds.push(`status = $${params.length}`);
+    }
+    if (search) {
+      params.push(`%${String(search).trim()}%`);
+      conds.push(`(full_name ILIKE $${params.length} OR email ILIKE $${params.length} OR reference_number ILIKE $${params.length} OR subject ILIKE $${params.length})`);
+    }
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+    const res = await db.query(`SELECT * FROM website_contact_enquiries ${where} ORDER BY created_at DESC LIMIT 200`, params);
+    return res.rows;
+  }
+
+  static async updateEnquiry(id, payload, user, ip) {
+    const cur = await db.query(`SELECT * FROM website_contact_enquiries WHERE id = $1`, [id]);
+    if (cur.rows.length === 0) throw ApiError.notFound('Contact enquiry not found');
+    const c = cur.rows[0];
+    const nextStatus = payload.status || c.status;
+    const isResponding = Boolean(payload.response_text) && nextStatus === 'responded';
+
+    const res = await db.query(
+      `UPDATE website_contact_enquiries
+       SET status = $1,
+           priority = COALESCE($2, priority),
+           admin_notes = COALESCE($3, admin_notes),
+           response_text = COALESCE($4, response_text),
+           responded_by = CASE WHEN $5 THEN $6 ELSE responded_by END,
+           responded_at = CASE WHEN $5 THEN CURRENT_TIMESTAMP ELSE responded_at END,
+           assigned_to = COALESCE(assigned_to, $6),
+           assigned_name = COALESCE(assigned_name, $7),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $8
+       RETURNING *`,
+      [
+        nextStatus,
+        payload.priority || null,
+        payload.admin_notes !== undefined ? sanitizePlainText(payload.admin_notes) : null,
+        payload.response_text !== undefined ? sanitizePlainText(payload.response_text) : null,
+        isResponding,
+        user.id,
+        user.name || user.email,
+        id,
+      ]
+    );
+    await logCmsActivity(db, user, { entityType: 'enquiry', entityId: id, action: 'update_enquiry', summary: `Updated enquiry ${c.reference_number} -> ${nextStatus}`, ip });
+    return res.rows[0];
+  }
+
+  static async listActivityLogs(limit = 50) {
+    const res = await db.query(`SELECT * FROM website_activity_logs ORDER BY created_at DESC LIMIT $1`, [Math.min(200, parseInt(limit, 10) || 50)]);
+    return res.rows;
+  }
+}

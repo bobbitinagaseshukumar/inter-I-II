@@ -1,21 +1,20 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
-import { PublicHeader } from '../components/layout/PublicHeader';
-import { PublicFooter } from '../components/layout/PublicFooter';
+import PublicHeader from '../components/layout/PublicHeader';
+import PublicFooter from '../components/layout/PublicFooter';
+import { PublicCmsProvider } from '../context/PublicCmsContext';
 
-/**
- * Global Public Website Shell
- * Pure white background (#FFFFFF) with clean typography.
- */
-export const PublicLayout = () => {
+const PublicLayout = () => {
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#171717] antialiased">
-      <PublicHeader />
-      <main className="flex-1 w-full" id="main-content">
-        <Outlet />
-      </main>
-      <PublicFooter />
-    </div>
+    <PublicCmsProvider>
+      <div className="min-h-screen flex flex-col bg-white text-[#171717] font-sans antialiased selection:bg-[#2563EB] selection:text-white">
+        <PublicHeader />
+        <main className="flex-grow flex flex-col">
+          <Outlet />
+        </main>
+        <PublicFooter />
+      </div>
+    </PublicCmsProvider>
   );
 };
 

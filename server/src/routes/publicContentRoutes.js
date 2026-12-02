@@ -1,19 +1,46 @@
 import { Router } from 'express';
 import { PublicContentController } from '../controllers/publicContentController.js';
+import { CmsController } from '../controllers/cmsController.js';
+import { validateRequest } from '../middleware/validate.js';
+import { contactEnquiryLimiter } from '../middleware/rateLimiter.js';
+import { publicContactEnquirySchema } from '../validators/cms.schemas.js';
 
 const router = Router();
 
-// Dynamic bundle for College Homepage
+// Dynamic bundle & CMS bootstrap for Public College Website
 router.get('/homepage-bundle', PublicContentController.getHomepageBundle);
+router.get('/bootstrap', CmsController.getPublicBootstrap);
+router.get('/pages/:slug', CmsController.getPublicPageBySlug);
 
-// Specific content collections
+// Live Public Branches & Privacy-Safe Faculty Directory
+router.get('/branches', CmsController.listPublicBranches);
+router.get('/branches/:slug', CmsController.getPublicBranchBySlug);
+router.get('/faculty', CmsController.listPublicFaculty);
+router.get('/faculty/:slug', CmsController.getPublicFacultyBySlug);
+router.get('/admissions-info', CmsController.getPublicAdmissionsInfo);
+
+// Gallery Albums & Downloadable Public Documents
+router.get('/gallery', CmsController.listPublicGallery);
+router.get('/gallery/:slug', CmsController.getPublicGalleryAlbum);
+router.get('/documents', CmsController.listPublicDocuments);
+router.post('/documents/:slug/download', CmsController.recordDocumentDownload);
+
+// Public Contact / Enquiry Submission (rate limited + validated)
+router.post('/contact', contactEnquiryLimiter, validateRequest(publicContactEnquirySchema), CmsController.submitContactEnquiry);
+
+// SEO Sitemap, Robots & Redirect Resolver
+router.get('/redirect-check', CmsController.resolveRedirect);
+router.get('/sitemap.xml', CmsController.getSitemapXml);
+router.get('/robots.txt', CmsController.getRobotsTxt);
+
+// Specific content collections (Publications Engine)
 router.get('/news', PublicContentController.listNews);
 router.get('/notices', PublicContentController.listNotices);
 router.get('/holidays', PublicContentController.listHolidays);
 router.get('/events', PublicContentController.listEvents);
 router.get('/achievements', PublicContentController.listAchievements);
 
-// Single publication lookup
+// Single publication lookup (Published only)
 router.get('/publications/:slug', PublicContentController.getPublicationBySlug);
 
 export default router;
