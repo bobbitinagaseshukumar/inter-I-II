@@ -68,6 +68,10 @@ export const PublicAdmissionsPortalPage = ({ mode = 'portal' }) => {
   });
 
   useEffect(() => {
+    setApplyMode(mode === 'apply');
+  }, [mode]);
+
+  useEffect(() => {
     if (mode === 'track') {
       setLoading(false);
       return;
@@ -75,11 +79,13 @@ export const PublicAdmissionsPortalPage = ({ mode = 'portal' }) => {
     (async () => {
       try {
         const res = await apiClient.get('/admissions/public');
-        const data = res?.data || { active: false, college: {}, campaigns: [] };
-        setPublicData(data);
-        if (data.campaigns?.[0]) {
-          setSelectedCampaign(data.campaigns[0]);
-          const firstBr = data.campaigns[0].branchConfigurations?.[0]?.branch_id || '';
+        const data = res?.data && typeof res.data === 'object' ? res.data : { active: false, college: {}, campaigns: [] };
+        const campaigns = Array.isArray(data.campaigns) ? data.campaigns : [];
+        setPublicData({ ...data, campaigns });
+        const preferred = campaigns.find((c) => Array.isArray(c.branchConfigurations) && c.branchConfigurations.length > 0) || campaigns[0] || null;
+        if (preferred) {
+          setSelectedCampaign(preferred);
+          const firstBr = preferred.branchConfigurations?.[0]?.branch_id || '';
           setForm((f) => ({ ...f, preferredBranchId: firstBr }));
         }
       } catch (err) {

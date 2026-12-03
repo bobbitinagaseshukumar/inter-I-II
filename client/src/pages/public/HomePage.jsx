@@ -303,20 +303,17 @@ export const HomePage = () => {
                   </Button>
                 </Link>
 
-                <button
+                <Button
                   type="button"
+                  size="lg"
+                  variant="secondary"
                   onClick={() => {
                     document.getElementById('about')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
+                  className="bg-white hover:bg-[#F7F8FA] text-[#171717] border border-[#E8EAED] font-medium text-sm px-5 py-3 rounded-lg"
                 >
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    className="bg-white hover:bg-[#F7F8FA] text-[#171717] border border-[#E8EAED] font-medium text-sm px-5 py-3 rounded-lg"
-                  >
-                    <span>Discover Our Campus</span>
-                  </Button>
-                </button>
+                  <span>Discover Our Campus</span>
+                </Button>
               </div>
 
               {/* Key Value Points */}

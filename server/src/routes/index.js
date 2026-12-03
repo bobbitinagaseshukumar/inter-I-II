@@ -35,6 +35,8 @@ import inventoryRoutes from './inventoryRoutes.js';
 import hrRoutes from './hrRoutes.js';
 import portalRoutes from './portalRoutes.js';
 import controlCenterRoutes from './controlCenterRoutes.js';
+import systemAdminRoutes from './systemAdminRoutes.js';
+import { userNotificationRouter, adminNotificationRouter } from './notificationSystemRoutes.js';
 
 const router = Router();
 
@@ -75,6 +77,9 @@ router.use('/inventory', inventoryRoutes);
 router.use('/hr', hrRoutes);
 router.use('/portal', portalRoutes);
 router.use('/control-center', controlCenterRoutes);
+router.use('/system-admin', systemAdminRoutes);
+router.use('/notifications', userNotificationRouter);
+router.use('/admin/notifications', adminNotificationRouter);
 router.use('/academic-documents', academicDocumentRoutes);
 router.use('/homework', academicDocumentRoutes);
 

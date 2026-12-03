@@ -188,10 +188,18 @@ export const resendVerification = async (req, res, next) => {
 };
 
 export const logout = async (req, res) => {
-  const userId = req.user?.userId;
+  const userId = req.user?.userId || req.user?.id;
+  const sid = req.user?.sid || null;
   if (db.pool && userId) {
     try {
-      await db.query(`UPDATE user_tokens SET is_revoked = TRUE WHERE user_id = $1`, [userId]);
+      if (sid) {
+        await db.query(`UPDATE user_tokens SET is_revoked = TRUE, logout_at = CURRENT_TIMESTAMP WHERE session_id = $1 AND user_id = $2`, [sid, userId]);
+      } else {
+        await db.query(`UPDATE user_tokens SET is_revoked = TRUE, logout_at = CURRENT_TIMESTAMP WHERE user_id = $1`, [userId]);
+        await db.query(`UPDATE users SET session_invalidated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
+      }
+      const { cache } = await import('../utils/cache.js');
+      cache.del(`auth_user_${userId}`);
     } catch {}
   }
   return res.status(200).json(

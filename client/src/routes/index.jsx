@@ -190,6 +190,15 @@ const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
 const VerifyEmailPage = lazy(() => import('../pages/auth/VerifyEmailPage'));
+const AcceptInvitationPage = lazy(() => import('../pages/auth/AcceptInvitationPage'));
+const SystemAdminOverviewPage = lazy(() => import('../pages/admin/system/SystemAdminOverviewPage'));
+const SystemAdminInstitutionBrandingPage = lazy(() => import('../pages/admin/system/SystemAdminInstitutionBrandingPage'));
+const SystemAdminUsersAccessPage = lazy(() => import('../pages/admin/system/SystemAdminUsersAccessPage'));
+const SystemAdminInfraGovernancePage = lazy(() => import('../pages/admin/system/SystemAdminInfraGovernancePage'));
+const NotificationOverviewCenterPage = lazy(() => import('../pages/admin/notifications/NotificationOverviewCenterPage'));
+const NotificationComposerTemplatesPage = lazy(() => import('../pages/admin/notifications/NotificationComposerTemplatesPage'));
+const NotificationRulesRemindersPage = lazy(() => import('../pages/admin/notifications/NotificationRulesRemindersPage'));
+const NotificationJobsAutomationPage = lazy(() => import('../pages/admin/notifications/NotificationJobsAutomationPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -229,6 +238,10 @@ export const AppRouter = () => {
             <Route path={ROUTES.ADMISSIONS} element={<PublicAdmissionsPortalPage mode="portal" />} />
             <Route path="/admissions/apply" element={<PublicAdmissionsPortalPage mode="apply" />} />
             <Route path="/admissions/track" element={<PublicAdmissionsPortalPage mode="track" />} />
+            <Route path="/admission" element={<PublicAdmissionsPortalPage mode="portal" />} />
+            <Route path="/admission/apply" element={<PublicAdmissionsPortalPage mode="apply" />} />
+            <Route path="/admission/track" element={<PublicAdmissionsPortalPage mode="track" />} />
+            <Route path="/apply" element={<PublicAdmissionsPortalPage mode="apply" />} />
             <Route
               path={ROUTES.LIBRARY}
               element={
@@ -1032,6 +1045,69 @@ export const AppRouter = () => {
             <Route path="/admin/control-center/system-health" element={<ControlCenterAnalyticsReportsPage mode="health" />} />
             <Route path="/admin/control-center/settings" element={<ChairmanGovernanceCentre mode="system" />} />
 
+            {/* 0B. Prompt 27 Complete Enterprise System Administration & Settings (27 Dedicated Routes) */}
+            <Route path="/admin/system" element={<SystemAdminOverviewPage mode="overview" />} />
+            <Route path="/admin/system/overview" element={<SystemAdminOverviewPage mode="overview" />} />
+            <Route path="/admin/system/institution" element={<SystemAdminInstitutionBrandingPage mode="institution" />} />
+            <Route path="/admin/system/general" element={<SystemAdminInstitutionBrandingPage mode="general" />} />
+            <Route path="/admin/system/academic-config" element={<SystemAdminOverviewPage mode="academic-config" />} />
+            <Route path="/admin/system/users" element={<SystemAdminUsersAccessPage mode="users" />} />
+            <Route path="/admin/system/roles-permissions" element={<SystemAdminUsersAccessPage mode="roles-permissions" />} />
+            <Route path="/admin/system/role-assignments" element={<SystemAdminUsersAccessPage mode="role-assignments" />} />
+            <Route path="/admin/system/organization" element={<SystemAdminOverviewPage mode="organization" />} />
+            <Route path="/admin/system/security" element={<SystemAdminUsersAccessPage mode="security" />} />
+            <Route path="/admin/system/sessions" element={<SystemAdminUsersAccessPage mode="sessions" />} />
+            <Route path="/admin/system/invitations" element={<SystemAdminUsersAccessPage mode="invitations" />} />
+            <Route path="/admin/system/preferences" element={<SystemAdminInstitutionBrandingPage mode="preferences" />} />
+            <Route path="/admin/system/numbering" element={<SystemAdminInfraGovernancePage mode="numbering" />} />
+            <Route path="/admin/system/integrations" element={<SystemAdminInfraGovernancePage mode="integrations" />} />
+            <Route path="/admin/system/email-sms" element={<SystemAdminInfraGovernancePage mode="email-sms" />} />
+            <Route path="/admin/system/payment-gateway" element={<SystemAdminInfraGovernancePage mode="payment-gateway" />} />
+            <Route path="/admin/system/storage" element={<SystemAdminInfraGovernancePage mode="storage" />} />
+            <Route path="/admin/system/biometric" element={<SystemAdminInfraGovernancePage mode="biometric" />} />
+            <Route path="/admin/system/branding" element={<SystemAdminInstitutionBrandingPage mode="branding" />} />
+            <Route path="/admin/system/features" element={<SystemAdminInfraGovernancePage mode="features" />} />
+            <Route path="/admin/system/notifications" element={<SystemAdminInstitutionBrandingPage mode="notifications" />} />
+            <Route path="/admin/system/data-governance" element={<SystemAdminInfraGovernancePage mode="data-governance" />} />
+            <Route path="/admin/system/backup-recovery" element={<SystemAdminOverviewPage mode="backup-recovery" />} />
+            <Route path="/admin/system/audit-logs" element={<SystemAdminOverviewPage mode="audit-logs" />} />
+            <Route path="/admin/system/system-health" element={<SystemAdminOverviewPage mode="system-health" />} />
+            <Route path="/admin/system/configuration-history" element={<SystemAdminOverviewPage mode="configuration-history" />} />
+            <Route path="/admin/system/advanced" element={<SystemAdminOverviewPage mode="advanced" />} />
+
+            {/* 0C. Prompt 28 Complete Notification Center, Rules, Reminders, Jobs & Workflow Automation (30 Dedicated Routes) */}
+            <Route path="/admin/notifications" element={<NotificationOverviewCenterPage mode="overview" />} />
+            <Route path="/admin/notifications/overview" element={<NotificationOverviewCenterPage mode="overview" />} />
+            <Route path="/admin/notifications/center" element={<NotificationOverviewCenterPage mode="center" />} />
+            <Route path="/admin/notifications/all" element={<NotificationOverviewCenterPage mode="all" />} />
+            <Route path="/admin/notifications/unread" element={<NotificationOverviewCenterPage mode="unread" />} />
+            <Route path="/admin/notifications/read" element={<NotificationOverviewCenterPage mode="read" />} />
+            <Route path="/admin/notifications/scheduled" element={<NotificationOverviewCenterPage mode="scheduled" />} />
+            <Route path="/admin/notifications/failed" element={<NotificationOverviewCenterPage mode="failed" />} />
+            <Route path="/admin/notifications/templates" element={<NotificationComposerTemplatesPage mode="templates" />} />
+            <Route path="/admin/notifications/categories" element={<NotificationComposerTemplatesPage mode="categories" />} />
+            <Route path="/admin/notifications/create" element={<NotificationComposerTemplatesPage mode="create" />} />
+            <Route path="/admin/notifications/bulk" element={<NotificationComposerTemplatesPage mode="bulk" />} />
+            <Route path="/admin/notifications/announcements" element={<NotificationComposerTemplatesPage mode="announcements" />} />
+            <Route path="/admin/notifications/email" element={<NotificationOverviewCenterPage mode="email" />} />
+            <Route path="/admin/notifications/sms" element={<NotificationOverviewCenterPage mode="sms" />} />
+            <Route path="/admin/notifications/in-app" element={<NotificationOverviewCenterPage mode="in-app" />} />
+            <Route path="/admin/notifications/push" element={<NotificationOverviewCenterPage mode="push" />} />
+            <Route path="/admin/notifications/rules" element={<NotificationRulesRemindersPage mode="rules" />} />
+            <Route path="/admin/notifications/alerts" element={<NotificationRulesRemindersPage mode="alerts" />} />
+            <Route path="/admin/notifications/reminders" element={<NotificationRulesRemindersPage mode="reminders" />} />
+            <Route path="/admin/notifications/jobs" element={<NotificationJobsAutomationPage mode="jobs" />} />
+            <Route path="/admin/notifications/job-history" element={<NotificationJobsAutomationPage mode="job-history" />} />
+            <Route path="/admin/notifications/failed-jobs" element={<NotificationJobsAutomationPage mode="failed-jobs" />} />
+            <Route path="/admin/notifications/workflows" element={<NotificationJobsAutomationPage mode="workflows" />} />
+            <Route path="/admin/notifications/builder" element={<NotificationJobsAutomationPage mode="builder" />} />
+            <Route path="/admin/notifications/approvals" element={<NotificationOverviewCenterPage mode="approvals" />} />
+            <Route path="/admin/notifications/reports" element={<NotificationRulesRemindersPage mode="reports" />} />
+            <Route path="/admin/notifications/recipients" element={<NotificationRulesRemindersPage mode="recipients" />} />
+            <Route path="/admin/notifications/preferences" element={<NotificationRulesRemindersPage mode="preferences" />} />
+            <Route path="/admin/notifications/settings" element={<NotificationRulesRemindersPage mode="settings" />} />
+            <Route path="/admin/notifications/audit" element={<NotificationOverviewCenterPage mode="audit" />} />
+
             {/* Super Admin fallback */}
             <Route path="/dashboard/super-admin" element={<ChairmanExecutiveDashboard mode="overview" />} />
             <Route path="/dashboard/chairman/*" element={<SuperAdminDashboard />} />
@@ -1071,6 +1147,7 @@ export const AppRouter = () => {
             <Route path="/dashboard/principal/timetables" element={<TimetableDashboardGridPage mode="overview" />} />
             <Route path="/dashboard/principal/documents" element={<AcademicDocumentsPage />} />
             <Route path="/dashboard/principal/expenses" element={<ExpenseRequestsApprovalsPage mode="create" />} />
+            <Route path="/dashboard/notifications" element={<NotificationOverviewCenterPage mode="center" />} />
             <Route path="/dashboard/principal/*" element={<SuperAdminDashboard />} />
           </Route>
 
@@ -1155,6 +1232,7 @@ export const AppRouter = () => {
             <Route path="/dashboard/student/announcements" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="notices" />} />
             <Route path="/dashboard/student/circulars" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="notices" />} />
             <Route path="/dashboard/student/complaints" element={<PortalCommunicationWorkspace roleMode="student" defaultTab="complaints" />} />
+            <Route path="/dashboard/notifications" element={<NotificationOverviewCenterPage mode="center" />} />
             <Route path="/dashboard/student/*" element={<StudentDashboard />} />
           </Route>
 
@@ -1182,6 +1260,7 @@ export const AppRouter = () => {
             <Route path="/dashboard/faculty/inventory" element={<PortalInventoryWorkspace role="faculty" />} />
             <Route path="/dashboard/faculty/hr" element={<PortalHrWorkspace role="faculty" />} />
             <Route path="/dashboard/faculty/expenses" element={<ExpenseRequestsApprovalsPage mode="reimbursements" />} />
+            <Route path="/dashboard/notifications" element={<NotificationOverviewCenterPage mode="center" />} />
             <Route path="/dashboard/faculty/*" element={<FacultyDashboard />} />
           </Route>
 
@@ -1254,6 +1333,7 @@ export const AppRouter = () => {
             <Route path="/dashboard/parent/emergency" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="notices" />} />
             <Route path="/dashboard/parent/complaints" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="complaints" />} />
             <Route path="/dashboard/parent/complaint-tracking" element={<PortalCommunicationWorkspace roleMode="parent" defaultTab="complaints" />} />
+            <Route path="/dashboard/notifications" element={<NotificationOverviewCenterPage mode="center" />} />
             <Route path="/dashboard/parent/*" element={<ParentDashboard />} />
           </Route>
 
@@ -1279,6 +1359,7 @@ export const AppRouter = () => {
             <Route path="/dashboard/accountant/hr-payroll" element={<HrDocsAccountsTransfersSalaryPage mode="payroll" />} />
             <Route path="/dashboard/accountant/communication" element={<PortalCommunicationWorkspace roleMode="accountant" defaultTab="messages" />} />
             <Route path="/dashboard/accountant/settings" element={<PortalProfileSettingsPage portalMode="accountant" initialSection="settings" />} />
+            <Route path="/dashboard/notifications" element={<NotificationOverviewCenterPage mode="center" />} />
             <Route path="/dashboard/accountant/*" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
             <Route path="/accountant/*" element={<FeePaymentsCashTreasuryPage mode="cash-collection" />} />
           </Route>
@@ -1387,6 +1468,7 @@ export const AppRouter = () => {
             <Route path="/dashboard/hr-admin/recruitment" element={<HrRecruitmentOnboardingContractsPage mode="recruitment" />} />
             <Route path="/dashboard/hr-admin/payroll" element={<HrDocsAccountsTransfersSalaryPage mode="payroll" />} />
             <Route path="/dashboard/hr-admin/compliance" element={<HrAttLeaveWorkPerfExitPage mode="performance" />} />
+            <Route path="/dashboard/notifications" element={<NotificationOverviewCenterPage mode="center" />} />
             <Route path="/dashboard/hr-admin/*" element={<HrOverviewSettingsReportsPage mode="overview" />} />
           </Route>
 
@@ -1403,6 +1485,7 @@ export const AppRouter = () => {
             <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
             <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
             <Route path={ROUTES.VERIFY_EMAIL} element={<VerifyEmailPage />} />
+            <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
           </Route>
 
           {/* Standalone / Minimal Layout Namespace */}

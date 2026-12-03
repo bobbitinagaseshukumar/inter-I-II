@@ -19,8 +19,15 @@ export class RouteErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     this.setState({ errorInfo });
-    if (import.meta.env.DEV) {
-      console.error('[RouteErrorBoundary] Uncaught render exception:', error, errorInfo);
+    console.error('[RouteErrorBoundary] Uncaught render exception:', error, errorInfo);
+    const msg = String(error?.message || '');
+    // Automatically recover once if a stale Vercel deployment chunk 404s after navigation
+    if (
+      (msg.includes('Failed to fetch dynamically imported module') || msg.includes('Importing a module script failed')) &&
+      !sessionStorage.getItem('agy_chunk_reload_once')
+    ) {
+      sessionStorage.setItem('agy_chunk_reload_once', '1');
+      window.location.reload();
     }
   }
 
@@ -83,7 +90,7 @@ export class RouteErrorBoundary extends Component {
               icon={Home}
               onClick={this.handleNavigateHome}
             >
-              Return to Development Dashboard
+              Return to Home
             </Button>
           </div>
         </div>

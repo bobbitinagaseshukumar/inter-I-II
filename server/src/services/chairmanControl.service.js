@@ -1045,26 +1045,33 @@ export class ChairmanControlService {
   }
 
   static async upsertRolePermission(payload, actor) {
-    const { role_name, module_key, module_label, can_view, can_create, can_edit, can_delete, can_publish } = payload;
+    const { role_name, module_key, module_label, can_view, can_create, can_edit, can_delete, can_publish, can_approve, can_export } = payload;
     if (!role_name || !module_key) throw ApiError.badRequest('Role and module key are required.');
+    const actorRole = String(actor?.role || '').toLowerCase();
+    if (['chairman', 'super_admin'].includes(String(role_name).toLowerCase()) && actorRole !== 'chairman' && actorRole !== 'super_admin') {
+      throw ApiError.forbidden('Only the Chairman or System Owner can modify protected Chairman/Super Admin permissions.');
+    }
     if (role_name === 'chairman' && !can_view) {
       throw ApiError.badRequest('Chairman full governance view cannot be revoked.');
     }
 
     const res = await db.query(
-      `INSERT INTO role_permissions (role_name, module_key, module_label, can_view, can_create, can_edit, can_delete, can_publish, updated_by, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,CURRENT_TIMESTAMP)
+      `INSERT INTO role_permissions (role_name, module_key, module_label, can_view, can_create, can_edit, can_delete, can_publish, can_approve, can_export, updated_by, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CURRENT_TIMESTAMP)
        ON CONFLICT (role_name, module_key) DO UPDATE SET
          can_view = EXCLUDED.can_view,
          can_create = EXCLUDED.can_create,
          can_edit = EXCLUDED.can_edit,
          can_delete = EXCLUDED.can_delete,
          can_publish = EXCLUDED.can_publish,
+         can_approve = EXCLUDED.can_approve,
+         can_export = EXCLUDED.can_export,
          updated_by = EXCLUDED.updated_by,
          updated_at = CURRENT_TIMESTAMP
        RETURNING *`,
-      [role_name, module_key, module_label || module_key, Boolean(can_view), Boolean(can_create), Boolean(can_edit), Boolean(can_delete), Boolean(can_publish), actor?.userId || null]
+      [role_name, module_key, module_label || module_key, Boolean(can_view), Boolean(can_create), Boolean(can_edit), Boolean(can_delete), Boolean(can_publish), Boolean(can_approve), Boolean(can_export), actor?.userId || actor?.id || null]
     );
+    cache.invalidatePrefix('rbac_user_');
     return res.rows[0];
   }
 

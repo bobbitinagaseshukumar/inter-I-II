@@ -150,6 +150,7 @@ const verifyFirebaseIdToken = async (idToken) => {
 };
 
 const generateTokens = (user) => {
+  const sessionId = crypto.randomUUID();
   const payload = {
     userId: user.id,
     email: user.email,
@@ -157,6 +158,7 @@ const generateTokens = (user) => {
     role: user.role,
     roleId: user.roleId || user.role_id || null,
     studentId: user.studentId || user.student_id || null,
+    sid: sessionId,
   };
 
   const accessToken = jwt.sign(payload, env.JWT_SECRET, {
@@ -167,7 +169,23 @@ const generateTokens = (user) => {
     expiresIn: env.JWT_REFRESH_EXPIRES_IN || '7d',
   });
 
-  return { accessToken, refreshToken };
+  return { accessToken, refreshToken, sessionId };
+};
+
+const recordLoginSession = async ({ userId, sessionId, refreshToken, ipAddress, userAgent }) => {
+  if (!db.pool || !userId) return;
+  try {
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const ua = String(userAgent || 'Unknown Browser/Device');
+    const deviceName = ua.includes('Mobile') ? 'Mobile Browser' : ua.includes('Mozilla') ? 'Desktop Web Browser' : ua.slice(0, 80);
+    await db.query(
+      `INSERT INTO user_tokens (user_id, refresh_token_hash, user_agent, ip_address, expires_at, is_revoked, session_id, device_name, last_active_at)
+       VALUES ($1, $2, $3, $4, $5, FALSE, $6, $7, CURRENT_TIMESTAMP)`,
+      [userId, hashToken(refreshToken), ua.slice(0, 300), ipAddress || null, expiresAt, sessionId, deviceName]
+    );
+  } catch {
+    // Session telemetry is non-fatal
+  }
 };
 
 export class AuthService {
@@ -433,8 +451,15 @@ export class AuthService {
       };
     }
 
-    // Issue tokens for verified session
+    // Issue tokens & register canonical DB session
     const tokens = generateTokens(user);
+    await recordLoginSession({
+      userId: user.id,
+      sessionId: tokens.sessionId,
+      refreshToken: tokens.refreshToken,
+      ipAddress,
+      userAgent,
+    });
 
     await this.logSecurityEvent({
       userId: user.id,
@@ -571,8 +596,15 @@ export class AuthService {
       throw ApiError.unauthorized(`This Google account is registered as '${userRole}', but you are logging into the '${targetRole}' portal.`);
     }
 
-    // Issue tokens for verified session
+    // Issue tokens & register canonical DB session
     const tokens = generateTokens(user);
+    await recordLoginSession({
+      userId: user.id,
+      sessionId: tokens.sessionId,
+      refreshToken: tokens.refreshToken,
+      ipAddress,
+      userAgent,
+    });
 
     await this.logSecurityEvent({
       userId: user.id,
@@ -671,6 +703,13 @@ export class AuthService {
     }
 
     const tokens = generateTokens(user);
+    await recordLoginSession({
+      userId: user.id,
+      sessionId: tokens.sessionId,
+      refreshToken: tokens.refreshToken,
+      ipAddress,
+      userAgent,
+    });
 
     await this.logSecurityEvent({
       userId: user.id,

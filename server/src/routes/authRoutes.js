@@ -13,6 +13,7 @@ import {
 } from '../controllers/authController.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
+import { SystemAdminController } from '../controllers/systemAdminController.js';
 
 const router = Router();
 
@@ -24,6 +25,8 @@ router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/reset-password', authLimiter, resetPassword);
 router.post('/verify-email', verifyEmail);
 router.post('/resend-verification', authLimiter, resendVerification);
+router.get('/invitations/:token', SystemAdminController.validateInvitationPublic);
+router.post('/invitations/:token/accept', authLimiter, SystemAdminController.acceptInvitationPublic);
 
 // Authenticated endpoints
 router.post('/logout', authenticateToken, logout);

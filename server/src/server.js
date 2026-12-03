@@ -3,6 +3,7 @@ import { env, validateEnv } from './config/env.js';
 import { appConfig } from './config/appConfig.js';
 import { logger } from './utils/logger.js';
 import { db } from './database/index.js';
+import { ScheduledJobService } from './services/notifications/notificationAutomation.service.js';
 
 // 1. Validate environment configuration
 const envValidation = validateEnv();
@@ -35,6 +36,20 @@ const server = app.listen(env.PORT, async () => {
   }
 });
 
+// Durable non-blocking notification & automation background runner
+let notificationSchedulerTimer = null;
+if (!env.isTest) {
+  notificationSchedulerTimer = setInterval(async () => {
+    if (isShuttingDown) return;
+    try {
+      await ScheduledJobService.runDueJobs({ workerId: `server-${process.pid}` });
+    } catch (schedErr) {
+      logger.warn('Notification background scheduler tick warning:', { error: schedErr.message });
+    }
+  }, 60000);
+  notificationSchedulerTimer.unref?.();
+}
+
 // 3. Handle server startup / listener errors
 server.on('error', (error) => {
   if (error.code === 'EADDRINUSE') {
@@ -54,6 +69,10 @@ const gracefulShutdown = (signal) => {
     return;
   }
   isShuttingDown = true;
+  if (notificationSchedulerTimer) {
+    clearInterval(notificationSchedulerTimer);
+    notificationSchedulerTimer = null;
+  }
 
   logger.info(`Received ${signal}. Initiating graceful server termination...`);
 

@@ -5,6 +5,7 @@ import { ApiError } from '../utils/apiError.js';
 import { sendTransactionalEmail } from './email.service.js';
 import { env } from '../config/env.js';
 import { cache } from '../utils/cache.js';
+import { AuditRepository } from '../repositories/index.js';
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -241,7 +242,9 @@ export class SuperadminService {
    */
   static async lockAccount(userId, { reason, actor }) {
     if (db.pool) {
-      await db.query(`UPDATE users SET is_locked = TRUE WHERE id = $1`, [userId]);
+      await db.query(`UPDATE users SET is_locked = TRUE, session_invalidated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
+      await db.query(`UPDATE user_tokens SET is_revoked = TRUE WHERE user_id = $1`, [userId]).catch(() => {});
+      cache.del(`auth_user_${userId}`);
     }
     await this.logAdminAudit({
       actorId: actor?.userId,
@@ -261,6 +264,7 @@ export class SuperadminService {
   static async unlockAccount(userId, { actor }) {
     if (db.pool) {
       await db.query(`UPDATE users SET is_locked = FALSE, locked_until = NULL, failed_login_attempts = 0 WHERE id = $1`, [userId]);
+      cache.del(`auth_user_${userId}`);
     }
     await this.logAdminAudit({
       actorId: actor?.userId,
@@ -278,7 +282,9 @@ export class SuperadminService {
    */
   static async suspendAccount(userId, { reason, actor }) {
     if (db.pool) {
-      await db.query(`UPDATE users SET is_active = FALSE WHERE id = $1`, [userId]);
+      await db.query(`UPDATE users SET is_active = FALSE, session_invalidated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
+      await db.query(`UPDATE user_tokens SET is_revoked = TRUE WHERE user_id = $1`, [userId]).catch(() => {});
+      cache.del(`auth_user_${userId}`);
     }
     await this.logAdminAudit({
       actorId: actor?.userId,
@@ -298,6 +304,7 @@ export class SuperadminService {
   static async reactivateAccount(userId, { actor }) {
     if (db.pool) {
       await db.query(`UPDATE users SET is_active = TRUE WHERE id = $1`, [userId]);
+      cache.del(`auth_user_${userId}`);
     }
     await this.logAdminAudit({
       actorId: actor?.userId,
@@ -380,8 +387,9 @@ export class SuperadminService {
    */
   static async forcePasswordReset(userId, { actor }) {
     if (db.pool) {
-      await db.query(`UPDATE users SET force_password_reset = TRUE WHERE id = $1`, [userId]);
+      await db.query(`UPDATE users SET force_password_reset = TRUE, session_invalidated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
       await db.query(`UPDATE user_tokens SET is_revoked = TRUE WHERE user_id = $1`, [userId]);
+      cache.del(`auth_user_${userId}`);
     }
     await this.logAdminAudit({
       actorId: actor?.userId,
@@ -399,7 +407,9 @@ export class SuperadminService {
    */
   static async revokeSessions(userId, { actor }) {
     if (db.pool) {
+      await db.query(`UPDATE users SET session_invalidated_at = CURRENT_TIMESTAMP WHERE id = $1`, [userId]);
       await db.query(`UPDATE user_tokens SET is_revoked = TRUE WHERE user_id = $1`, [userId]);
+      cache.del(`auth_user_${userId}`);
     }
     await this.logAdminAudit({
       actorId: actor?.userId,

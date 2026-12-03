@@ -47,23 +47,69 @@ export const DashboardTopbar = ({
   );
 
   useEffect(() => {
+    let mounted = true;
     const loadNotifs = async () => {
       try {
-        const res = await apiClient.get('/public/homepage-bundle');
-        if (res?.success && res?.data) {
-          const items = [
-            ...(res.data.notices || []).slice(0, 3),
-            ...(res.data.events || []).slice(0, 2),
-          ];
-          setNotifications(items);
-          setUnreadCount(items.length);
+        const res = await apiClient.get('/notifications', { params: { limit: 8 } });
+        if (!mounted) return;
+        const data = res?.data?.data || res?.data;
+        if (data?.items) {
+          setNotifications(data.items);
+          setUnreadCount(Number(data.unreadCount || 0));
         }
       } catch {
-        // Ignore network errors cleanly
+        // Ignore network or unauthenticated errors cleanly
       }
     };
     loadNotifs();
+    return () => {
+      mounted = false;
+    };
   }, []);
+
+  const handleOpenBell = async () => {
+    const nextOpen = !notifOpen;
+    setNotifOpen(nextOpen);
+    if (nextOpen) {
+      try {
+        const res = await apiClient.get('/notifications', { params: { limit: 8 } });
+        const data = res?.data?.data || res?.data;
+        if (data?.items) {
+          setNotifications(data.items);
+          setUnreadCount(Number(data.unreadCount || 0));
+        }
+      } catch {
+        // Keep current list on transient error
+      }
+    }
+  };
+
+  const handleNotificationClick = async (n) => {
+    try {
+      if (!n.is_read) {
+        const res = await apiClient.patch(`/notifications/${n.id}/read`);
+        const nextUnread = res?.data?.data?.unreadCount;
+        setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
+        if (typeof nextUnread === 'number') setUnreadCount(nextUnread);
+      }
+    } catch {
+      // Ignore transient mark-read error
+    }
+    if (n.action_url) {
+      setNotifOpen(false);
+      navigate(n.action_url);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await apiClient.patch('/notifications/read-all');
+      setNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+      setUnreadCount(0);
+    } catch {
+      // Ignore transient error
+    }
+  };
 
   useEffect(() => {
     const handleClick = (e) => {
@@ -155,44 +201,79 @@ export const DashboardTopbar = ({
               variant="ghost"
               size="md"
               ariaLabel="View notifications"
-              onClick={() => {
-                setNotifOpen((prev) => !prev);
-                setUnreadCount(0);
-              }}
+              onClick={handleOpenBell}
             />
             {unreadCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white pointer-events-none">
-                {unreadCount}
+                {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
 
             {notifOpen && (
               <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-slate-200 shadow-xl p-3 z-[1200] text-xs">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <span className="font-bold text-slate-900">Institutional Notices</span>
-                  <button
-                    type="button"
-                    onClick={() => setNotifOpen(false)}
-                    className="text-slate-400 hover:text-slate-700"
-                    aria-label="Close notifications"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <span className="font-bold text-slate-900">Notifications ({unreadCount} unread)</span>
+                  <div className="flex items-center gap-2">
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="text-[11px] font-semibold text-blue-600 hover:underline"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen(false)}
+                      className="text-slate-400 hover:text-slate-700"
+                      aria-label="Close notifications"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
                 <div className="py-2 space-y-2 max-h-64 overflow-y-auto">
                   {notifications.length > 0 ? (
                     notifications.map((n) => (
-                      <div key={n.id} className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                        <p className="font-semibold text-slate-900 line-clamp-1">{n.title}</p>
-                        <p className="text-slate-500 text-[11px] mt-0.5 line-clamp-2">{n.summary}</p>
-                      </div>
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => handleNotificationClick(n)}
+                        className={`w-full text-left p-2.5 rounded-lg border transition-colors ${
+                          n.is_read
+                            ? 'bg-slate-50 border-slate-100 text-slate-600'
+                            : 'bg-blue-50/70 border-blue-200 text-slate-900'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold line-clamp-1">{n.title}</p>
+                          {!n.is_read && <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />}
+                        </div>
+                        <p className="text-slate-500 text-[11px] mt-0.5 line-clamp-2">{n.message || n.summary}</p>
+                      </button>
                     ))
                   ) : (
-                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                      <p className="font-semibold text-slate-900">Academic Session {settings?.academic_year || '2026–2027'}</p>
-                      <p className="text-slate-500 text-[11px] mt-0.5">All live portal records are synchronized.</p>
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-100 text-center text-slate-500">
+                      You have no new notifications.
                     </div>
                   )}
+                </div>
+                <div className="pt-2 border-t border-slate-100 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen(false);
+                      navigate(
+                        role === 'chairman' || role === 'super_admin'
+                          ? '/admin/notifications/center'
+                          : '/dashboard/notifications'
+                      );
+                    }}
+                    className="text-[11px] font-semibold text-blue-600 hover:underline flex items-center gap-1"
+                  >
+                    Open Notification Center <ArrowRight className="w-3 h-3" />
+                  </button>
                 </div>
               </div>
             )}
