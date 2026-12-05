@@ -272,3 +272,5 @@ export const StudentDashboard = () => {
     </div>
   );
 };
+
+export default StudentDashboard;

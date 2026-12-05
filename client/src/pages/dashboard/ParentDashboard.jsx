@@ -215,3 +215,5 @@ export const ParentDashboard = () => {
     </div>
   );
 };
+
+export default ParentDashboard;
