@@ -215,6 +215,10 @@ const MediaGalleryBrowserPage = lazy(() => import('../pages/chairman/cms/media/M
 const MediaUploadWorkspacePage = lazy(() => import('../pages/chairman/cms/media/MediaUploadWorkspacePage'));
 const MediaDetailsAndEditorPage = lazy(() => import('../pages/chairman/cms/media/MediaDetailsAndEditorPage'));
 const MediaAuditAndFailedPage = lazy(() => import('../pages/chairman/cms/media/MediaAuditAndFailedPage'));
+const UpdatesOverviewAndAnalyticsPage = lazy(() => import('../pages/chairman/cms/updates/UpdatesOverviewAndAnalyticsPage'));
+const UpdatesDirectoryPage = lazy(() => import('../pages/chairman/cms/updates/UpdatesDirectoryPage'));
+const UpdateCreateEditPage = lazy(() => import('../pages/chairman/cms/updates/UpdateCreateEditPage'));
+const TickerAndPlacementStudioPage = lazy(() => import('../pages/chairman/cms/updates/TickerAndPlacementStudioPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -1041,6 +1045,28 @@ export const AppRouter = () => {
             <Route path="/admin/website/media/failed" element={<MediaAuditAndFailedPage mode="failed" />} />
             <Route path="/admin/website/media/settings" element={<MediaOverviewPage mode="settings" />} />
             <Route path="/admin/website/media/activity" element={<MediaAuditAndFailedPage mode="activity" />} />
+            <Route path="/admin/website/updates" element={<UpdatesOverviewAndAnalyticsPage mode="overview" />} />
+            <Route path="/admin/website/updates/overview" element={<UpdatesOverviewAndAnalyticsPage mode="overview" />} />
+            <Route path="/admin/website/updates/all" element={<UpdatesDirectoryPage mode="all" />} />
+            <Route path="/admin/website/updates/create" element={<UpdateCreateEditPage />} />
+            <Route path="/admin/website/updates/edit/:id" element={<UpdateCreateEditPage />} />
+            <Route path="/admin/website/updates/circulars" element={<UpdatesDirectoryPage mode="circulars" />} />
+            <Route path="/admin/website/updates/exams" element={<UpdatesDirectoryPage mode="exams" />} />
+            <Route path="/admin/website/updates/academic" element={<UpdatesDirectoryPage mode="academic" />} />
+            <Route path="/admin/website/updates/admissions" element={<UpdatesDirectoryPage mode="admissions" />} />
+            <Route path="/admin/website/updates/news" element={<UpdatesDirectoryPage mode="news" />} />
+            <Route path="/admin/website/updates/emergency" element={<UpdatesDirectoryPage mode="emergency" />} />
+            <Route path="/admin/website/updates/featured" element={<UpdatesDirectoryPage mode="featured" />} />
+            <Route path="/admin/website/updates/ticker" element={<TickerAndPlacementStudioPage mode="ticker" />} />
+            <Route path="/admin/website/updates/placement" element={<TickerAndPlacementStudioPage mode="placement" />} />
+            <Route path="/admin/website/updates/categories" element={<TickerAndPlacementStudioPage mode="categories" />} />
+            <Route path="/admin/website/updates/scheduled" element={<UpdatesDirectoryPage mode="scheduled" />} />
+            <Route path="/admin/website/updates/published" element={<UpdatesDirectoryPage mode="published" />} />
+            <Route path="/admin/website/updates/expired" element={<UpdatesDirectoryPage mode="expired" />} />
+            <Route path="/admin/website/updates/drafts" element={<UpdatesDirectoryPage mode="drafts" />} />
+            <Route path="/admin/website/updates/history" element={<UpdatesOverviewAndAnalyticsPage mode="history" />} />
+            <Route path="/admin/website/updates/analytics" element={<UpdatesOverviewAndAnalyticsPage mode="analytics" />} />
+            <Route path="/admin/website/updates/settings" element={<UpdatesOverviewAndAnalyticsPage mode="settings" />} />
             <Route path="/admin/website/seo" element={<CmsNavSeoEnquiriesWorkspace mode="seo" />} />
             <Route path="/admin/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
             <Route path="/admin/website/forms" element={<CmsNavSeoEnquiriesWorkspace mode="forms" />} />

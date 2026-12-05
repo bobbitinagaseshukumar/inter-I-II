@@ -2,6 +2,7 @@ import { query, withTransaction } from '../../database/index.js';
 import { ApiError } from '../../utils/apiError.js';
 import { sendTransactionalEmail } from '../email.service.js';
 import { CommunicationMessagingService, invalidateCommunicationCaches } from './communicationMessaging.service.js';
+import { HomepageSourceEventListener } from '../homepageUpdates.service.js';
 
 const isExecutive = (role) => ['chairman', 'super_admin', 'principal'].includes(String(role || '').toLowerCase());
 const isChairman = (role) => ['chairman', 'super_admin'].includes(String(role || '').toLowerCase());
@@ -192,6 +193,11 @@ export const CommunicationGovernanceService = {
       }
       await logAudit(client, { actorId: actor.id, actorRole: role, module: 'circulars', action: `CIRCULAR_${decision}`, entityType: 'official_circular', entityId: circularId });
       invalidateCommunicationCaches();
+      return upd;
+    }).then(async (upd) => {
+      if (upd?.status === 'published') {
+        await HomepageSourceEventListener.onCircularPublished(upd, actor).catch(() => {});
+      }
       return upd;
     });
   },

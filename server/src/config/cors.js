@@ -29,8 +29,8 @@ export const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Request-Id'],
-  exposedHeaders: ['X-Request-Id', 'Set-Cookie'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Request-Id', 'If-None-Match', 'X-Session-Hash'],
+  exposedHeaders: ['X-Request-Id', 'Set-Cookie', 'ETag', 'X-Content-Version'],
   maxAge: 86400, // Preflight result cached for 24 hours
 };
 

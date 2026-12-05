@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import HomepageSectionRenderer from './HomepageSectionRenderer';
+import HomepageNewsTicker from './HomepageNewsTicker';
 
 const DEFAULT_SECTION_ORDER = [
   'announcement_bar',
@@ -21,7 +22,7 @@ const DEFAULT_SECTION_ORDER = [
   'contact_cta',
 ];
 
-export const HomepageRenderer = ({ bootstrap, bundle, ctxSettings = {}, isPreview = false }) => {
+export const HomepageRenderer = ({ bootstrap, bundle, homepageUpdates = null, ctxSettings = {}, isPreview = false }) => {
   const [selectedPublication, setSelectedPublication] = useState(null);
 
   const bootSettings = bootstrap?.settings || {};
@@ -123,22 +124,47 @@ export const HomepageRenderer = ({ bootstrap, bundle, ctxSettings = {}, isPrevie
     fontFamily: appCfg.bodyFont || bootSettings.fontFamily || 'Inter, system-ui, sans-serif',
   };
 
+  const tickerPlacement = homepageUpdates?.settings?.placement || 'below_hero';
+  const showTickerInsideRenderer =
+    homepageUpdates?.settings?.is_enabled !== false &&
+    tickerPlacement !== 'above_navigation' &&
+    tickerPlacement !== 'below_navigation';
+
   return (
     <div style={themeVars} className="min-h-screen">
-      {visibleSections.map((section) => (
-        <HomepageSectionRenderer
-          key={section.section_key}
-          section={section}
-          firstVisibleDispatchKey={firstVisibleDispatchKey}
-          visibleSections={visibleSections}
-          bootstrap={bootstrap}
-          bundle={liveBundle}
-          liveSettings={liveSettings}
-          branches={branches}
-          onOpenPublication={setSelectedPublication}
-          isPreview={isPreview}
-        />
-      ))}
+      {visibleSections.map((section) => {
+        const key = section.section_key;
+        const renderBefore =
+          showTickerInsideRenderer &&
+          ((tickerPlacement === 'between_stats_and_intro' && key === 'about') ||
+            (tickerPlacement === 'before_achievements' && key === 'achievements') ||
+            (tickerPlacement === 'before_admission_cta' && key === 'admissions_cta'));
+        const renderAfter =
+          showTickerInsideRenderer &&
+          ((tickerPlacement === 'below_hero' && key === 'hero') ||
+            (tickerPlacement === 'between_programs_and_facilities' && key === 'branches'));
+
+        return (
+          <React.Fragment key={key}>
+            {renderBefore && <HomepageNewsTicker updatesData={homepageUpdates} isPreview={isPreview} />}
+            <HomepageSectionRenderer
+              section={section}
+              firstVisibleDispatchKey={firstVisibleDispatchKey}
+              visibleSections={visibleSections}
+              bootstrap={bootstrap}
+              bundle={liveBundle}
+              liveSettings={liveSettings}
+              branches={branches}
+              onOpenPublication={setSelectedPublication}
+              isPreview={isPreview}
+            />
+            {renderAfter && <HomepageNewsTicker updatesData={homepageUpdates} isPreview={isPreview} />}
+          </React.Fragment>
+        );
+      })}
+      {showTickerInsideRenderer && tickerPlacement === 'above_footer' && (
+        <HomepageNewsTicker updatesData={homepageUpdates} isPreview={isPreview} />
+      )}
 
       {selectedPublication && (
         <div className="fixed inset-0 z-[1600] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">

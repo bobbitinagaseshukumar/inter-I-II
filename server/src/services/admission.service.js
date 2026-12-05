@@ -8,6 +8,7 @@ import crypto from 'crypto';
 import { query, isConfigured, withTransaction } from '../database/index.js';
 import { ApiError } from '../utils/apiError.js';
 import { FeeService } from './fee.service.js';
+import { HomepageSourceEventListener } from './homepageUpdates.service.js';
 
 // =====================================================================
 // UNIQUE NUMBER GENERATORS
@@ -365,6 +366,7 @@ export class AdmissionService {
         [id]
       );
       if (res.rows.length === 0) throw new ApiError(404, 'Campaign not found.');
+      await HomepageSourceEventListener.onAdmissionCampaignPublished(res.rows[0], { id: userId }).catch(() => {});
       return res.rows[0];
     }
 

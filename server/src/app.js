@@ -14,6 +14,7 @@ import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import apiV1Routes from './routes/index.js';
 import { CmsController } from './controllers/cmsController.js';
+import { HomepageUpdateSchedulingService } from './services/homepageUpdates.service.js';
 
 const app = express();
 
@@ -44,7 +45,38 @@ app.use(express.urlencoded({ extended: true, limit: securityConfig.bodyLimits.ur
 // 7. Signed Cookie parsing
 app.use(cookieParser(env.COOKIE_SECRET));
 
-// 8. General API Rate Limiter
+// 8. Enforce private, no-store on all sensitive/authenticated endpoints
+const PRIVATE_PATH_PREFIXES = [
+  `${env.API_PREFIX}/auth`,
+  `${env.API_PREFIX}/students`,
+  `${env.API_PREFIX}/guardians`,
+  `${env.API_PREFIX}/portal`,
+  `${env.API_PREFIX}/marks`,
+  `${env.API_PREFIX}/examinations`,
+  `${env.API_PREFIX}/fees`,
+  `${env.API_PREFIX}/payments`,
+  `${env.API_PREFIX}/admin`,
+  `${env.API_PREFIX}/security`,
+  `${env.API_PREFIX}/admin-control`,
+  `${env.API_PREFIX}/chairman-control`,
+  `${env.API_PREFIX}/homepage-updates`,
+  `${env.API_PREFIX}/cms`,
+];
+app.use(env.API_PREFIX, (req, res, next) => {
+  const fullPath = `${req.baseUrl}${req.path}`;
+  if (PRIVATE_PATH_PREFIXES.some((p) => fullPath.startsWith(p))) {
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+  }
+  next();
+});
+
+// Start scheduled homepage update lifecycle worker (safe idempotent timer)
+if (process.env.NODE_ENV !== 'test') {
+  HomepageUpdateSchedulingService.startScheduler(60_000);
+}
+
+// 9. General API Rate Limiter
 app.use(env.API_PREFIX, apiLimiter);
 
 // 9. Root SEO & health routes

@@ -9,8 +9,10 @@ function invalidatePublicCaches() {
     cache.del('public_cms_bootstrap');
     cache.del('public:homepage:bundle');
     cache.del('public:cms:bootstrap');
+    cache.del('public:cache:versions');
     cache.invalidatePrefix('public:');
     cache.invalidatePrefix('settings:');
+    db.query(`UPDATE college_settings SET bootstrap_content_version = bootstrap_content_version + 1, theme_content_version = theme_content_version + 1`).catch(() => {});
   } catch {
     // Non-blocking cache invalidation
   }

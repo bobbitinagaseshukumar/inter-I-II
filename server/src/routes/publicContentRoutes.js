@@ -1,15 +1,21 @@
 import { Router } from 'express';
 import { PublicContentController } from '../controllers/publicContentController.js';
 import { CmsController } from '../controllers/cmsController.js';
+import { HomepageUpdatesController } from '../controllers/homepageUpdatesController.js';
 import { validateRequest } from '../middleware/validate.js';
 import { contactEnquiryLimiter } from '../middleware/rateLimiter.js';
 import { publicContactEnquirySchema } from '../validators/cms.schemas.js';
 
 const router = Router();
 
-// Dynamic bundle & CMS bootstrap for Public College Website
+// Dynamic bundle, CMS bootstrap & versioned cache indicator
 router.get('/homepage-bundle', PublicContentController.getHomepageBundle);
 router.get('/bootstrap', CmsController.getPublicBootstrap);
+router.get('/cache-version', HomepageUpdatesController.getCacheVersions);
+router.get('/homepage-updates', HomepageUpdatesController.getPublicUpdates);
+router.get('/homepage-updates/:slugOrId', HomepageUpdatesController.getPublicUpdateDetail);
+router.post('/homepage-updates/:id/impression', HomepageUpdatesController.recordImpression);
+router.post('/homepage-updates/:id/click', HomepageUpdatesController.recordClick);
 router.get('/pages/:slug', CmsController.getPublicPageBySlug);
 
 // Live Public Branches & Privacy-Safe Faculty Directory

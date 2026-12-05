@@ -6,7 +6,7 @@ import HomepageRenderer from '../../components/homepage/HomepageRenderer';
 
 export const HomePage = () => {
   const { settings } = useSettings();
-  const { bootstrap, bundle, refresh } = usePublicCms();
+  const { bootstrap, bundle, homepageUpdates, refresh } = usePublicCms();
   const location = useLocation();
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export const HomePage = () => {
     }
   }, [location.pathname, location.hash]);
 
-  return <HomepageRenderer bootstrap={bootstrap} bundle={bundle} ctxSettings={settings} isPreview={false} />;
+  return <HomepageRenderer bootstrap={bootstrap} bundle={bundle} homepageUpdates={homepageUpdates} ctxSettings={settings} isPreview={false} />;
 };
 
 export default HomePage;

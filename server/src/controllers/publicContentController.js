@@ -1,5 +1,6 @@
 import { ApiResponse } from '../utils/apiResponse.js';
 import { PublicationService } from '../services/publication.service.js';
+import { HomepageUpdateCacheService } from '../services/homepageUpdates.service.js';
 
 export class PublicContentController {
   /**
@@ -7,8 +8,18 @@ export class PublicContentController {
    */
   static async getHomepageBundle(req, res, next) {
     try {
-      const data = await PublicationService.getPublicHomepageBundle();
-      return ApiResponse.success(res, data, 'Homepage content retrieved');
+      const [data, versions] = await Promise.all([
+        PublicationService.getPublicHomepageBundle(),
+        HomepageUpdateCacheService.getCacheVersions(),
+      ]);
+      return HomepageUpdateCacheService.sendCachedPublicJson(req, res, {
+        scope: 'bundle',
+        version: versions.combinedVersion,
+        data,
+        message: 'Homepage content retrieved',
+        maxAge: 30,
+        swr: 120,
+      });
     } catch (err) {
       next(err);
     }

@@ -58,7 +58,7 @@ const FALLBACK_NAV = [
 
 export const PublicHeader = () => {
   const { settings: ctxSettings } = useSettings();
-  const { bootstrap } = usePublicCms();
+  const { bootstrap, prefetchPublicRoute } = usePublicCms();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -199,6 +199,8 @@ export const PublicHeader = () => {
                     <Link
                       key={item.id || item.label}
                       to={item.url}
+                      onMouseEnter={() => prefetchPublicRoute?.(item.url)}
+                      onFocus={() => prefetchPublicRoute?.(item.url)}
                       className={`px-3 py-2 rounded-md transition-colors whitespace-nowrap ${
                         isActive ? 'text-[#2563EB] bg-[#F7F8FA] font-semibold' : 'hover:text-[#2563EB] hover:bg-[#F7F8FA]'
                       }`}
@@ -236,6 +238,7 @@ export const PublicHeader = () => {
                           <Link
                             key={child.id || child.url}
                             to={child.url}
+                            onMouseEnter={() => prefetchPublicRoute?.(child.url)}
                             onClick={() => setOpenDropdownId(null)}
                             className="block p-2.5 rounded-lg hover:bg-[#F7F8FA] transition-colors"
                           >

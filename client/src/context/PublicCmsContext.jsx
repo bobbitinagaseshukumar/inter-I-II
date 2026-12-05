@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { apiClient } from '../services/api/apiClient';
+import {
+  fetchCachedPublic,
+  getPublicCachedSnapshot,
+  prefetchPublicRouteData,
+  publicDataCache,
+} from '../services/cache/publicDataCache';
 
 const PublicCmsContext = createContext(null);
 
@@ -30,29 +35,53 @@ export const useDocumentSeo = ({ title, description, noIndex = false } = {}) => 
 };
 
 export const PublicCmsProvider = ({ children }) => {
-  const [bootstrap, setBootstrap] = useState(null);
-  const [bundle, setBundle] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [bootstrap, setBootstrap] = useState(() => getPublicCachedSnapshot('/public/bootstrap'));
+  const [bundle, setBundle] = useState(() => getPublicCachedSnapshot('/public/homepage-bundle'));
+  const [homepageUpdates, setHomepageUpdates] = useState(() => getPublicCachedSnapshot('/public/homepage-updates'));
+  const [loading, setLoading] = useState(() => !getPublicCachedSnapshot('/public/bootstrap'));
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ forceRefresh = false } = {}) => {
     try {
-      const [bootRes, bundleRes] = await Promise.allSettled([
-        apiClient.get('/public/bootstrap'),
-        apiClient.get('/public/homepage-bundle'),
+      const [bootRes, bundleRes, updatesRes] = await Promise.allSettled([
+        fetchCachedPublic('/public/bootstrap', { ttlMs: 30_000, forceRefresh }),
+        fetchCachedPublic('/public/homepage-bundle', { ttlMs: 30_000, forceRefresh }),
+        fetchCachedPublic('/public/homepage-updates', { ttlMs: 25_000, forceRefresh }),
       ]);
-      if (bootRes.status === 'fulfilled' && bootRes.value?.data) {
-        setBootstrap(bootRes.value.data);
-      }
-      if (bundleRes.status === 'fulfilled' && bundleRes.value?.data) {
-        setBundle(bundleRes.value.data);
-      }
+      if (bootRes.status === 'fulfilled' && bootRes.value) setBootstrap(bootRes.value);
+      if (bundleRes.status === 'fulfilled' && bundleRes.value) setBundle(bundleRes.value);
+      if (updatesRes.status === 'fulfilled' && updatesRes.value) setHomepageUpdates(updatesRes.value);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refresh();
+    refresh({ forceRefresh: false });
+
+    const unsub = publicDataCache.subscribe((evt) => {
+      if (evt.type === 'updated') {
+        if (evt.url === '/public/bootstrap') setBootstrap(evt.data);
+        else if (evt.url === '/public/homepage-bundle') setBundle(evt.data);
+        else if (evt.url === '/public/homepage-updates') setHomepageUpdates(evt.data);
+      } else if (evt.type === 'version_bumped') {
+        refresh({ forceRefresh: true });
+      }
+    });
+
+    const onFocus = () => {
+      publicDataCache.checkServerCacheVersions();
+    };
+    window.addEventListener('focus', onFocus);
+
+    const pollTimer = setInterval(() => {
+      publicDataCache.checkServerCacheVersions();
+    }, 45_000);
+
+    return () => {
+      unsub();
+      window.removeEventListener('focus', onFocus);
+      clearInterval(pollTimer);
+    };
   }, [refresh]);
 
   useDocumentSeo({
@@ -62,7 +91,16 @@ export const PublicCmsProvider = ({ children }) => {
   });
 
   return (
-    <PublicCmsContext.Provider value={{ bootstrap, bundle, loading, refresh }}>
+    <PublicCmsContext.Provider
+      value={{
+        bootstrap,
+        bundle,
+        homepageUpdates,
+        loading,
+        refresh,
+        prefetchPublicRoute: prefetchPublicRouteData,
+      }}
+    >
       {children}
     </PublicCmsContext.Provider>
   );
@@ -70,5 +108,14 @@ export const PublicCmsProvider = ({ children }) => {
 
 export const usePublicCms = () => {
   const ctx = useContext(PublicCmsContext);
-  return ctx || { bootstrap: null, bundle: null, loading: false, refresh: () => {} };
+  return (
+    ctx || {
+      bootstrap: null,
+      bundle: null,
+      homepageUpdates: null,
+      loading: false,
+      refresh: () => {},
+      prefetchPublicRoute: () => {},
+    }
+  );
 };

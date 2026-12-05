@@ -2,13 +2,24 @@ import { ApiResponse } from '../utils/apiResponse.js';
 import { ApiError } from '../utils/apiError.js';
 import { CmsService } from '../services/cms.service.js';
 import { PublicationService } from '../services/publication.service.js';
+import { HomepageUpdateCacheService } from '../services/homepageUpdates.service.js';
 
 export class CmsController {
   // === PUBLIC ENDPOINTS (NO AUTH) ===
   static async getPublicBootstrap(req, res, next) {
     try {
-      const data = await CmsService.getPublicBootstrap();
-      return ApiResponse.success(res, data, 'Public website bootstrap loaded');
+      const [data, versions] = await Promise.all([
+        CmsService.getPublicBootstrap(),
+        HomepageUpdateCacheService.getCacheVersions(),
+      ]);
+      return HomepageUpdateCacheService.sendCachedPublicJson(req, res, {
+        scope: 'bootstrap',
+        version: versions.bootstrapVersion,
+        data,
+        message: 'Public website bootstrap loaded',
+        maxAge: 30,
+        swr: 120,
+      });
     } catch (err) {
       next(err);
     }

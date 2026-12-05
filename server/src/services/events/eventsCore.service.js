@@ -1,4 +1,5 @@
 import { query, withTransaction } from '../../database/index.js';
+import { HomepageSourceEventListener } from '../homepageUpdates.service.js';
 import { ApiError } from '../../utils/apiError.js';
 import { cache } from '../../utils/cache.js';
 
@@ -355,6 +356,11 @@ export const EventsCoreService = {
 
       await logAudit(client, { actorId: actor.id, actorRole: role, eventId, action: `EVENT_${decision}` });
       invalidateEventsCaches();
+      return upd;
+    }).then(async (upd) => {
+      if (upd?.status === 'published') {
+        await HomepageSourceEventListener.onEventPublished(upd, actor).catch(() => {});
+      }
       return upd;
     });
   },

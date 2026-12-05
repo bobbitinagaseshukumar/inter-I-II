@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { query, withTransaction } from '../../database/index.js';
+import { HomepageSourceEventListener } from '../homepageUpdates.service.js';
 import { ApiError } from '../../utils/apiError.js';
 import { sendTransactionalEmail } from '../email.service.js';
 import { cache } from '../../utils/cache.js';
@@ -390,6 +391,7 @@ export const ExamPlanningService = {
       invalidateExamCaches();
       return ex;
     });
+    await HomepageSourceEventListener.onExaminationSchedulePublished(out, actor).catch(() => {});
     return out;
   },
 

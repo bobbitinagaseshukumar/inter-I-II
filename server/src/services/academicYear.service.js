@@ -1,4 +1,5 @@
 import { db, withTransaction } from '../database/index.js';
+import { HomepageSourceEventListener } from './homepageUpdates.service.js';
 import { ApiError } from '../utils/apiError.js';
 import { AuditRepository } from '../repositories/index.js';
 import { cache } from '../utils/cache.js';
@@ -948,6 +949,7 @@ export class AcademicYearService {
       entityId: res.rows[0].id, newValues: res.rows[0], requestId: meta.requestId, ipAddress: meta.ipAddress,
     });
     this.invalidateCaches();
+    await HomepageSourceEventListener.onHolidayCreated(res.rows[0], actor).catch(() => {});
     return res.rows[0];
   }
 

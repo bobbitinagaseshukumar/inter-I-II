@@ -2,6 +2,7 @@ import { query, withTransaction } from '../../database/index.js';
 import { ApiError } from '../../utils/apiError.js';
 import { sendTransactionalEmail } from '../email.service.js';
 import { invalidateExamCaches } from './examPlanning.service.js';
+import { HomepageSourceEventListener } from '../homepageUpdates.service.js';
 
 export const ResultsAnalyticsService = {
   // ------------------ 1. Grading Schemes (Overlap Validation) ------------------
@@ -327,6 +328,7 @@ export const ResultsAnalyticsService = {
       }).catch(() => {});
     }
 
+    await HomepageSourceEventListener.onExaminationResultsPublished(out.examination, actor).catch(() => {});
     return out;
   },
 

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../services/api/apiClient';
 import { useDocumentSeo } from '../../context/PublicCmsContext';
+import { fetchCachedPublic, getPublicCachedSnapshot } from '../../services/cache/publicDataCache';
 
 export const PublicBranchesPage = () => {
   useDocumentSeo({
@@ -21,15 +22,14 @@ export const PublicBranchesPage = () => {
     description: 'Explore Intermediate 1st and 2nd Year branches including MPC, BiPC, MA and specialized streams.',
   });
 
-  const [branches, setBranches] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [branches, setBranches] = useState(() => getPublicCachedSnapshot('/public/branches') || []);
+  const [loading, setLoading] = useState(() => !getPublicCachedSnapshot('/public/branches'));
   const [query, setQuery] = useState('');
 
   useEffect(() => {
-    apiClient
-      .get('/public/branches')
-      .then((res) => setBranches(Array.isArray(res?.data) ? res.data : []))
-      .catch(() => setBranches([]))
+    fetchCachedPublic('/public/branches', { ttlMs: 120_000 })
+      .then((data) => setBranches(Array.isArray(data) ? data : []))
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 

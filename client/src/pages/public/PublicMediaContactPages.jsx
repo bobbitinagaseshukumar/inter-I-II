@@ -17,15 +17,23 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../services/api/apiClient';
 import { usePublicCms, useDocumentSeo } from '../../context/PublicCmsContext';
+import { fetchCachedPublic, getPublicCachedSnapshot } from '../../services/cache/publicDataCache';
 
 export const PublicEventsNewsPage = ({ defaultTab = 'all' }) => {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(defaultTab);
-  const [items, setItems] = useState({ events: [], news: [], notices: [] });
-  const [detail, setDetail] = useState(null);
+  const [items, setItems] = useState(() => ({
+    events: getPublicCachedSnapshot('/public/events', { limit: 30 })?.publications || [],
+    news: getPublicCachedSnapshot('/public/news', { limit: 30 })?.publications || [],
+    notices: getPublicCachedSnapshot('/public/notices', { limit: 30 })?.publications || [],
+  }));
+  const [detail, setDetail] = useState(() => (slug ? getPublicCachedSnapshot(`/public/publications/${encodeURIComponent(slug)}`) : null));
   const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    if (slug) return !getPublicCachedSnapshot(`/public/publications/${encodeURIComponent(slug)}`);
+    return !getPublicCachedSnapshot('/public/news', { limit: 30 });
+  });
 
   useDocumentSeo({
     title: detail ? `${detail.title} | Campus Updates` : 'Events, News & Official Circulars',
@@ -34,26 +42,27 @@ export const PublicEventsNewsPage = ({ defaultTab = 'all' }) => {
 
   useEffect(() => {
     if (slug) {
-      setLoading(true);
-      apiClient
-        .get(`/public/publications/${encodeURIComponent(slug)}`)
-        .then((res) => setDetail(res?.data || null))
-        .catch(() => setDetail(null))
+      const ep = `/public/publications/${encodeURIComponent(slug)}`;
+      if (!getPublicCachedSnapshot(ep)) setLoading(true);
+      fetchCachedPublic(ep, { ttlMs: 120_000 })
+        .then((data) => setDetail(data || null))
+        .catch(() => {})
         .finally(() => setLoading(false));
       return;
     }
 
-    setLoading(true);
+    const params = { limit: 30, ...(search ? { search } : {}) };
+    if (!getPublicCachedSnapshot('/public/news', params)) setLoading(true);
     Promise.allSettled([
-      apiClient.get('/public/events', { params: { limit: 30, search } }),
-      apiClient.get('/public/news', { params: { limit: 30, search } }),
-      apiClient.get('/public/notices', { params: { limit: 30, search } }),
+      fetchCachedPublic('/public/events', { params, ttlMs: 60_000 }),
+      fetchCachedPublic('/public/news', { params, ttlMs: 60_000 }),
+      fetchCachedPublic('/public/notices', { params, ttlMs: 60_000 }),
     ])
       .then(([ev, nw, nt]) => {
         setItems({
-          events: ev.status === 'fulfilled' ? ev.value?.data?.publications || [] : [],
-          news: nw.status === 'fulfilled' ? nw.value?.data?.publications || [] : [],
-          notices: nt.status === 'fulfilled' ? nt.value?.data?.publications || [] : [],
+          events: ev.status === 'fulfilled' ? ev.value?.publications || [] : [],
+          news: nw.status === 'fulfilled' ? nw.value?.publications || [] : [],
+          notices: nt.status === 'fulfilled' ? nt.value?.publications || [] : [],
         });
       })
       .finally(() => setLoading(false));
