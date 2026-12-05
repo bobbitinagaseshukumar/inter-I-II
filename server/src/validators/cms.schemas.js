@@ -2,11 +2,34 @@ import { z } from 'zod';
 
 const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const ALLOWED_TEMPLATES = [
+  'standard',
+  'landing',
+  'full_width',
+  'legal',
+  'about_page',
+  'academic_page',
+  'branch_detail',
+  'faculty_profile',
+  'facility_detail',
+  'news_article',
+  'event_detail',
+  'gallery_album',
+  'general_information',
+  'custom_landing',
+];
+
 const pageBodySchema = z.object({
   title: z.string().trim().min(2).max(255),
   slug: z.string().trim().toLowerCase().regex(slugRegex, 'Slug must use lowercase letters, numbers, and hyphens only').max(180),
-  page_type: z.enum(['custom', 'about', 'academics', 'admissions', 'student_life', 'legal']).default('custom'),
+  page_type: z.enum(['custom', 'about', 'academics', 'admissions', 'student_life', 'legal', 'facilities', 'faculty', 'news', 'events']).default('custom'),
   template: z.enum(['standard', 'landing', 'full_width', 'legal']).default('standard'),
+  template_key: z.enum(ALLOWED_TEMPLATES).optional().default('general_information'),
+  parent_page_id: z.string().uuid().optional().nullable(),
+  page_configuration: z.record(z.any()).optional().default({}),
+  page_visibility: z.enum(['public', 'unlisted', 'hidden']).optional().default('public'),
+  effective_date: z.string().optional().nullable(),
+  display_order: z.coerce.number().int().min(0).max(9999).optional().default(0),
   summary: z.string().max(2000).optional().nullable(),
   content_html: z.string().max(150000).optional().nullable(),
   sections_json: z.array(z.record(z.any())).optional().default([]),
@@ -16,11 +39,19 @@ const pageBodySchema = z.object({
   og_image_url: z.string().max(1000).optional().nullable(),
   no_index: z.boolean().optional().default(false),
   show_in_menu: z.boolean().optional().default(false),
+  expected_version: z.coerce.number().int().positive().optional(),
+  save_as_draft: z.boolean().optional().default(true),
+  publish_now: z.boolean().optional().default(false),
   change_note: z.string().max(400).optional(),
 });
 
 export const cmsPageCreateSchema = z.object({ body: pageBodySchema });
 export const cmsPageUpdateSchema = z.object({ body: pageBodySchema.partial() });
+export const cmsPageSectionsReorderSchema = z.object({
+  body: z.object({
+    ordered_section_ids: z.array(z.string().min(1)).min(1),
+  }),
+});
 
 export const cmsPageStatusSchema = z.object({
   body: z.object({

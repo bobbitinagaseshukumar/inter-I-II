@@ -259,52 +259,73 @@ export const PublicFacultyDirectoryPage = () => {
     description: 'Meet our qualified lecturers and heads of department across Science, Mathematics, and Humanities.',
   });
 
-  const [faculty, setFaculty] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [faculty, setFaculty] = useState(() => getPublicCachedSnapshot('/public/faculty') || []);
+  const [loading, setLoading] = useState(() => !getPublicCachedSnapshot('/public/faculty'));
   const [search, setSearch] = useState('');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [branchFilter, setBranchFilter] = useState('all');
 
   useEffect(() => {
-    apiClient
-      .get('/public/faculty')
-      .then((res) => setFaculty(Array.isArray(res?.data) ? res.data : []))
+    fetchCachedPublic('/public/faculty', { ttlMs: 120_000 })
+      .then((data) => setFaculty(Array.isArray(data) ? data : []))
       .catch(() => setFaculty([]))
       .finally(() => setLoading(false));
   }, []);
 
+  const departments = useMemo(
+    () => ['all', ...Array.from(new Set(faculty.map((f) => f.department_name).filter(Boolean)))],
+    [faculty]
+  );
+  const branchOptions = useMemo(
+    () => ['all', ...Array.from(new Set(faculty.flatMap((f) => f.branches || []).filter(Boolean)))],
+    [faculty]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return faculty;
-    return faculty.filter(
-      (f) =>
+    return faculty.filter((f) => {
+      if (deptFilter !== 'all' && f.department_name !== deptFilter) return false;
+      if (branchFilter !== 'all' && !(f.branches || []).includes(branchFilter)) return false;
+      if (!q) return true;
+      return (
         f.full_name?.toLowerCase().includes(q) ||
         f.designation?.toLowerCase().includes(q) ||
         f.department_name?.toLowerCase().includes(q) ||
         f.specialization?.toLowerCase().includes(q)
-    );
-  }, [faculty, search]);
+      );
+    });
+  }, [faculty, search, deptFilter, branchFilter]);
 
   return (
     <div className="bg-slate-50/40 min-h-[75vh]">
       <div className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full mb-2">
               <Sparkles className="w-3.5 h-3.5" /> Academic Mentors
             </span>
             <h1 className="text-3xl font-extrabold text-slate-900">Faculty Directory</h1>
             <p className="text-sm text-slate-600 mt-2 max-w-2xl">
-              Experienced subject lecturers guiding 1st & 2nd Year Intermediate learners. Private contact details remain protected.
+              Experienced subject lecturers guiding 1st &amp; 2nd Year Intermediate learners. Private contact details remain protected.
             </p>
           </div>
-          <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, department, subject..."
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500"
-            />
+          <div className="flex flex-wrap gap-2.5 w-full lg:w-auto">
+            <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
+              {departments.map((d) => <option key={d} value={d}>{d === 'all' ? 'All Departments' : d}</option>)}
+            </select>
+            <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
+              {branchOptions.map((b) => <option key={b} value={b}>{b === 'all' ? 'All Branches' : b}</option>)}
+            </select>
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by name or subject..."
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
           </div>
         </div>
       </div>

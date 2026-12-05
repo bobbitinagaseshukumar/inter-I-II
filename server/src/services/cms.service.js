@@ -133,10 +133,101 @@ function buildNavTree(rows) {
   return roots;
 }
 
+const PAGE_TEMPLATES_REGISTRY = [
+  { key: 'about_page', name: 'About Page Template', description: 'Institutional overview, heritage, vision & mission, leadership, and achievements.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'About Institution', subtitle: 'Overview & educational purpose', visible: true }, { id: 'tpl-vm', type: 'vision_mission_sync', title: 'Vision & Mission', visible: true }] },
+  { key: 'academic_page', name: 'Academic Page Template', description: 'Curriculum structure, year breakdown, faculty support, and exam info.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Academic Programs', subtitle: 'Structured Intermediate curriculum', visible: true }, { id: 'tpl-branches', type: 'branches_showcase', title: 'Academic Branches', visible: true }] },
+  { key: 'branch_detail', name: 'Branch Detail Template', description: 'Dedicated stream showcase with subjects, eligibility, and admission CTA.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Program Overview', visible: true }, { id: 'tpl-branches', type: 'branches_showcase', title: 'Subjects & Intake', visible: true }] },
+  { key: 'faculty_profile', name: 'Faculty Profile Template', description: 'Spotlight profile layout for faculty leadership & academic mentors.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Faculty & Mentors', visible: true }, { id: 'tpl-lead', type: 'leadership_showcase', title: 'Academic Mentors', visible: true }] },
+  { key: 'facility_detail', name: 'Facility Detail Template', description: 'Campus facilities showcase with photo gallery, key highlights & links.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Campus Facilities', visible: true }, { id: 'tpl-fac', type: 'facilities_showcase', title: 'Laboratories & Infrastructure', visible: true }] },
+  { key: 'news_article', name: 'News Article Template', description: 'Structured editorial article with hero photograph and related actions.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Institutional News', visible: true }, { id: 'tpl-body', type: 'text_block', title: 'Article Summary', body: 'Write key institutional updates here.', visible: true }] },
+  { key: 'event_detail', name: 'Event Detail Template', description: 'Event spotlight with schedule highlights and campus photo gallery.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Campus Event', visible: true }, { id: 'tpl-events', type: 'events_feed', title: 'Event Schedule', visible: true }] },
+  { key: 'gallery_album', name: 'Gallery Album Template', description: 'Visual showcase layout featuring curated Campus Media Library galleries.', layout: 'full_width', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Campus Gallery', visible: true }, { id: 'tpl-gal', type: 'gallery_strip', title: 'Photo Showcase', visible: true }] },
+  { key: 'general_information', name: 'General Information Template', description: 'Clean editorial page with heading, formatted copy, FAQs, and CTA.', layout: 'standard', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Institutional Information', visible: true }, { id: 'tpl-faq', type: 'faq_list', title: 'Related Questions', visible: true }] },
+  { key: 'custom_landing', name: 'Custom Landing Page Template', description: 'Flexible multi-block landing page compatible with Custom Section Builder blocks.', layout: 'full_width', starterSections: [{ id: 'tpl-hero', type: 'hero_banner', title: 'Featured Initiative', visible: true }, { id: 'tpl-cards', type: 'feature_cards', title: 'Key Highlights', visible: true, items: [{ title: 'Highlight 1', description: 'Edit highlight details.' }] }] },
+];
+
+function buildPagePublishedSnapshot(row) {
+  return {
+    title: row.title,
+    slug: row.slug,
+    page_type: row.page_type,
+    template: row.template,
+    template_key: row.template_key || 'general_information',
+    summary: row.summary,
+    content_html: row.content_html,
+    sections_json: Array.isArray(row.sections_json) ? row.sections_json : [],
+    page_configuration: row.page_configuration && typeof row.page_configuration === 'object' ? row.page_configuration : {},
+    seo_title: row.seo_title,
+    seo_description: row.seo_description,
+    seo_keywords: row.seo_keywords,
+    og_image_url: row.og_image_url,
+    no_index: Boolean(row.no_index),
+    effective_date: row.effective_date || null,
+    version_number: Number(row.version_number) || 1,
+    published_at: row.published_at || new Date().toISOString(),
+  };
+}
+
+async function assertReferencedMediaExist(clientOrDb, sectionsJson = [], pageConfig = {}) {
+  const candidateIds = new Set();
+  const scan = (val) => {
+    if (!val || typeof val !== 'object') return;
+    if (Array.isArray(val)) {
+      val.forEach(scan);
+      return;
+    }
+    for (const [k, v] of Object.entries(val)) {
+      if ((k === 'mediaId' || k === 'media_id' || k === 'mediaAssetId') && typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v)) {
+        candidateIds.add(v);
+      } else if (v && typeof v === 'object') {
+        scan(v);
+      }
+    }
+  };
+  scan(sectionsJson);
+  scan(pageConfig);
+  if (candidateIds.size === 0) return;
+  const ids = Array.from(candidateIds);
+  const res = await clientOrDb.query(
+    `SELECT id FROM media_assets WHERE id = ANY($1::uuid[]) AND COALESCE(is_deleted, FALSE) = FALSE`,
+    [ids]
+  );
+  if (res.rows.length < ids.length) {
+    const found = new Set(res.rows.map((r) => String(r.id)));
+    const missing = ids.filter((id) => !found.has(id));
+    throw ApiError.badRequest(`Referenced media asset not found or deleted: ${missing.join(', ')}`, 'INVALID_MEDIA_REFERENCE');
+  }
+}
+
 export class CmsService {
   // =========================================================================
   // 1. PUBLIC WEBSITE BOOTSTRAP & DYNAMIC PAGES (ANONYMOUS SAFE, NO DRAFTS)
   // =========================================================================
+
+  static async promoteDueScheduledPages() {
+    return cache.wrap('public:cms:page-sched-check', 30_000, async () => {
+      const dueRes = await db
+        .query(
+          `SELECT * FROM website_pages
+           WHERE status = 'SCHEDULED' AND COALESCE(scheduled_for, publish_at) IS NOT NULL AND COALESCE(scheduled_for, publish_at) <= NOW()`
+        )
+        .catch(() => ({ rows: [] }));
+      for (const row of dueRes.rows) {
+        const snap = buildPagePublishedSnapshot({ ...row, published_at: new Date().toISOString() });
+        await db
+          .query(
+            `UPDATE website_pages
+             SET status = 'PUBLISHED', published_at = NOW(), published_version = version_number,
+                 published_snapshot = $1, has_unpublished_draft = FALSE, updated_at = NOW()
+             WHERE id = $2`,
+            [JSON.stringify(snap), row.id]
+          )
+          .catch(() => {});
+      }
+      if (dueRes.rows.length > 0) invalidatePublicCaches();
+      return true;
+    });
+  }
 
   static async promoteDueScheduledHomepage() {
     return cache.wrap('public:cms:sched-check', 30_000, async () => {
@@ -154,6 +245,7 @@ export class CmsService {
 
   static async getPublicBootstrap() {
     await this.promoteDueScheduledHomepage();
+    await this.promoteDueScheduledPages();
     return cache.wrap('public:cms:bootstrap', 30_000, async () => {
       const [settingsRes, navRes, sectionsRes, heroRes, announcementRes, footerPagesRes, facultyRows, reviewsRes, albumsRes, branchesRows, expandedData] = await Promise.all([
         db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`),
@@ -242,23 +334,147 @@ export class CmsService {
   static async getPublicPageBySlug(slug) {
     const normalized = String(slug || '').trim().toLowerCase();
     if (!normalized) throw ApiError.notFound('Page not found');
+    await this.promoteDueScheduledPages();
 
-    const res = await db.query(
-      `SELECT id, title, slug, page_type, template, summary, content_html, sections_json,
-              seo_title, seo_description, seo_keywords, og_image_url, no_index, publish_at, published_at, updated_at, version_number
-       FROM website_pages
-       WHERE LOWER(slug) = $1
-         AND status = 'PUBLISHED'
-         AND (publish_at IS NULL OR publish_at <= NOW())
-       LIMIT 1`,
-      [normalized]
-    );
+    return cache.wrap(`public:page:${normalized}`, 60_000, async () => {
+      const res = await db.query(
+        `SELECT id, title, slug, page_type, template, template_key, parent_page_id,
+                page_configuration, page_visibility, summary, content_html, sections_json,
+                seo_title, seo_description, seo_keywords, og_image_url, no_index,
+                effective_date, publish_at, published_at, updated_at, version_number, published_version, published_snapshot
+         FROM website_pages
+         WHERE LOWER(slug) = $1
+           AND status = 'PUBLISHED'
+           AND COALESCE(page_visibility, 'public') <> 'hidden'
+           AND (publish_at IS NULL OR publish_at <= NOW())
+         LIMIT 1`,
+        [normalized]
+      );
 
-    if (res.rows.length === 0) {
-      throw ApiError.notFound('Published page not found');
-    }
+      if (res.rows.length === 0) {
+        throw ApiError.notFound('Published page not found');
+      }
 
-    return res.rows[0];
+      const row = res.rows[0];
+      const snap = row.published_snapshot && typeof row.published_snapshot === 'object' ? row.published_snapshot : null;
+      if (snap) {
+        return {
+          ...row,
+          ...snap,
+          id: row.id,
+          slug: row.slug,
+          page_type: snap.page_type || row.page_type,
+          template: snap.template || row.template,
+          template_key: snap.template_key || row.template_key,
+          published_version: row.published_version,
+          published_snapshot: undefined,
+        };
+      }
+      const { published_snapshot: _omit, ...safeRow } = row;
+      return safeRow;
+    });
+  }
+
+  static async getPublicCirculars({ category = 'all', search = '' } = {}) {
+    const cleanCat = String(category || 'all').trim().toLowerCase();
+    const cleanSearch = String(search || '').trim().toLowerCase();
+    const items = await cache.wrap(`public:circulars:${cleanCat}:${cleanSearch.slice(0, 40)}`, 30_000, async () => {
+      const [updatesRes, pubRes] = await Promise.all([
+        db
+          .query(
+            `SELECT id, title, slug, short_description AS description, content AS body, category, priority,
+                    image_url, attachment_url, destination, published_at, expires_at, is_featured, created_at
+             FROM website_homepage_updates
+             WHERE publication_status = 'published'
+               AND is_visible = TRUE
+               AND COALESCE(LOWER(audience_type), 'public') = 'public'
+               AND (published_at IS NULL OR published_at <= NOW())
+               AND (expires_at IS NULL OR expires_at >= NOW())
+             ORDER BY is_pinned DESC, is_featured DESC, COALESCE(published_at, created_at) DESC
+             LIMIT 120`
+          )
+          .catch(() => ({ rows: [] })),
+        db
+          .query(
+            `SELECT id, title, slug, summary AS description, content_body AS body, content_type AS category,
+                    featured_image_url AS image_url, publish_at AS published_at, created_at
+             FROM college_publications
+             WHERE status = 'published' AND content_type IN ('notice', 'holiday')
+             ORDER BY COALESCE(publish_at, created_at) DESC
+             LIMIT 80`
+          )
+          .catch(() => ({ rows: [] })),
+      ]);
+
+      const merged = [
+        ...updatesRes.rows.map((u) => ({
+          id: `upd-${u.id}`,
+          title: u.title,
+          slug: u.slug,
+          description: u.description,
+          category: String(u.category || 'general').toLowerCase(),
+          priority: u.priority || 'normal',
+          attachment_url: u.attachment_url,
+          image_url: u.image_url,
+          destination: u.destination || null,
+          published_at: u.published_at || u.created_at,
+          expires_at: u.expires_at || null,
+          is_featured: Boolean(u.is_featured),
+          source: 'homepage_updates',
+        })),
+        ...pubRes.rows.map((p) => ({
+          id: `pub-${p.id}`,
+          title: p.title,
+          slug: p.slug,
+          description: p.description,
+          category: p.category === 'holiday' ? 'holiday' : 'general',
+          priority: 'normal',
+          attachment_url: p.attachment_url,
+          image_url: p.image_url,
+          published_at: p.published_at || p.created_at,
+          expires_at: null,
+          is_featured: false,
+          source: 'college_publications',
+        })),
+      ];
+
+      return merged.filter((item) => {
+        if (cleanCat && cleanCat !== 'all') {
+          if (cleanCat === 'circular' || cleanCat === 'general') {
+            if (!['circular', 'notice', 'general', 'urgent'].includes(item.category)) return false;
+          } else if (item.category !== cleanCat) {
+            return false;
+          }
+        }
+        if (cleanSearch) {
+          const hay = `${item.title || ''} ${item.description || ''} ${item.category || ''}`.toLowerCase();
+          if (!hay.includes(cleanSearch)) return false;
+        }
+        return true;
+      });
+    });
+    return items;
+  }
+
+  static async getPublicFaqs({ category = 'all', search = '' } = {}) {
+    const cleanCat = String(category || 'all').trim().toLowerCase();
+    const cleanSearch = String(search || '').trim().toLowerCase();
+    return cache.wrap(`public:faqs:${cleanCat}:${cleanSearch.slice(0, 40)}`, 60_000, async () => {
+      const res = await db.query(
+        `SELECT id, category, question, answer_html, link_url, link_label, is_featured, display_order
+         FROM website_faqs
+         WHERE is_visible = TRUE
+         ORDER BY is_featured DESC, display_order ASC, created_at ASC`
+      );
+      return res.rows.filter((f) => {
+        if (cleanCat && cleanCat !== 'all' && String(f.category || '').toLowerCase() !== cleanCat) return false;
+        if (cleanSearch) {
+          const hay = `${f.question || ''} ${f.answer_html || ''} ${f.category || ''}`.toLowerCase();
+          if (!hay.includes(cleanSearch)) return false;
+        }
+        return true;
+      });
+    });
   }
 
   // =========================================================================
@@ -548,7 +764,7 @@ export class CmsService {
     const [pagesRes, branches, pubRes, albumsRes] = await Promise.all([
       db.query(`
         SELECT slug, updated_at FROM website_pages
-        WHERE status = 'PUBLISHED' AND no_index = FALSE AND (publish_at IS NULL OR publish_at <= NOW())
+        WHERE status = 'PUBLISHED' AND no_index = FALSE AND COALESCE(page_visibility, 'public') = 'public' AND (publish_at IS NULL OR publish_at <= NOW())
         ORDER BY updated_at DESC
       `),
       this.listPublicBranches(),
@@ -688,23 +904,50 @@ export class CmsService {
     }
     const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
     const res = await db.query(
-      `SELECT id, title, slug, page_type, template, status, summary, seo_title, no_index, is_system, show_in_menu, version_number, published_at, updated_at, author_name
+      `SELECT id, title, slug, page_type, template, template_key, parent_page_id, page_visibility,
+              status, summary, seo_title, no_index, is_system, show_in_menu, version_number,
+              published_version, has_unpublished_draft, display_order, effective_date,
+              scheduled_for, publish_at, published_at, updated_at, author_name
        FROM website_pages ${where}
-       ORDER BY is_system DESC, updated_at DESC`,
+       ORDER BY is_system DESC, display_order ASC, updated_at DESC`,
       params
     );
     return res.rows;
   }
 
+  static listPageTemplates() {
+    return PAGE_TEMPLATES_REGISTRY;
+  }
+
   static async getPageById(id) {
     const res = await db.query(`SELECT * FROM website_pages WHERE id = $1`, [id]);
     if (res.rows.length === 0) throw ApiError.notFound('CMS Page not found');
-    const revisionsRes = await db.query(
-      `SELECT id, version_number, title, slug, status_snapshot, change_note, created_by_name, created_at
-       FROM website_page_revisions WHERE page_id = $1 ORDER BY version_number DESC LIMIT 30`,
-      [id]
-    );
-    return { ...res.rows[0], revisions: revisionsRes.rows };
+    const [revisionsRes, navRes] = await Promise.all([
+      db.query(
+        `SELECT id, version_number, title, slug, status_snapshot, change_note, created_by_name, created_at,
+                template_key_snapshot, effective_date_snapshot
+         FROM website_page_revisions WHERE page_id = $1 ORDER BY version_number DESC LIMIT 40`,
+        [id]
+      ),
+      db.query(
+        `SELECT id, label, url, menu_location, is_visible FROM website_navigation_items WHERE page_slug = $1 OR url = $2`,
+        [res.rows[0].slug, `/${res.rows[0].slug}`]
+      ),
+    ]);
+    return { ...res.rows[0], revisions: revisionsRes.rows, navigationPlacements: navRes.rows };
+  }
+
+  static async previewPageDraft(id) {
+    const res = await db.query(`SELECT * FROM website_pages WHERE id = $1`, [id]);
+    if (res.rows.length === 0) throw ApiError.notFound('CMS Page not found');
+    const row = res.rows[0];
+    return {
+      draft: {
+        ...row,
+        published_snapshot: undefined,
+      },
+      published: row.published_snapshot || null,
+    };
   }
 
   static async createPage(data, user, ip) {
@@ -715,19 +958,35 @@ export class CmsService {
         throw ApiError.conflict(`A CMS page with slug "${cleanSlug}" already exists.`);
       }
 
+      const tplDef = PAGE_TEMPLATES_REGISTRY.find((t) => t.key === data.template_key);
+      const rawSections =
+        Array.isArray(data.sections_json) && data.sections_json.length > 0
+          ? data.sections_json
+          : tplDef?.starterSections || [];
+
       const safeHtml = sanitizeRichHtml(data.content_html || '');
-      const safeSections = sanitizeBuilderSections(data.sections_json || []);
+      const safeSections = sanitizeBuilderSections(rawSections);
+      const safeConfig = data.page_configuration ? sanitizeBuilderSections([data.page_configuration])[0] || {} : {};
+      await assertReferencedMediaExist(client, safeSections, safeConfig);
 
       const pageRes = await client.query(
         `INSERT INTO website_pages
-          (title, slug, page_type, template, status, summary, content_html, sections_json, seo_title, seo_description, seo_keywords, og_image_url, no_index, show_in_menu, author_id, author_name, version_number)
-         VALUES ($1, $2, $3, $4, 'DRAFT', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 1)
+          (title, slug, page_type, template, template_key, parent_page_id, page_configuration, page_visibility,
+           effective_date, display_order, status, summary, content_html, sections_json, seo_title, seo_description,
+           seo_keywords, og_image_url, no_index, show_in_menu, author_id, author_name, created_by, updated_by, version_number)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'DRAFT', $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $20, $20, 1)
          RETURNING *`,
         [
           sanitizePlainText(data.title),
           cleanSlug,
           data.page_type || 'custom',
           data.template || 'standard',
+          data.template_key || 'general_information',
+          data.parent_page_id || null,
+          JSON.stringify(safeConfig),
+          data.page_visibility || 'public',
+          data.effective_date || null,
+          Number(data.display_order) || 0,
           data.summary ? sanitizePlainText(data.summary) : null,
           safeHtml,
           JSON.stringify(safeSections),
@@ -744,8 +1003,11 @@ export class CmsService {
 
       const page = pageRes.rows[0];
       await client.query(
-        `INSERT INTO website_page_revisions (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json, seo_title, seo_description, change_note, created_by, created_by_name)
-         VALUES ($1, 1, $2, $3, 'DRAFT', $4, $5, $6, $7, $8, $9, $10, $11)`,
+        `INSERT INTO website_page_revisions
+          (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json,
+           page_configuration_snapshot, template_key_snapshot, effective_date_snapshot, seo_title, seo_description,
+           change_note, created_by, created_by_name)
+         VALUES ($1, 1, $2, $3, 'DRAFT', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           page.id,
           page.title,
@@ -753,6 +1015,9 @@ export class CmsService {
           page.summary,
           page.content_html,
           JSON.stringify(safeSections),
+          JSON.stringify(safeConfig),
+          page.template_key,
+          page.effective_date,
           page.seo_title,
           page.seo_description,
           data.change_note || 'Initial draft created',
@@ -779,6 +1044,13 @@ export class CmsService {
       if (curRes.rows.length === 0) throw ApiError.notFound('CMS Page not found');
       const cur = curRes.rows[0];
 
+      if (data.expected_version !== undefined && Number(data.expected_version) !== Number(cur.version_number)) {
+        throw ApiError.conflict(
+          `Concurrent edit conflict: page is on v${cur.version_number}, expected v${data.expected_version}. Please reload latest draft.`,
+          'OPTIMISTIC_LOCK_CONFLICT'
+        );
+      }
+
       let nextSlug = cur.slug;
       if (data.slug && data.slug.toLowerCase() !== cur.slug) {
         nextSlug = data.slug.toLowerCase();
@@ -790,23 +1062,78 @@ export class CmsService {
       const nextSummary = data.summary !== undefined ? (data.summary ? sanitizePlainText(data.summary) : null) : cur.summary;
       const nextHtml = data.content_html !== undefined ? sanitizeRichHtml(data.content_html || '') : cur.content_html;
       const nextSections = data.sections_json !== undefined ? sanitizeBuilderSections(data.sections_json) : cur.sections_json;
+      const nextConfig =
+        data.page_configuration !== undefined
+          ? sanitizeBuilderSections([data.page_configuration])[0] || {}
+          : cur.page_configuration || {};
+      await assertReferencedMediaExist(client, nextSections, nextConfig);
+
       const nextSeoTitle = data.seo_title !== undefined ? (data.seo_title ? sanitizePlainText(data.seo_title) : null) : cur.seo_title;
       const nextSeoDesc = data.seo_description !== undefined ? (data.seo_description ? sanitizePlainText(data.seo_description) : null) : cur.seo_description;
+      const nextTemplateKey = data.template_key || cur.template_key || 'general_information';
+      const nextEffectiveDate = data.effective_date !== undefined ? (data.effective_date || null) : cur.effective_date;
+      const nextVisibility = data.page_visibility || cur.page_visibility || 'public';
+      const nextParentId = data.parent_page_id !== undefined ? (data.parent_page_id || null) : cur.parent_page_id;
+      const nextOrder = data.display_order !== undefined ? Number(data.display_order) : cur.display_order || 0;
       const nextVersion = cur.version_number + 1;
+
+      const isApprover = ['chairman', 'super_admin', 'principal'].includes(String(user.role || '').toLowerCase());
+      const publishNow = Boolean(data.publish_now) && isApprover;
+
+      let nextStatus = cur.status;
+      let nextPublishedSnapshot = cur.published_snapshot || (cur.status === 'PUBLISHED' ? buildPagePublishedSnapshot(cur) : null);
+      let nextHasUnpublishedDraft = cur.status === 'PUBLISHED' && !publishNow;
+      let nextPublishedVersion = cur.published_version || cur.version_number;
+      let nextPublishedAt = cur.published_at;
+
+      if (publishNow) {
+        nextStatus = 'PUBLISHED';
+        nextPublishedVersion = nextVersion;
+        nextPublishedAt = new Date();
+        nextHasUnpublishedDraft = false;
+        nextPublishedSnapshot = buildPagePublishedSnapshot({
+          title: nextTitle,
+          slug: nextSlug,
+          page_type: data.page_type || cur.page_type,
+          template: data.template || cur.template,
+          template_key: nextTemplateKey,
+          summary: nextSummary,
+          content_html: nextHtml,
+          sections_json: nextSections,
+          page_configuration: nextConfig,
+          seo_title: nextSeoTitle,
+          seo_description: nextSeoDesc,
+          seo_keywords: data.seo_keywords !== undefined ? sanitizePlainText(data.seo_keywords) : cur.seo_keywords,
+          og_image_url: data.og_image_url !== undefined ? sanitizeSafeUrl(data.og_image_url) : cur.og_image_url,
+          no_index: data.no_index !== undefined ? Boolean(data.no_index) : cur.no_index,
+          effective_date: nextEffectiveDate,
+          version_number: nextVersion,
+          published_at: nextPublishedAt.toISOString(),
+        });
+      }
 
       const updRes = await client.query(
         `UPDATE website_pages
-         SET title = $1, slug = $2, page_type = $3, template = $4, summary = $5,
-             content_html = $6, sections_json = $7, seo_title = $8, seo_description = $9,
-             seo_keywords = $10, og_image_url = $11, no_index = $12, show_in_menu = $13,
-             version_number = $14, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $15
+         SET title = $1, slug = $2, page_type = $3, template = $4, template_key = $5,
+             parent_page_id = $6, page_configuration = $7, page_visibility = $8,
+             effective_date = $9, display_order = $10, summary = $11, content_html = $12,
+             sections_json = $13, seo_title = $14, seo_description = $15, seo_keywords = $16,
+             og_image_url = $17, no_index = $18, show_in_menu = $19, version_number = $20,
+             status = $21, published_snapshot = $22, has_unpublished_draft = $23,
+             published_version = $24, published_at = $25, updated_by = $26, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $27
          RETURNING *`,
         [
           nextTitle,
           nextSlug,
           data.page_type || cur.page_type,
           data.template || cur.template,
+          nextTemplateKey,
+          nextParentId,
+          JSON.stringify(nextConfig),
+          nextVisibility,
+          nextEffectiveDate,
+          nextOrder,
           nextSummary,
           nextHtml,
           JSON.stringify(nextSections),
@@ -817,25 +1144,37 @@ export class CmsService {
           data.no_index !== undefined ? Boolean(data.no_index) : cur.no_index,
           data.show_in_menu !== undefined ? Boolean(data.show_in_menu) : cur.show_in_menu,
           nextVersion,
+          nextStatus,
+          nextPublishedSnapshot ? JSON.stringify(nextPublishedSnapshot) : null,
+          nextHasUnpublishedDraft,
+          nextPublishedVersion,
+          nextPublishedAt,
+          user.id,
           id,
         ]
       );
 
       await client.query(
-        `INSERT INTO website_page_revisions (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json, seo_title, seo_description, change_note, created_by, created_by_name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        `INSERT INTO website_page_revisions
+          (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json,
+           page_configuration_snapshot, template_key_snapshot, effective_date_snapshot, seo_title, seo_description,
+           change_note, created_by, created_by_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
         [
           id,
           nextVersion,
           nextTitle,
           nextSlug,
-          cur.status,
+          nextStatus,
           nextSummary,
           nextHtml,
           JSON.stringify(nextSections),
+          JSON.stringify(nextConfig),
+          nextTemplateKey,
+          nextEffectiveDate,
           nextSeoTitle,
           nextSeoDesc,
-          data.change_note || `Updated content (v${nextVersion})`,
+          data.change_note || (publishNow ? `Saved & published (v${nextVersion})` : `Saved draft (v${nextVersion})`),
           user.id,
           user.name || user.email,
         ]
@@ -844,14 +1183,88 @@ export class CmsService {
       await logCmsActivity(client, user, {
         entityType: 'page',
         entityId: id,
-        action: 'update_page',
-        summary: `Updated CMS page "${nextTitle}" to v${nextVersion}`,
+        action: publishNow ? 'update_and_publish_page' : 'save_page_draft',
+        summary: `${publishNow ? 'Published' : 'Saved draft for'} CMS page "${nextTitle}" (v${nextVersion})`,
         ip,
       });
 
-      invalidatePublicCaches();
+      if (publishNow) invalidatePublicCaches();
       return updRes.rows[0];
     });
+  }
+
+  static async duplicatePage(id, user, ip) {
+    return withTransaction(async (client) => {
+      const res = await client.query(`SELECT * FROM website_pages WHERE id = $1`, [id]);
+      if (!res.rows[0]) throw ApiError.notFound('Source CMS Page not found');
+      const src = res.rows[0];
+      const baseSlug = `${src.slug}-copy`.slice(0, 140);
+      let candidateSlug = baseSlug;
+      for (let i = 1; i <= 25; i += 1) {
+        const dup = await client.query(`SELECT id FROM website_pages WHERE LOWER(slug) = $1`, [candidateSlug]);
+        if (dup.rows.length === 0) break;
+        candidateSlug = `${baseSlug}-${i}`;
+      }
+      const created = await client.query(
+        `INSERT INTO website_pages
+          (title, slug, page_type, template, template_key, parent_page_id, page_configuration, page_visibility,
+           effective_date, display_order, status, summary, content_html, sections_json, seo_title, seo_description,
+           seo_keywords, og_image_url, no_index, show_in_menu, is_system, author_id, author_name, created_by, updated_by, version_number)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT',$11,$12,$13,$14,$15,$16,$17,$18,FALSE,FALSE,$19,$20,$19,$19,1)
+         RETURNING *`,
+        [
+          `${src.title} (Copy)`,
+          candidateSlug,
+          src.page_type,
+          src.template,
+          src.template_key || 'general_information',
+          src.parent_page_id || null,
+          JSON.stringify(src.page_configuration || {}),
+          'public',
+          src.effective_date || null,
+          Number(src.display_order) || 0,
+          src.summary,
+          src.content_html,
+          JSON.stringify(src.sections_json || []),
+          src.seo_title,
+          src.seo_description,
+          src.seo_keywords,
+          src.og_image_url,
+          Boolean(src.no_index),
+          user.id,
+          user.name || user.email || 'CMS Admin',
+        ]
+      );
+      await logCmsActivity(client, user, {
+        entityType: 'page',
+        entityId: created.rows[0].id,
+        action: 'duplicate_page',
+        summary: `Duplicated "${src.title}" -> "${created.rows[0].title}" (/${candidateSlug})`,
+        ip,
+      });
+      return created.rows[0];
+    });
+  }
+
+  static async reorderPageSections(id, orderedIds = [], user, ip) {
+    const page = await this.getPageById(id);
+    const sections = Array.isArray(page.sections_json) ? [...page.sections_json] : [];
+    const byId = new Map(sections.map((s) => [String(s.id), s]));
+    const reordered = [];
+    for (const sid of orderedIds) {
+      if (byId.has(String(sid))) {
+        reordered.push(byId.get(String(sid)));
+        byId.delete(String(sid));
+      }
+    }
+    for (const rem of byId.values()) reordered.push(rem);
+    const numbered = reordered.map((s, idx) => ({ ...s, display_order: idx + 1 }));
+    return this.updatePage(
+      id,
+      { sections_json: numbered, save_as_draft: true, change_note: 'Reordered page sections' },
+      user,
+      ip
+    );
   }
 
   static async transitionPageStatus(id, { status, scheduled_for, note }, user, ip) {
@@ -865,11 +1278,18 @@ export class CmsService {
         throw ApiError.forbidden('Only Chairman, Super Admin, or Principal can approve or publish CMS pages.');
       }
 
-      const publishAt = status === 'PUBLISHED' ? new Date() : status === 'SCHEDULED' && scheduled_for ? new Date(scheduled_for) : cur.publish_at;
+      const now = new Date();
+      const publishAt = status === 'PUBLISHED' ? now : status === 'SCHEDULED' && scheduled_for ? new Date(scheduled_for) : cur.publish_at;
       const approvedBy = status === 'APPROVED' || status === 'PUBLISHED' ? user.id : cur.approved_by;
-      const approvedAt = status === 'APPROVED' || status === 'PUBLISHED' ? cur.approved_at || new Date() : cur.approved_at;
+      const approvedAt = status === 'APPROVED' || status === 'PUBLISHED' ? cur.approved_at || now : cur.approved_at;
       const publishedBy = status === 'PUBLISHED' ? user.id : cur.published_by;
-      const publishedAt = status === 'PUBLISHED' ? new Date() : cur.published_at;
+      const publishedAt = status === 'PUBLISHED' ? now : cur.published_at;
+      const snapshot =
+        status === 'PUBLISHED'
+          ? buildPagePublishedSnapshot({ ...cur, published_at: now.toISOString() })
+          : cur.published_snapshot;
+      const nextPublishedVersion = status === 'PUBLISHED' ? cur.version_number : cur.published_version;
+      const nextHasDraft = status === 'PUBLISHED' ? false : cur.has_unpublished_draft;
 
       const updRes = await client.query(
         `UPDATE website_pages
@@ -880,10 +1300,27 @@ export class CmsService {
              published_at = $5,
              publish_at = $6,
              scheduled_for = $7,
+             published_snapshot = $8,
+             published_version = $9,
+             has_unpublished_draft = $10,
+             updated_by = $11,
              updated_at = CURRENT_TIMESTAMP
-         WHERE id = $8
+         WHERE id = $12
          RETURNING *`,
-        [status, approvedBy, approvedAt, publishedBy, publishedAt, publishAt, status === 'SCHEDULED' ? publishAt : null, id]
+        [
+          status,
+          approvedBy,
+          approvedAt,
+          publishedBy,
+          publishedAt,
+          publishAt,
+          status === 'SCHEDULED' ? publishAt : null,
+          snapshot ? JSON.stringify(snapshot) : null,
+          nextPublishedVersion,
+          nextHasDraft,
+          user.id,
+          id,
+        ]
       );
 
       await logCmsActivity(client, user, {
@@ -913,27 +1350,64 @@ export class CmsService {
       const rev = revRes.rows[0];
 
       const nextVersion = cur.version_number + 1;
+      const restoredConfig = rev.page_configuration_snapshot || cur.page_configuration || {};
+      const restoredTplKey = rev.template_key_snapshot || cur.template_key || 'general_information';
+      const restoredEffDate = rev.effective_date_snapshot !== undefined ? rev.effective_date_snapshot : cur.effective_date;
+      const shouldUpdatePublished = cur.status === 'PUBLISHED';
+
+      const snapshot = shouldUpdatePublished
+        ? buildPagePublishedSnapshot({
+            ...cur,
+            title: rev.title,
+            summary: rev.summary,
+            content_html: rev.content_html,
+            sections_json: rev.sections_json || [],
+            page_configuration: restoredConfig,
+            template_key: restoredTplKey,
+            effective_date: restoredEffDate,
+            seo_title: rev.seo_title,
+            seo_description: rev.seo_description,
+            version_number: nextVersion,
+            published_at: new Date().toISOString(),
+          })
+        : cur.published_snapshot;
+
       const restored = await client.query(
         `UPDATE website_pages
          SET title = $1, summary = $2, content_html = $3, sections_json = $4,
-             seo_title = $5, seo_description = $6, version_number = $7, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $8
+             page_configuration = $5, template_key = $6, effective_date = $7,
+             seo_title = $8, seo_description = $9, version_number = $10,
+             published_snapshot = $11,
+             published_version = CASE WHEN $12 THEN $10 ELSE published_version END,
+             has_unpublished_draft = FALSE,
+             updated_by = $13,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $14
          RETURNING *`,
         [
           rev.title,
           rev.summary,
           rev.content_html,
           JSON.stringify(rev.sections_json || []),
+          JSON.stringify(restoredConfig),
+          restoredTplKey,
+          restoredEffDate,
           rev.seo_title,
           rev.seo_description,
           nextVersion,
+          snapshot ? JSON.stringify(snapshot) : null,
+          shouldUpdatePublished,
+          user.id,
           pageId,
         ]
       );
 
       await client.query(
-        `INSERT INTO website_page_revisions (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json, seo_title, seo_description, change_note, created_by, created_by_name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        `INSERT INTO website_page_revisions
+          (page_id, version_number, title, slug, status_snapshot, summary, content_html, sections_json,
+           page_configuration_snapshot, template_key_snapshot, effective_date_snapshot, seo_title, seo_description,
+           change_note, created_by, created_by_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
         [
           pageId,
           nextVersion,
@@ -943,6 +1417,9 @@ export class CmsService {
           rev.summary,
           rev.content_html,
           JSON.stringify(rev.sections_json || []),
+          JSON.stringify(restoredConfig),
+          restoredTplKey,
+          restoredEffDate,
           rev.seo_title,
           rev.seo_description,
           `Restored from version v${rev.version_number}`,

@@ -66,6 +66,8 @@ const PublicEventsNewsPage = lazy(() => import('../pages/public/PublicMediaConta
 const PublicGalleryPage = lazy(() => import('../pages/public/PublicMediaContactPages').then((m) => ({ default: m.PublicGalleryPage })));
 const PublicDownloadsPage = lazy(() => import('../pages/public/PublicMediaContactPages').then((m) => ({ default: m.PublicDownloadsPage })));
 const PublicContactPage = lazy(() => import('../pages/public/PublicMediaContactPages').then((m) => ({ default: m.PublicContactPage })));
+const PublicCircularsPage = lazy(() => import('../pages/public/PublicFaqAndCircularsPages').then((m) => ({ default: m.PublicCircularsPage })));
+const PublicFaqPage = lazy(() => import('../pages/public/PublicFaqAndCircularsPages').then((m) => ({ default: m.PublicFaqPage })));
 const ChairmanGovernanceCentre = lazy(() => import('../pages/chairman/ChairmanGovernanceCentre'));
 const AcademicYearDashboardPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearDashboardPage'));
 const AcademicYearWizardPage = lazy(() => import('../pages/chairman/academic-year/AcademicYearWizardPage'));
@@ -227,6 +229,9 @@ const EnquiryOverviewAndReportsPage = lazy(() => import('../pages/chairman/cms/e
 const EnquiryDirectoryPage = lazy(() => import('../pages/chairman/cms/enquiries/EnquiryDirectoryPage'));
 const EnquiryDetailWorkspacePage = lazy(() => import('../pages/chairman/cms/enquiries/EnquiryDetailWorkspacePage'));
 const EnquiryBuilderAndConfigPage = lazy(() => import('../pages/chairman/cms/enquiries/EnquiryBuilderAndConfigPage'));
+const PublicPagesDirectoryPage = lazy(() => import('../pages/chairman/cms/pages/PublicPagesDirectoryPage'));
+const PublicPageEditorWorkspace = lazy(() => import('../pages/chairman/cms/pages/PublicPageEditorWorkspace'));
+const PublicPageMediaNavPreviewPage = lazy(() => import('../pages/chairman/cms/pages/PublicPageMediaNavPreviewPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -239,7 +244,9 @@ export const AppRouter = () => {
             <Route path={ROUTES.ROOT} element={<HomePage />} />
             <Route path="/home" element={<HomePage />} />
             <Route path="/about" element={<CmsDynamicPage fixedSlug="about" />} />
+            <Route path="/vision-mission" element={<CmsDynamicPage fixedSlug="about-vision-mission" />} />
             <Route path="/about/vision-mission" element={<CmsDynamicPage fixedSlug="about-vision-mission" />} />
+            <Route path="/leadership" element={<CmsDynamicPage fixedSlug="about-leadership" />} />
             <Route path="/about/leadership" element={<CmsDynamicPage fixedSlug="about-leadership" />} />
             <Route path="/about/facilities" element={<CmsDynamicPage fixedSlug="about-facilities" />} />
             <Route path="/facilities" element={<CmsDynamicPage fixedSlug="about-facilities" />} />
@@ -247,18 +254,22 @@ export const AppRouter = () => {
             <Route path="/academics/branches" element={<PublicBranchesPage />} />
             <Route path="/academics/branches/:slug" element={<PublicBranchDetailPage />} />
             <Route path="/branches" element={<PublicBranchesPage />} />
+            <Route path="/branches/:slug" element={<PublicBranchDetailPage />} />
             <Route path="/faculty" element={<PublicFacultyDirectoryPage />} />
             <Route path="/faculty-directory" element={<PublicFacultyDirectoryPage />} />
             <Route path="/faculty/:slug" element={<PublicFacultyDetailPage />} />
+            <Route path="/campus-life" element={<CmsDynamicPage fixedSlug="student-life" />} />
             <Route path="/student-life" element={<CmsDynamicPage fixedSlug="student-life" />} />
             <Route path="/events" element={<PublicEventsNewsPage defaultTab="events" />} />
             <Route path="/events/:slug" element={<PublicEventsNewsPage defaultTab="events" />} />
             <Route path="/news" element={<PublicEventsNewsPage defaultTab="news" />} />
             <Route path="/news/:slug" element={<PublicEventsNewsPage defaultTab="news" />} />
-            <Route path="/announcements" element={<PublicEventsNewsPage defaultTab="notices" />} />
+            <Route path="/circulars" element={<PublicCircularsPage />} />
+            <Route path="/announcements" element={<PublicCircularsPage />} />
             <Route path="/gallery" element={<PublicGalleryPage />} />
             <Route path="/gallery/:slug" element={<PublicGalleryPage />} />
             <Route path="/downloads" element={<PublicDownloadsPage />} />
+            <Route path="/faq" element={<PublicFaqPage />} />
             <Route path="/contact" element={<PublicContactPage />} />
             <Route path="/privacy-policy" element={<CmsDynamicPage fixedSlug="privacy-policy" />} />
             <Route path="/terms-and-conditions" element={<CmsDynamicPage fixedSlug="terms-and-conditions" />} />
@@ -1110,6 +1121,35 @@ export const AppRouter = () => {
             <Route path="/admin/website/seo/search-console" element={<SeoGlobalAndTechnicalPage mode="search-console" />} />
             <Route path="/admin/website/seo/history" element={<SeoOverviewAndAuditPage mode="history" />} />
             <Route path="/admin/website/seo/settings" element={<SeoGlobalAndTechnicalPage mode="settings" />} />
+            {/* Website Management -> Public Pages (17 Dedicated Modules + Multi-Page CMS) */}
+            <Route path="/admin/website/public-pages/all" element={<PublicPagesDirectoryPage mode="all" />} />
+            <Route path="/admin/website/public-pages/create" element={<PublicPagesDirectoryPage mode="create" />} />
+            <Route path="/admin/website/public-pages/drafts" element={<PublicPagesDirectoryPage mode="drafts" />} />
+            <Route path="/admin/website/public-pages/published" element={<PublicPagesDirectoryPage mode="published" />} />
+            <Route path="/admin/website/public-pages/scheduled" element={<PublicPagesDirectoryPage mode="scheduled" />} />
+            <Route path="/admin/website/public-pages/archived" element={<PublicPagesDirectoryPage mode="archived" />} />
+            <Route path="/admin/website/public-pages/templates" element={<PublicPagesDirectoryPage mode="templates" />} />
+            <Route path="/admin/website/public-pages/editor" element={<PublicPageEditorWorkspace mode="editor" />} />
+            <Route path="/admin/website/public-pages/editor/:id" element={<PublicPageEditorWorkspace mode="editor" />} />
+            <Route path="/admin/website/public-pages/sections" element={<PublicPageEditorWorkspace mode="sections" />} />
+            <Route path="/admin/website/public-pages/sections/:id" element={<PublicPageEditorWorkspace mode="sections" />} />
+            <Route path="/admin/website/public-pages/layout" element={<PublicPageEditorWorkspace mode="layout" />} />
+            <Route path="/admin/website/public-pages/layout/:id" element={<PublicPageEditorWorkspace mode="layout" />} />
+            <Route path="/admin/website/public-pages/appearance" element={<PublicPageEditorWorkspace mode="appearance" />} />
+            <Route path="/admin/website/public-pages/appearance/:id" element={<PublicPageEditorWorkspace mode="appearance" />} />
+            <Route path="/admin/website/public-pages/media" element={<PublicPageMediaNavPreviewPage mode="media" />} />
+            <Route path="/admin/website/public-pages/media/:id" element={<PublicPageMediaNavPreviewPage mode="media" />} />
+            <Route path="/admin/website/public-pages/navigation" element={<PublicPageMediaNavPreviewPage mode="navigation" />} />
+            <Route path="/admin/website/public-pages/navigation/:id" element={<PublicPageMediaNavPreviewPage mode="navigation" />} />
+            <Route path="/admin/website/public-pages/preview" element={<PublicPageMediaNavPreviewPage mode="preview" />} />
+            <Route path="/admin/website/public-pages/preview/:id" element={<PublicPageMediaNavPreviewPage mode="preview" />} />
+            <Route path="/admin/website/public-pages/revisions" element={<PublicPageMediaNavPreviewPage mode="revisions" />} />
+            <Route path="/admin/website/public-pages/revisions/:id" element={<PublicPageMediaNavPreviewPage mode="revisions" />} />
+            <Route path="/admin/website/public-pages/visibility" element={<PublicPageMediaNavPreviewPage mode="visibility" />} />
+            <Route path="/admin/website/public-pages/visibility/:id" element={<PublicPageMediaNavPreviewPage mode="visibility" />} />
+            <Route path="/admin/website/public-pages/settings" element={<PublicPageMediaNavPreviewPage mode="settings" />} />
+            <Route path="/admin/website/public-pages/settings/:id" element={<PublicPageMediaNavPreviewPage mode="settings" />} />
+
             <Route path="/admin/website/enquiries/overview" element={<EnquiryOverviewAndReportsPage mode="overview" />} />
             <Route path="/admin/website/enquiries/all" element={<EnquiryDirectoryPage queue="all" />} />
             <Route path="/admin/website/enquiries/contact" element={<EnquiryDirectoryPage queue="contact" />} />

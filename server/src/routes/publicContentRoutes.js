@@ -19,6 +19,8 @@ router.get('/homepage-updates/:slugOrId', HomepageUpdatesController.getPublicUpd
 router.post('/homepage-updates/:id/impression', HomepageUpdatesController.recordImpression);
 router.post('/homepage-updates/:id/click', HomepageUpdatesController.recordClick);
 router.get('/pages/:slug', CmsController.getPublicPageBySlug);
+router.get('/circulars', CmsController.listPublicCirculars);
+router.get('/faqs', CmsController.listPublicFaqs);
 
 // Live Public Branches & Privacy-Safe Faculty Directory
 router.get('/branches', CmsController.listPublicBranches);

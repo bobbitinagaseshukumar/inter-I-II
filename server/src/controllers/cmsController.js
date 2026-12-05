@@ -28,7 +28,34 @@ export class CmsController {
   static async getPublicPageBySlug(req, res, next) {
     try {
       const data = await CmsService.getPublicPageBySlug(req.params.slug);
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
       return ApiResponse.success(res, data, 'Published page loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listPublicCirculars(req, res, next) {
+    try {
+      const data = await CmsService.getPublicCirculars({
+        category: req.query.category,
+        search: req.query.search,
+      });
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+      return ApiResponse.success(res, data, 'Public circulars loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listPublicFaqs(req, res, next) {
+    try {
+      const data = await CmsService.getPublicFaqs({
+        category: req.query.category,
+        search: req.query.search,
+      });
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+      return ApiResponse.success(res, data, 'Public FAQs loaded');
     } catch (err) {
       next(err);
     }
@@ -224,6 +251,41 @@ export class CmsController {
     try {
       const data = await CmsService.restorePageRevision(req.params.id, req.params.revisionId, req.user, req.ip);
       return ApiResponse.success(res, data, 'CMS page revision restored');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listPageTemplates(req, res, next) {
+    try {
+      return ApiResponse.success(res, CmsService.listPageTemplates(), 'Page templates loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async previewPageDraft(req, res, next) {
+    try {
+      const data = await CmsService.previewPageDraft(req.params.id);
+      return ApiResponse.success(res, data, 'Draft & published page preview loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async duplicatePage(req, res, next) {
+    try {
+      const data = await CmsService.duplicatePage(req.params.id, req.user, req.ip);
+      return ApiResponse.created(res, data, 'CMS page duplicated as draft');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async reorderPageSections(req, res, next) {
+    try {
+      const data = await CmsService.reorderPageSections(req.params.id, req.body.ordered_section_ids, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Page sections reordered');
     } catch (err) {
       next(err);
     }

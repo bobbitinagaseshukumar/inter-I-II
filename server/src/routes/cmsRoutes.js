@@ -22,6 +22,7 @@ import {
   cmsHomepageSectionReorderSchema,
   cmsHomepagePublishSchema,
   cmsNavigationReorderSchema,
+  cmsPageSectionsReorderSchema,
 } from '../validators/cms.schemas.js';
 
 const router = Router();
@@ -40,10 +41,14 @@ const requireChairmanAuthority = [
 router.get('/dashboard', ...requireCmsAdmin, CmsController.getDashboardStats);
 router.get('/activity-logs', ...requireCmsAdmin, CmsController.listActivityLogs);
 
-// Pages & Visual Page Builder + Approval + Revision Restore
+// Pages & Visual Page Builder + Approval + Revision Restore + Templates + Duplicate
+router.get('/page-templates', ...requireCmsAdmin, CmsController.listPageTemplates);
 router.get('/pages', ...requireCmsAdmin, CmsController.listPages);
+router.get('/pages/:id/preview', ...requireCmsAdmin, CmsController.previewPageDraft);
 router.get('/pages/:id', ...requireCmsAdmin, CmsController.getPageById);
 router.post('/pages', ...requireCmsAdmin, validateRequest(cmsPageCreateSchema), CmsController.createPage);
+router.post('/pages/:id/duplicate', ...requireCmsAdmin, CmsController.duplicatePage);
+router.patch('/pages/:id/sections/reorder', ...requireCmsAdmin, validateRequest(cmsPageSectionsReorderSchema), CmsController.reorderPageSections);
 router.patch('/pages/:id', ...requireCmsAdmin, validateRequest(cmsPageUpdateSchema), CmsController.updatePage);
 router.patch('/pages/:id/status', ...requireCmsAdmin, validateRequest(cmsPageStatusSchema), CmsController.transitionPageStatus);
 router.post('/pages/:id/revisions/:revisionId/restore', ...requireCmsAdmin, CmsController.restorePageRevision);
