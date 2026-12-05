@@ -1,6 +1,55 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Paperclip, PhoneCall, Send } from 'lucide-react';
 import apiClient from '../../api/client';
+import { getAnalyticsAttribution, trackAnalyticsEvent } from '../../services/analytics/publicTracker';
+
+function useFormAnalytics(formKey, sourcePage, isPreview) {
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (isPreview) return;
+    trackAnalyticsEvent({
+      event_type: 'form_view',
+      route_path: sourcePage,
+      source_record_id: formKey,
+      telemetry_data: { form_key: formKey },
+      dedupeKey: `fv:${formKey}:${sourcePage}`,
+    });
+  }, [formKey, sourcePage, isPreview]);
+
+  const markStart = () => {
+    if (isPreview || startedRef.current) return;
+    startedRef.current = true;
+    trackAnalyticsEvent({
+      event_type: 'form_start',
+      route_path: sourcePage,
+      source_record_id: formKey,
+      telemetry_data: { form_key: formKey },
+      dedupeKey: `fs:${formKey}:${sourcePage}`,
+    });
+  };
+
+  const markSubmit = () => {
+    if (isPreview) return;
+    trackAnalyticsEvent({
+      event_type: 'form_submit',
+      route_path: sourcePage,
+      source_record_id: formKey,
+      telemetry_data: { form_key: formKey },
+    });
+  };
+
+  const markValidationError = () => {
+    if (isPreview) return;
+    trackAnalyticsEvent({
+      event_type: 'form_validation_error',
+      route_path: sourcePage,
+      source_record_id: formKey,
+      telemetry_data: { form_key: formKey },
+    });
+  };
+
+  return { markStart, markSubmit, markValidationError };
+}
 
 async function readFileAsBase64Payload(file, maxMb = 5) {
   if (!file) return null;
@@ -74,6 +123,7 @@ export const ContactMessageForm = ({ sourcePage = '/contact', buttonLabel = 'Sub
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [error, setError] = useState('');
+  const { markStart, markSubmit, markValidationError } = useFormAnalytics('contact_form', sourcePage, isPreview);
 
   const categories = config?.categories || [
     { category_key: 'general', name: 'General Enquiry' },
@@ -98,11 +148,14 @@ export const ContactMessageForm = ({ sourcePage = '/contact', buttonLabel = 'Sub
         source_module: 'website_contact',
         form_key: 'contact_form',
         attachment,
+        _attribution: getAnalyticsAttribution(),
       });
+      markSubmit();
       setReceipt(res?.data);
       setAttachmentFile(null);
       setForm({ full_name: '', email: '', phone: '', enquiry_type: defaultCategory, subject: '', message: '', consent: false, website_hp: '' });
     } catch (err) {
+      markValidationError();
       setError(err?.response?.data?.message || err?.message || 'Unable to submit enquiry. Please verify fields and retry.');
     } finally {
       setSubmitting(false);
@@ -112,7 +165,7 @@ export const ContactMessageForm = ({ sourcePage = '/contact', buttonLabel = 'Sub
   if (receipt) return <ConfirmationCard receipt={receipt} onReset={() => setReceipt(null)} />;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} onFocus={markStart} className="space-y-4">
       {error && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">{error}</div>}
       <input type="text" tabIndex={-1} autoComplete="off" value={form.website_hp} onChange={(e) => setForm({ ...form, website_hp: e.target.value })} className="hidden" aria-hidden="true" />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -194,6 +247,7 @@ export const AdmissionEnquiryForm = ({ sourcePage = '/contact', buttonLabel = 'S
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [error, setError] = useState('');
+  const { markStart, markSubmit, markValidationError } = useFormAnalytics('admission_enquiry', sourcePage, isPreview);
 
   useEffect(() => {
     if (!form.branch_interested && branches[0]) {
@@ -217,9 +271,12 @@ export const AdmissionEnquiryForm = ({ sourcePage = '/contact', buttonLabel = 'S
         source_page: sourcePage,
         source_module: 'admissions_lead',
         form_key: 'admission_enquiry',
+        _attribution: getAnalyticsAttribution(),
       });
+      markSubmit();
       setReceipt(res?.data);
     } catch (err) {
+      markValidationError();
       setError(err?.response?.data?.message || err?.message || 'Unable to submit admission enquiry.');
     } finally {
       setSubmitting(false);
@@ -229,7 +286,7 @@ export const AdmissionEnquiryForm = ({ sourcePage = '/contact', buttonLabel = 'S
   if (receipt) return <ConfirmationCard receipt={receipt} onReset={() => setReceipt(null)} />;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} onFocus={markStart} className="space-y-4">
       <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900">
         Admission enquiry requests counseling & program information. It does not automatically submit a formal Admission Application.
       </div>

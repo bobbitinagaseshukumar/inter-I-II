@@ -4,8 +4,9 @@ import { CmsController } from '../controllers/cmsController.js';
 import { HomepageUpdatesController } from '../controllers/homepageUpdatesController.js';
 import { SeoController } from '../controllers/seoController.js';
 import { EnquiryController } from '../controllers/enquiryController.js';
+import { AnalyticsController } from '../controllers/analyticsController.js';
 import { validateRequest } from '../middleware/validate.js';
-import { contactEnquiryLimiter } from '../middleware/rateLimiter.js';
+import { analyticsIngestLimiter, contactEnquiryLimiter } from '../middleware/rateLimiter.js';
 import { publicContactEnquirySchema } from '../validators/cms.schemas.js';
 
 const router = Router();
@@ -55,6 +56,10 @@ router.get('/notices', PublicContentController.listNotices);
 router.get('/holidays', PublicContentController.listHolidays);
 router.get('/events', PublicContentController.listEvents);
 router.get('/achievements', PublicContentController.listAchievements);
+
+// Public Analytics Privacy & Lightweight Event Collection (non-blocking, schema-validated, no PII)
+router.get('/analytics/privacy', AnalyticsController.getPublicPrivacyConfig);
+router.post('/analytics/events', analyticsIngestLimiter, AnalyticsController.ingestPublicEvents);
 
 // Single publication lookup (Published only)
 router.get('/publications/:slug', PublicContentController.getPublicationBySlug);

@@ -232,6 +232,11 @@ const EnquiryBuilderAndConfigPage = lazy(() => import('../pages/chairman/cms/enq
 const PublicPagesDirectoryPage = lazy(() => import('../pages/chairman/cms/pages/PublicPagesDirectoryPage'));
 const PublicPageEditorWorkspace = lazy(() => import('../pages/chairman/cms/pages/PublicPageEditorWorkspace'));
 const PublicPageMediaNavPreviewPage = lazy(() => import('../pages/chairman/cms/pages/PublicPageMediaNavPreviewPage'));
+const AnalyticsOverviewAndRealtimePage = lazy(() => import('../pages/chairman/cms/analytics/AnalyticsOverviewAndRealtimePage'));
+const AnalyticsPagesAndSectionsPage = lazy(() => import('../pages/chairman/cms/analytics/AnalyticsPagesAndSectionsPage'));
+const AnalyticsContentAndConversionsPage = lazy(() => import('../pages/chairman/cms/analytics/AnalyticsContentAndConversionsPage'));
+const AnalyticsAcquisitionTechPerformancePage = lazy(() => import('../pages/chairman/cms/analytics/AnalyticsAcquisitionTechPerformancePage'));
+const AnalyticsCampaignsReportsPrivacyPage = lazy(() => import('../pages/chairman/cms/analytics/AnalyticsCampaignsReportsPrivacyPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -1184,7 +1189,38 @@ export const AppRouter = () => {
             <Route path="/admin/website/forms" element={<EnquiryBuilderAndConfigPage mode="form-builder" />} />
             <Route path="/admin/website/footer" element={<FooterEditorPage />} />
             <Route path="/admin/website/appearance" element={<GlobalAppearanceEditorPage />} />
-            <Route path="/admin/website/analytics" element={<CmsNavSeoEnquiriesWorkspace mode="analytics" />} />
+            <Route path="/admin/website/analytics" element={<AnalyticsOverviewAndRealtimePage mode="overview" />} />
+            <Route path="/admin/website/analytics/overview" element={<AnalyticsOverviewAndRealtimePage mode="overview" />} />
+            <Route path="/admin/website/analytics/realtime" element={<AnalyticsOverviewAndRealtimePage mode="realtime" />} />
+            <Route path="/admin/website/analytics/visitors" element={<AnalyticsOverviewAndRealtimePage mode="visitors" />} />
+            <Route path="/admin/website/analytics/unique-visitors" element={<AnalyticsOverviewAndRealtimePage mode="unique-visitors" />} />
+            <Route path="/admin/website/analytics/page-views" element={<AnalyticsOverviewAndRealtimePage mode="page-views" />} />
+            <Route path="/admin/website/analytics/page-performance" element={<AnalyticsPagesAndSectionsPage mode="page-performance" />} />
+            <Route path="/admin/website/analytics/homepage" element={<AnalyticsPagesAndSectionsPage mode="homepage" />} />
+            <Route path="/admin/website/analytics/individual-page" element={<AnalyticsPagesAndSectionsPage mode="individual-page" />} />
+            <Route path="/admin/website/analytics/section-engagement" element={<AnalyticsPagesAndSectionsPage mode="section-engagement" />} />
+            <Route path="/admin/website/analytics/navigation" element={<AnalyticsPagesAndSectionsPage mode="navigation" />} />
+            <Route path="/admin/website/analytics/news-circulars" element={<AnalyticsContentAndConversionsPage mode="news-circulars" />} />
+            <Route path="/admin/website/analytics/events" element={<AnalyticsContentAndConversionsPage mode="events" />} />
+            <Route path="/admin/website/analytics/gallery" element={<AnalyticsContentAndConversionsPage mode="gallery" />} />
+            <Route path="/admin/website/analytics/downloads" element={<AnalyticsContentAndConversionsPage mode="downloads" />} />
+            <Route path="/admin/website/analytics/admission-conversion" element={<AnalyticsContentAndConversionsPage mode="admission-conversion" />} />
+            <Route path="/admin/website/analytics/contact-enquiry" element={<AnalyticsContentAndConversionsPage mode="contact-enquiry" />} />
+            <Route path="/admin/website/analytics/form-conversion" element={<AnalyticsContentAndConversionsPage mode="form-conversion" />} />
+            <Route path="/admin/website/analytics/traffic-sources" element={<AnalyticsAcquisitionTechPerformancePage mode="traffic-sources" />} />
+            <Route path="/admin/website/analytics/devices" element={<AnalyticsAcquisitionTechPerformancePage mode="devices" />} />
+            <Route path="/admin/website/analytics/geography" element={<AnalyticsAcquisitionTechPerformancePage mode="geography" />} />
+            <Route path="/admin/website/analytics/search-landing" element={<AnalyticsAcquisitionTechPerformancePage mode="search-landing" />} />
+            <Route path="/admin/website/analytics/journey" element={<AnalyticsAcquisitionTechPerformancePage mode="journey" />} />
+            <Route path="/admin/website/analytics/exit-pages" element={<AnalyticsAcquisitionTechPerformancePage mode="exit-pages" />} />
+            <Route path="/admin/website/analytics/returning" element={<AnalyticsAcquisitionTechPerformancePage mode="returning" />} />
+            <Route path="/admin/website/analytics/web-vitals" element={<AnalyticsAcquisitionTechPerformancePage mode="web-vitals" />} />
+            <Route path="/admin/website/analytics/seo-performance" element={<AnalyticsAcquisitionTechPerformancePage mode="seo-performance" />} />
+            <Route path="/admin/website/analytics/campaigns" element={<AnalyticsCampaignsReportsPrivacyPage mode="campaigns" />} />
+            <Route path="/admin/website/analytics/custom-reports" element={<AnalyticsCampaignsReportsPrivacyPage mode="custom-reports" />} />
+            <Route path="/admin/website/analytics/scheduled-reports" element={<AnalyticsCampaignsReportsPrivacyPage mode="scheduled-reports" />} />
+            <Route path="/admin/website/analytics/privacy" element={<AnalyticsCampaignsReportsPrivacyPage mode="privacy" />} />
+            <Route path="/admin/website/analytics/audit" element={<AnalyticsCampaignsReportsPrivacyPage mode="audit" />} />
             <Route path="/admin/website/settings" element={<CmsNavSeoEnquiriesWorkspace mode="settings" />} />
             <Route path="/dashboard/chairman/website" element={<CmsOverviewPagesBuilderWorkspace mode="dashboard" />} />
             <Route path="/dashboard/chairman/website/homepage" element={<HomepageOverviewPage />} />

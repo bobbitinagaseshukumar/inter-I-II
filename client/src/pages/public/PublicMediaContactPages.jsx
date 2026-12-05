@@ -28,6 +28,7 @@ import {
 import { apiClient } from '../../services/api/apiClient';
 import { usePublicCms, useDocumentSeo } from '../../context/PublicCmsContext';
 import { fetchCachedPublic, getPublicCachedSnapshot } from '../../services/cache/publicDataCache';
+import { trackAnalyticsEvent } from '../../services/analytics/publicTracker';
 
 export const PublicEventsNewsPage = ({ defaultTab = 'all' }) => {
   const { slug } = useParams();
@@ -55,7 +56,18 @@ export const PublicEventsNewsPage = ({ defaultTab = 'all' }) => {
       const ep = `/public/publications/${encodeURIComponent(slug)}`;
       if (!getPublicCachedSnapshot(ep)) setLoading(true);
       fetchCachedPublic(ep, { ttlMs: 120_000 })
-        .then((data) => setDetail(data || null))
+        .then((data) => {
+          setDetail(data || null);
+          if (data?.id) {
+            trackAnalyticsEvent({
+              event_type: data.content_type === 'event' ? 'event_view' : 'news_view',
+              route_path: window.location.pathname,
+              source_module: 'college_publications',
+              source_record_id: data.slug || data.id,
+              dedupeKey: `pub:${data.slug || data.id}`,
+            });
+          }
+        })
         .catch(() => {})
         .finally(() => setLoading(false));
       return;
@@ -215,6 +227,14 @@ export const PublicGalleryPage = () => {
         .then((res) => {
           setSelectedAlbum(res?.data?.album || null);
           setMedia(res?.data?.items || []);
+          if (res?.data?.album?.slug) {
+            trackAnalyticsEvent({
+              event_type: 'gallery_view',
+              route_path: `/gallery/${res.data.album.slug}`,
+              source_record_id: res.data.album.slug,
+              dedupeKey: `gal:${res.data.album.slug}`,
+            });
+          }
         })
         .catch(() => setSelectedAlbum(null))
         .finally(() => setLoading(false));
@@ -287,7 +307,15 @@ export const PublicGalleryPage = () => {
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setLightboxItem(m)}
+                      onClick={() => {
+                        setLightboxItem(m);
+                        trackAnalyticsEvent({
+                          event_type: 'gallery_photo_open',
+                          route_path: window.location.pathname,
+                          source_record_id: m.id,
+                          telemetry_data: { title: String(m.title || '').slice(0, 60) },
+                        });
+                      }}
                       className="group relative aspect-square rounded-xl overflow-hidden bg-slate-100 border border-slate-200 text-left"
                     >
                       <img src={m.url} alt={m.alt_text || m.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
@@ -335,8 +363,22 @@ export const PublicDownloadsPage = () => {
   }, [category]);
 
   const handleOpenDoc = async (doc) => {
+    trackAnalyticsEvent({
+      event_type: 'download_click',
+      route_path: '/downloads',
+      source_module: 'website_public_documents',
+      source_record_id: doc.slug || doc.id,
+      telemetry_data: { category: doc.category || 'document' },
+    });
     try {
       await apiClient.post(`/public/documents/${encodeURIComponent(doc.slug)}/download`);
+      trackAnalyticsEvent({
+        event_type: 'download_complete',
+        route_path: '/downloads',
+        source_module: 'website_public_documents',
+        source_record_id: doc.slug || doc.id,
+        telemetry_data: { category: doc.category || 'document' },
+      });
     } catch {
       // Non-fatal analytics increment
     }

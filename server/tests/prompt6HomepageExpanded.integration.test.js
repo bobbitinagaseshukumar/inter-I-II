@@ -269,6 +269,7 @@ async function run() {
           ]
         );
       }
+      await query(`DELETE FROM website_homepage_configurations WHERE change_note = 'Prompt 6 automated publish test'`);
       await query(`UPDATE college_settings SET draft_homepage_bundle = NULL, homepage_draft_status = 'CLEAN'`);
     } catch (cleanErr) {
       console.error('Cleanup warning:', cleanErr.message);

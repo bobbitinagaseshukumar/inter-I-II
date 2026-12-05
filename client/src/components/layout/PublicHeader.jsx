@@ -15,6 +15,7 @@ import { Button } from '../ui/Button';
 import { IconButton } from '../ui/Button/IconButton';
 import { useSettings } from '../../context/SettingsContext';
 import { usePublicCms } from '../../context/PublicCmsContext';
+import { trackAnalyticsEvent } from '../../services/analytics/publicTracker';
 
 const FALLBACK_NAV = [
   { id: 'home', label: 'Home', url: '/', children: [] },
@@ -163,7 +164,18 @@ export const PublicHeader = () => {
         </aside>
       )}
 
-      <header className={`sticky top-0 z-[1100] bg-white transition-all duration-200 border-b ${scrolled ? 'border-[#E8EAED] shadow-xs' : 'border-[#E8EAED]'}`}>
+      <header
+        onClickCapture={(e) => {
+          const link = e.target?.closest?.('a');
+          if (!link) return;
+          trackAnalyticsEvent({
+            event_type: 'nav_click',
+            route_path: link.getAttribute('href') || '/',
+            telemetry_data: { label: String(link.innerText || 'nav').slice(0, 60) },
+          });
+        }}
+        className={`sticky top-0 z-[1100] bg-white transition-all duration-200 border-b ${scrolled ? 'border-[#E8EAED] shadow-xs' : 'border-[#E8EAED]'}`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-[72px]">
             <Link to="/" className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg min-w-0">

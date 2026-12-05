@@ -299,7 +299,20 @@ export class EnquiryService {
           Math.max(1, Math.min(20, parseInt(payload.visitor_count || 1, 10) || 1)),
           payload.visitor_type ? sanitizePlainText(payload.visitor_type).slice(0, 60) : null,
           payload.preferred_callback_time ? sanitizePlainText(payload.preferred_callback_time).slice(0, 80) : null,
-          JSON.stringify(sanitizeBuilderSections([payload.custom_fields_json || {}])[0] || {}),
+          JSON.stringify({
+            ...(sanitizeBuilderSections([payload.custom_fields_json || {}])[0] || {}),
+            ...(payload._attribution && typeof payload._attribution === 'object'
+              ? {
+                  _attribution: {
+                    analytics_session_id: sanitizePlainText(payload._attribution.analytics_session_id || '').slice(0, 120) || null,
+                    utm_source: sanitizePlainText(payload._attribution.utm_source || '').slice(0, 120) || null,
+                    utm_medium: sanitizePlainText(payload._attribution.utm_medium || '').slice(0, 120) || null,
+                    utm_campaign: sanitizePlainText(payload._attribution.utm_campaign || '').slice(0, 120) || null,
+                    referrer_category: sanitizePlainText(payload._attribution.referrer_category || '').slice(0, 40) || null,
+                  },
+                }
+              : {}),
+          }),
           meta.ip || null,
           meta.userAgent ? String(meta.userAgent).slice(0, 300) : null,
         ]

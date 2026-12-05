@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AnnouncementBarSection, HeroSection } from './sections/HeroAndAnnouncement';
 import { StatisticsSection, CollegeIntroSection, StudentFeaturesSection } from './sections/OverviewAndStats';
 import { AcademicProgramsSection, FeaturedFacultySection, FacilitiesSection, CampusLifeSection } from './sections/AcademicsAndCampus';
@@ -14,6 +14,7 @@ import {
   AdmissionInformationSection,
   NewsletterSection,
 } from './sections/ExpandedEngagement';
+import { trackAnalyticsEvent } from '../../services/analytics/publicTracker';
 
 export const SECTION_REGISTRY = {
   announcement_bar: AnnouncementBarSection,
@@ -64,6 +65,31 @@ export const HomepageSectionRenderer = ({
 }) => {
   const key = section.section_key;
   const type = section.section_type || key;
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (isPreview || !wrapRef.current || !section?.section_key) return undefined;
+    const node = wrapRef.current;
+    let fired = false;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (!fired && entries.some((e) => e.isIntersecting)) {
+          fired = true;
+          trackAnalyticsEvent({
+            event_type: 'section_impression',
+            homepage_section_id: section.id || null,
+            section_key: section.section_key,
+            route_path: '/',
+            dedupeKey: `sec_imp:${section.section_key}`,
+          });
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.25 }
+    );
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, [isPreview, section?.id, section?.section_key]);
 
   if (DISPATCH_KEYS.includes(key) && key !== firstVisibleDispatchKey) {
     return null;
@@ -72,16 +98,32 @@ export const HomepageSectionRenderer = ({
   const Component = SECTION_REGISTRY[type] || SECTION_REGISTRY[key] || CustomSection;
 
   return (
-    <Component
-      section={section}
-      visibleSections={visibleSections}
-      bootstrap={bootstrap}
-      bundle={bundle}
-      liveSettings={liveSettings}
-      branches={branches}
-      onOpenPublication={onOpenPublication}
-      isPreview={isPreview}
-    />
+    <div
+      ref={wrapRef}
+      onClickCapture={(e) => {
+        if (isPreview || !section?.section_key) return;
+        const target = e.target?.closest?.('a, button');
+        if (!target) return;
+        trackAnalyticsEvent({
+          event_type: 'section_click',
+          homepage_section_id: section.id || null,
+          section_key: section.section_key,
+          route_path: '/',
+          telemetry_data: { target_label: String(target.innerText || target.getAttribute('aria-label') || 'link').slice(0, 60) },
+        });
+      }}
+    >
+      <Component
+        section={section}
+        visibleSections={visibleSections}
+        bootstrap={bootstrap}
+        bundle={bundle}
+        liveSettings={liveSettings}
+        branches={branches}
+        onOpenPublication={onOpenPublication}
+        isPreview={isPreview}
+      />
+    </div>
   );
 };
 

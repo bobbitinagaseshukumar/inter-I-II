@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calendar, ChevronDown, Download, FileText, HelpCircle, Search } from 'lucide-react';
 import { useDocumentSeo } from '../../context/PublicCmsContext';
 import { fetchCachedPublic, getPublicCachedSnapshot } from '../../services/cache/publicDataCache';
+import { trackAnalyticsEvent } from '../../services/analytics/publicTracker';
 
 const CIRCULAR_CATEGORIES = [
   { id: 'all', label: 'All Public Circulars' },
@@ -29,7 +30,15 @@ export const PublicCircularsPage = () => {
     const params = { category, ...(search.trim() ? { search: search.trim() } : {}) };
     if (!getPublicCachedSnapshot('/public/circulars', params)) setLoading(true);
     fetchCachedPublic('/public/circulars', { params, ttlMs: 45_000 })
-      .then((d) => setItems(Array.isArray(d) ? d : []))
+      .then((d) => {
+        setItems(Array.isArray(d) ? d : []);
+        trackAnalyticsEvent({
+          event_type: 'circular_view',
+          route_path: '/circulars',
+          telemetry_data: { category },
+          dedupeKey: `circ:${category}`,
+        });
+      })
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
   }, [category, search]);

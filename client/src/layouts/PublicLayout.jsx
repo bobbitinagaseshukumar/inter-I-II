@@ -5,6 +5,8 @@ import PublicFooter from '../components/layout/PublicFooter';
 import { PublicCmsProvider, usePublicCms } from '../context/PublicCmsContext';
 import HomepageNewsTicker from '../components/homepage/HomepageNewsTicker';
 import SeoHead from '../components/seo/SeoHead';
+import PrivacyConsentBanner from '../components/analytics/PrivacyConsentBanner';
+import { initWebVitalsCapture, trackRouteTransition } from '../services/analytics/publicTracker';
 import { fetchCachedPublic, getPublicCachedSnapshot, publicDataCache } from '../services/cache/publicDataCache';
 
 const PublicShellContent = () => {
@@ -29,6 +31,8 @@ const PublicShellContent = () => {
         .catch(() => {});
     };
     loadSeo(false);
+    trackRouteTransition(routePath);
+    initWebVitalsCapture(routePath);
     const unsub = publicDataCache.subscribe((evt) => {
       if (evt.type === 'version_bumped') loadSeo(true);
     });
@@ -55,6 +59,7 @@ const PublicShellContent = () => {
         <Outlet />
       </main>
       <PublicFooter />
+      <PrivacyConsentBanner />
     </div>
   );
 };

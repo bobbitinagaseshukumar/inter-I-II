@@ -61,4 +61,14 @@ export const contactEnquiryLimiter = rateLimit({
   handler: standardRateLimitHandler,
 });
 
+// Public Analytics batch telemetry limiter (180 requests per 1 minute per IP)
+export const analyticsIngestLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Analytics ingestion rate limit exceeded.',
+  handler: standardRateLimitHandler,
+});
+
 export default apiLimiter;
