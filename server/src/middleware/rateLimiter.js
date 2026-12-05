@@ -20,10 +20,10 @@ const standardRateLimitHandler = (req, res, next, options) => {
   next(error);
 };
 
-// General API rate limiter (300 requests per 15 minutes window)
+// General API rate limiter (600 requests per 15 minutes window)
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: 600,
   standardHeaders: true,
   legacyHeaders: false,
   message: 'Too many requests from this IP. Please try again after 15 minutes.',
@@ -40,10 +40,11 @@ export const healthLimiter = rateLimit({
   handler: standardRateLimitHandler,
 });
 
-// Authentication rate limiter (10 attempts per 15 minutes window to prevent brute force)
+// Authentication rate limiter (10 failed attempts per 15m; successful logins do not consume brute-force budget)
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: 'Too many authentication attempts from this IP. Please try again after 15 minutes.',

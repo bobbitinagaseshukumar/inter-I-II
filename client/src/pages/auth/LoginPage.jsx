@@ -557,13 +557,15 @@ export const LoginPage = () => {
       const response = await apiClient.post('/auth/login', {
         email: email.trim(),
         password,
-        role: activePortal.roleKey,
+        role: activePortal.key === 'welcome' ? 'any' : activePortal.roleKey,
       });
 
       if (response.success && response.data) {
         if (response.data.requireMfa) {
           setMfaToken(response.data.mfaToken);
           setMaskedEmail(response.data.maskedEmail || email);
+          setMfaCode('');
+          setMfaError('');
           setMfaModalOpen(true);
           setLoading(false);
           return;
@@ -624,8 +626,9 @@ export const LoginPage = () => {
     e.preventDefault();
     setMfaError('');
 
-    if (!mfaCode || mfaCode.trim().length !== 6) {
-      setMfaError('Please enter the 6-digit verification code sent to your email.');
+    const cleanCode = mfaCode.trim();
+    if (!cleanCode || cleanCode.length < 6) {
+      setMfaError('Please enter your 6-digit OTP, Authenticator TOTP code, or single-use recovery code.');
       return;
     }
 
@@ -633,7 +636,7 @@ export const LoginPage = () => {
     try {
       const response = await apiClient.post('/auth/verify-mfa', {
         mfaToken,
-        otp: mfaCode.trim(),
+        otp: cleanCode,
       });
 
       if (response.success && response.data) {
@@ -1318,8 +1321,8 @@ export const LoginPage = () => {
                 A 6-digit security OTP code was dispatched to:
               </p>
               <p className="text-xs font-mono text-cyan-300 font-bold mt-0.5">{maskedEmail}</p>
-              <p className="text-[11px] font-mono text-amber-300/90 mt-1.5 bg-amber-500/10 border border-amber-400/25 rounded-full inline-block px-3 py-0.5">
-                Current Portal OTP: 123456
+              <p className="text-[11px] text-slate-400 mt-1.5">
+                Enter the 6-digit email OTP, Authenticator TOTP code, or a single-use backup recovery code.
               </p>
             </div>
 
@@ -1333,22 +1336,22 @@ export const LoginPage = () => {
             <form onSubmit={handleMfaSubmit} className="space-y-4">
               <div>
                 <label className="block text-2xs uppercase tracking-wider text-slate-400 font-semibold mb-1 text-center">
-                  6-Digit OTP Security Code
+                  OTP / TOTP / Recovery Code
                 </label>
                 <input
                   type="text"
-                  maxLength={6}
+                  maxLength={12}
                   value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  className="w-full text-center tracking-[0.5em] font-mono text-2xl font-bold py-3 rounded-2xl bg-slate-900 border border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30 text-white outline-none"
+                  onChange={(e) => setMfaCode(e.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase())}
+                  placeholder="••••••"
+                  className="w-full text-center tracking-[0.35em] font-mono text-2xl font-bold py-3 rounded-2xl bg-slate-900 border border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30 text-white outline-none"
                   autoFocus
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={mfaLoading || mfaCode.length !== 6}
+                disabled={mfaLoading || mfaCode.trim().length < 6}
                 className="w-full rounded-full py-3 px-6 font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.99] transition-all shadow-[0_0_20px_rgba(245,158,11,0.6)] flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {mfaLoading ? (

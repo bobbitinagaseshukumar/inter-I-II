@@ -17,6 +17,9 @@ import { CmsController } from './controllers/cmsController.js';
 
 const app = express();
 
+// Trust upstream reverse proxy (Render / Vercel / Cloudflare) so rate limits key on real client IP
+app.set('trust proxy', 1);
+
 // 1. Security Headers (Helmet)
 app.use(securityHeaders);
 

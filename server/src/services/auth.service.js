@@ -8,6 +8,7 @@ import { validatePassword } from '../utils/passwordPolicy.js';
 import { sendTransactionalEmail } from './email.service.js';
 import { ROLES } from '../config/roles.js';
 import { cache } from '../utils/cache.js';
+import { verifyTotpCode } from './security/securityOps.service.js';
 
 async function getEnforcedAuthPolicies() {
   const cached = cache.get('sec_enforced_policies');
@@ -322,7 +323,9 @@ export class AuthService {
     const isAccountantPortal = targetRole === 'accountant';
 
     let isAuthorizedForPortal = false;
-    if (isChairmanPortal && (user.role === 'chairman' || user.role === 'super_admin')) {
+    if (targetRole === 'any') {
+      isAuthorizedForPortal = true;
+    } else if (isChairmanPortal && (user.role === 'chairman' || user.role === 'super_admin')) {
       isAuthorizedForPortal = true;
     } else if (isPrincipalPortal && (user.role === 'principal' || user.role === 'chairman' || user.role === 'super_admin')) {
       isAuthorizedForPortal = true;
@@ -692,7 +695,8 @@ export class AuthService {
     if (db.pool) {
       const query = `
         SELECT u.id, u.email, u.password_hash, u.is_active, u.is_email_verified,
-               u.mfa_otp_hash, u.mfa_otp_expires_at, r.name as role, r.id as role_id,
+               u.mfa_otp_hash, u.mfa_otp_expires_at, u.mfa_secret, u.mfa_method, u.mfa_enabled,
+               r.name as role, r.id as role_id,
                COALESCE(sp.first_name || ' ' || sp.last_name, fp.first_name || ' ' || fp.last_name, ap.first_name || ' ' || ap.last_name, u.email) as name
         FROM users u
         JOIN roles r ON u.role_id = r.id
@@ -724,16 +728,18 @@ export class AuthService {
       throw ApiError.unauthorized('Invalid verification session.');
     }
 
-    // Verify single-use cryptographic OTP hash or hashed MFA recovery code (never expose/log plaintext OTP)
+    // Verify single-use Email OTP hash, Authenticator TOTP secret, or hashed single-use MFA recovery code
     const cleanOtp = otp.trim();
     let verified = false;
-    if (user.mfa_otp_hash) {
-      if (user.mfa_otp_hash === otpHashed) {
-        if (user.mfa_otp_expires_at && new Date(user.mfa_otp_expires_at) < new Date()) {
-          throw ApiError.unauthorized('Verification code has expired. Please log in again.');
-        }
-        verified = true;
+    if (user.mfa_otp_hash && user.mfa_otp_hash === otpHashed) {
+      if (user.mfa_otp_expires_at && new Date(user.mfa_otp_expires_at) < new Date()) {
+        throw ApiError.unauthorized('Verification code has expired. Please log in again.');
       }
+      verified = true;
+    }
+
+    if (!verified && user.mfa_secret && verifyTotpCode(user.mfa_secret, cleanOtp)) {
+      verified = true;
     }
 
     if (!verified && db.pool) {
