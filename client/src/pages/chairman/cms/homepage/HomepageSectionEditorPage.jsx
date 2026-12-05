@@ -8,19 +8,33 @@ import { ChairmanHeader, ToastBanner, FilePickerButton } from '../../ChairmanSha
 import HomepageDraftToolbar from './HomepageDraftToolbar';
 import MediaPickerModal from '../../../../components/media/MediaPickerModal';
 import { resolveMediaUrl } from '../../../../components/media/mediaUtils';
+import { ExpandedSectionControls, SectionAppearanceAndPreview } from './editors/ExpandedSectionControls';
 
 const META = {
   hero: { title: 'Hero Section Editor', subtitle: 'Edit main headline, supporting text, primary/secondary buttons, campus photo, alignment, and highlights.' },
+  principal_message: { title: "Principal's Welcome Message Editor", subtitle: 'Select Principal from institutional records, crop portrait, edit welcome message, signature, and layout.' },
+  chairman_message: { title: "Chairman's Message Editor", subtitle: 'Edit Chairman photograph, designation, message, supporting image, signature, and quotation/split layout.' },
+  vision_mission: { title: 'Vision, Mission & Core Values Editor', subtitle: 'Independently configure institutional Vision, Mission, unlimited Core Values, icons, images, and layout.' },
   about: { title: 'College Introduction Editor', subtitle: 'Edit institutional introduction, vision & mission, leadership notes, campus photo, and value pillars.' },
   stats: { title: 'Statistics Editor', subtitle: 'Add, edit, remove, reorder, and toggle institutional statistics displayed on the homepage.' },
-  branches: { title: 'Academic Programs Editor', subtitle: 'Configure homepage Academic Programs heading, layout, button text, and linked branches.' },
-  student_features: { title: 'Student Features / Why Choose Us Editor', subtitle: 'Edit Why Choose Us heading, description, CTA, and feature highlight cards.' },
-  facilities: { title: 'Campus Facilities Editor', subtitle: 'Manage independently editable Library, Laboratories, Classrooms, and Sports facility cards.' },
+  branches: { title: 'Academic Programs Editor', subtitle: 'Configure homepage Academic Programs heading, layout, selected live branches, and CTA.' },
+  faculty_highlights: { title: 'Faculty Spotlight Editor', subtitle: 'Select approved public faculty profiles from Faculty Management, reorder cards, and switch layout.' },
+  student_features: { title: 'Why Choose Us Editor', subtitle: 'Edit Why Choose Us heading, unlimited highlight cards, icons, images, links, and layout.' },
+  facilities: { title: 'Campus Facilities Editor', subtitle: 'Manage independently editable Library, Laboratories, Classrooms, Sports, and multi-photo facility cards.' },
+  gallery: { title: 'Campus Photo Gallery Editor', subtitle: 'Add/reorder curated photos from Media Library, configure captions, categories, lightbox & masonry/carousel.' },
+  events: { title: 'Upcoming Events Editor', subtitle: 'Configure live approved Events Management highlights, category filters, and homepage layout.' },
+  calendar: { title: 'Academic Calendar Editor', subtitle: 'Manage homepage important academic dates linked with approved Academic Calendar & Exams.' },
+  quick_resources: { title: 'Important Downloads Editor', subtitle: 'Feature approved public prospectus, academic calendar, and syllabus downloads.' },
   campus_life: { title: 'Campus Life Editor', subtitle: 'Edit featured campus spotlight image, clubs, activities, and student events links.' },
+  portal_quick_links: { title: 'Parent & Student Center Editor', subtitle: 'Customize quick links to Student Login, Parent Login, Circulars, Calendar, and Contact.' },
+  faq: { title: 'FAQ Manager & Editor', subtitle: 'Add, edit, categorize, feature, and reorder public Frequently Asked Questions.' },
   news: { title: 'News & Announcements Placement', subtitle: 'Configure how centralized News, Timetables, Exams, and Holidays display on the homepage.' },
-  achievements: { title: 'Achievements & Milestones Editor', subtitle: 'Configure verified toppers showcase, heading, and institutional milestone cards.' },
+  achievements: { title: 'Student Success Stories Editor', subtitle: 'Highlight consent-verified toppers and student achievements with category & year filters.' },
+  reviews: { title: 'Testimonials & Reviews Editor', subtitle: 'Moderate consent-verified parent & student testimonials and choose display layout.' },
+  admission_info: { title: 'Final Admission Info Editor', subtitle: 'Connect homepage admission block to open campaigns, deadlines, and online application.' },
   admissions_cta: { title: 'Admission Call-to-Action Editor', subtitle: 'Edit admissions banner heading, background, CTA button, and helpline details.' },
-  contact_cta: { title: 'Campus Visit Editor', subtitle: 'Edit Schedule Campus Visit heading, description, form title, and CTA button.' },
+  newsletter: { title: 'Newsletter Subscription Editor', subtitle: 'Configure public updates subscription box, privacy notice, and inspect active subscribers.' },
+  contact_cta: { title: 'Campus Visit & Location Editor', subtitle: 'Edit Schedule Campus Visit heading, campus photo, directions, hours, and enquiry form.' },
   contact_info: { title: 'Contact Information Editor', subtitle: 'Edit official college address, phones, emails, office hours, and Google Maps link.' },
 };
 
@@ -34,6 +48,8 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
   const { refreshSettings } = useSettings();
 
   const [draftState, setDraftState] = useState(null);
+  const [previewBoot, setPreviewBoot] = useState(null);
+  const [sources, setSources] = useState(null);
   const [section, setSection] = useState(null);
   const [settingsForm, setSettingsForm] = useState({});
   const [dirty, setDirty] = useState(false);
@@ -45,9 +61,15 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get('/cms/homepage/draft');
+      const [res, srcRes, prevRes] = await Promise.all([
+        apiClient.get('/cms/homepage/draft'),
+        apiClient.get('/cms/homepage/sources').catch(() => ({ data: null })),
+        apiClient.get('/cms/homepage/preview').catch(() => ({ data: null })),
+      ]);
       const d = res?.data || {};
       setDraftState(d);
+      setSources(srcRes?.data || null);
+      setPreviewBoot(prevRes?.data || null);
       const sec = (d.sections || []).find((s) => s.section_key === dbSectionKey) || null;
       setSection(
         sec
@@ -634,32 +656,41 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
             </div>
           )}
 
-          {/* SECTION STYLING & LAYOUT */}
+          {/* EXPANDED SECTION EDITORS (SECTIONS 1-20 & 18-BLOCK BUILDER) */}
           {section && !isContactInfoMode && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-              <h2 className="text-sm font-bold text-slate-900">Section Styling, Colors & Alignment</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Background Color</label>
-                  <input type="text" placeholder="e.g. #FFFFFF" value={styleCfg.backgroundColor || ''} onChange={(e) => setStyle({ backgroundColor: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono" />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Heading Color</label>
-                  <input type="text" placeholder="e.g. #171717" value={styleCfg.headingColor || ''} onChange={(e) => setStyle({ headingColor: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono" />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Text Color</label>
-                  <input type="text" placeholder="e.g. #626A73" value={styleCfg.textColor || ''} onChange={(e) => setStyle({ textColor: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono" />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Text Alignment</label>
-                  <select value={styleCfg.textAlign || 'left'} onChange={(e) => setStyle({ textAlign: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
-                    <option value="left">Left</option>
-                    <option value="center">Center</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+            <ExpandedSectionControls
+              sectionKey={dbSectionKey}
+              section={section}
+              cfg={cfg}
+              setSec={setSec}
+              setCfg={setCfg}
+              settingsForm={settingsForm}
+              setGlobal={setGlobal}
+              sources={sources}
+              setMediaModal={setMediaModal}
+              onNotice={setNotice}
+              reloadParent={loadData}
+            />
+          )}
+
+          {/* INDEPENDENT SECTION APPEARANCE & LIVE VIEWPORT PREVIEW */}
+          {section && !isContactInfoMode && (
+            <SectionAppearanceAndPreview
+              section={section}
+              styleCfg={styleCfg}
+              setStyle={setStyle}
+              setMediaModal={setMediaModal}
+              draftState={previewBoot || draftState}
+              onRestoreRevision={async (revId) => {
+                try {
+                  await apiClient.post(`/cms/homepage-sections/${dbSectionKey}/revisions/${revId}/restore`);
+                  setNotice({ type: 'success', message: 'Section revision restored in draft!' });
+                  await loadData();
+                } catch (err) {
+                  setNotice({ type: 'error', message: err?.message || 'Restore failed' });
+                }
+              }}
+            />
           )}
 
           <div className="flex flex-wrap justify-end gap-3 pt-2">

@@ -4,12 +4,25 @@ import { StatisticsSection, CollegeIntroSection, StudentFeaturesSection } from '
 import { AcademicProgramsSection, FeaturedFacultySection, FacilitiesSection, CampusLifeSection } from './sections/AcademicsAndCampus';
 import { NoticesSection, NewsSection, GallerySection, AchievementsSection, ReviewsSection } from './sections/DispatchesAndCommunity';
 import { AdmissionCTASection, ContactSection, CustomSection } from './sections/EngagementAndCustom';
+import { PrincipalMessageSection, ChairmanMessageSection, VisionMissionSection } from './sections/LeadershipAndValues';
+import {
+  UpcomingEventsSection,
+  AcademicCalendarSection,
+  QuickResourcesSection,
+  PortalQuickLinksSection,
+  FAQSection,
+  AdmissionInformationSection,
+  NewsletterSection,
+} from './sections/ExpandedEngagement';
 
-const SECTION_REGISTRY = {
+export const SECTION_REGISTRY = {
   announcement_bar: AnnouncementBarSection,
   hero: HeroSection,
   stats: StatisticsSection,
   notices: NoticesSection,
+  principal_message: PrincipalMessageSection,
+  chairman_message: ChairmanMessageSection,
+  vision_mission: VisionMissionSection,
   about: CollegeIntroSection,
   branches: AcademicProgramsSection,
   student_features: StudentFeaturesSection,
@@ -17,7 +30,11 @@ const SECTION_REGISTRY = {
   faculty_highlights: FeaturedFacultySection,
   facilities: FacilitiesSection,
   campus_life: CampusLifeSection,
-  events: CampusLifeSection,
+  events: UpcomingEventsSection,
+  calendar: AcademicCalendarSection,
+  quick_resources: QuickResourcesSection,
+  portal_quick_links: PortalQuickLinksSection,
+  faq: FAQSection,
   news: NewsSection,
   timetables: NewsSection,
   exams: NewsSection,
@@ -25,7 +42,9 @@ const SECTION_REGISTRY = {
   gallery: GallerySection,
   achievements: AchievementsSection,
   reviews: ReviewsSection,
+  admission_info: AdmissionInformationSection,
   admissions_cta: AdmissionCTASection,
+  newsletter: NewsletterSection,
   contact_cta: ContactSection,
   custom: CustomSection,
 };
@@ -49,7 +68,6 @@ export const HomepageSectionRenderer = ({
   if (DISPATCH_KEYS.includes(key) && key !== firstVisibleDispatchKey) {
     return null;
   }
-  if (key === 'calendar') return null;
 
   const Component = SECTION_REGISTRY[type] || SECTION_REGISTRY[key] || CustomSection;
 

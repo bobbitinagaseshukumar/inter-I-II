@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Bell, Star } from 'lucide-react';
+import { Award, Bell, Star, X } from 'lucide-react';
 import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
+import SectionShell from './SectionShell';
 
 export const NoticesSection = ({ section, bundle, onOpenPublication }) => {
   const limit = Math.max(1, Number(section?.max_items) || 6);
@@ -198,62 +199,135 @@ export const NewsSection = ({ section, visibleSections, bundle, onOpenPublicatio
 
 export const GallerySection = ({ section, bootstrap, bundle, liveSettings }) => {
   const cfg = section?.section_config || {};
+  const layout = section?.layout_style || 'grid';
   const limit = Math.max(1, Number(section?.max_items) || 8);
-  const galleryItems =
-    bundle?.gallery?.length > 0
-      ? bundle.gallery.slice(0, limit)
-      : (bootstrap?.galleryAlbums || []).slice(0, limit).map((a) => ({
+  const [catFilter, setCatFilter] = useState('all');
+  const [lightboxItem, setLightboxItem] = useState(null);
+
+  const curatedPhotos = Array.isArray(cfg.photos) ? cfg.photos.filter((p) => p.isVisible !== false) : [];
+  const rawItems =
+    curatedPhotos.length > 0
+      ? curatedPhotos.map((p, idx) => ({
+          id: p.id || idx,
+          title: p.caption || p.title || 'Campus Highlight',
+          category: p.category || 'Campus',
+          media_url: p.imageUrl || p.url,
+          media: p.imageMedia,
+          event_name: p.eventName || '',
+          academic_year: p.academicYear || '',
+        }))
+      : bundle?.gallery?.length > 0
+      ? bundle.gallery
+      : (bootstrap?.galleryAlbums || []).map((a) => ({
           id: a.id,
           title: a.title,
           category: a.category,
           media_url: a.cover_image_url,
           media_type: 'image',
         }));
-  if (galleryItems.length === 0) return null;
+
+  if (rawItems.length === 0) return null;
+
+  const categories = ['all', ...Array.from(new Set(rawItems.map((i) => i.category || 'Campus')))];
+  const galleryItems = (catFilter === 'all' ? rawItems : rawItems.filter((i) => (i.category || 'Campus') === catFilter)).slice(0, limit);
 
   return (
-    <section
-      className="py-16 border-b"
-      style={{
-        backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-section-bg, #F7F8FA)',
-        borderColor: 'var(--cms-border-color, #E8EAED)',
-      }}
-    >
-      <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-3">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
-              {cfg.eyebrow || 'Campus Visual Gallery'}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1" style={{ color: 'var(--cms-heading-color, #171717)' }}>
-              {section?.heading || `Life at ${liveSettings.shortName}`}
-            </h2>
-          </div>
-          <Link to="/gallery" className="text-xs font-semibold hover:underline" style={{ color: 'var(--cms-link-color, #2563EB)' }}>
+    <SectionShell section={section} id="gallery" defaultBg="var(--cms-section-bg, #F7F8FA)">
+      <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-3">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
+            {cfg.eyebrow || 'Campus Visual Gallery'}
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1" style={{ color: 'var(--cms-heading-color, #171717)' }}>
+            {section?.heading || `Life at ${liveSettings.shortName}`}
+          </h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {categories.slice(0, 6).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCatFilter(c)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${catFilter === c ? 'text-white' : 'bg-white text-[#626A73] border border-[#E8EAED]'}`}
+              style={catFilter === c ? { backgroundColor: 'var(--cms-btn-bg, #2563EB)' } : undefined}
+            >
+              {c}
+            </button>
+          ))}
+          <Link to="/gallery" className="text-xs font-semibold hover:underline ml-2" style={{ color: 'var(--cms-link-color, #2563EB)' }}>
             Explore Full Gallery →
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {galleryItems.map((item) => (
-            <div key={item.id} className="overflow-hidden border bg-white shadow-xs group" style={{ borderRadius: 'var(--cms-card-radius, 12px)', borderColor: 'var(--cms-border-color, #E8EAED)' }}>
-              <div className="h-44 overflow-hidden bg-slate-100">
-                <ResponsiveCmsImage
-                  src={item.media_url || 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800&auto=format&fit=crop&q=80'}
-                  alt={item.alt_text || item.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-              <div className="p-3.5">
+      </div>
+
+      <div
+        className={
+          layout === 'masonry'
+            ? 'columns-1 sm:columns-2 lg:columns-4 gap-5 space-y-5'
+            : layout === 'carousel'
+            ? 'flex gap-5 overflow-x-auto pb-3 snap-x'
+            : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5'
+        }
+      >
+        {galleryItems.map((item) => (
+          <div
+            key={item.id}
+            onClick={() => setLightboxItem(item)}
+            className={`cursor-pointer overflow-hidden border bg-white shadow-xs group break-inside-avoid ${layout === 'carousel' ? 'min-w-[260px] snap-start' : ''}`}
+            style={{ borderRadius: 'var(--cms-card-radius, 12px)', borderColor: 'var(--cms-border-color, #E8EAED)' }}
+          >
+            <div className={`${layout === 'masonry' ? 'min-h-[160px]' : 'h-44'} overflow-hidden bg-slate-100`}>
+              <ResponsiveCmsImage
+                src={item.media_url || 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800&auto=format&fit=crop&q=80'}
+                media={item.media}
+                alt={item.alt_text || item.title}
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              />
+            </div>
+            <div className="p-3.5">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
                   {item.category || 'Campus'}
                 </span>
-                <h4 className="text-xs font-bold text-[#171717] mt-0.5 truncate">{item.title}</h4>
+                {item.academic_year && <span className="text-[10px] text-[#626A73]">{item.academic_year}</span>}
               </div>
+              <h4 className="text-xs font-bold text-[#171717] mt-0.5 truncate">{item.title}</h4>
+              {item.event_name && <p className="text-[11px] text-[#626A73] truncate">{item.event_name}</p>}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
-    </section>
+
+      {lightboxItem && (
+        <div
+          className="fixed inset-0 z-[2000] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightboxItem(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">{lightboxItem.title}</h4>
+                <p className="text-xs text-slate-500">{lightboxItem.category}{lightboxItem.event_name ? ` • ${lightboxItem.event_name}` : ''}</p>
+              </div>
+              <button type="button" onClick={() => setLightboxItem(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-4 h-4 text-slate-700" />
+              </button>
+            </div>
+            <div className="bg-slate-950 flex items-center justify-center max-h-[75vh] overflow-hidden">
+              <ResponsiveCmsImage
+                src={lightboxItem.media_url}
+                media={lightboxItem.media}
+                alt={lightboxItem.title}
+                className="max-h-[72vh] w-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </SectionShell>
   );
 };
 

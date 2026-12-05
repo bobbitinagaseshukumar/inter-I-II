@@ -164,16 +164,18 @@ const FEATURE_ICONS = [Users, FlaskConical, Target, HeartHandshake];
 
 export const StudentFeaturesSection = ({ section }) => {
   const cfg = section?.section_config || {};
-  const limit = Math.max(1, Number(section?.max_items) || 4);
-  const cards =
+  const layout = section?.layout_style || 'split';
+  const limit = Math.max(1, Number(section?.max_items) || 8);
+  const rawCards =
     Array.isArray(cfg.cards) && cfg.cards.length > 0
-      ? cfg.cards
+      ? cfg.cards.filter((c) => c.isVisible !== false)
       : [
           { title: 'Experienced Faculty', description: 'Dedicated lecturers with board and competitive mentorship expertise.', linkUrl: '/faculty' },
           { title: 'Practical Laboratories', description: 'Hands-on Physics, Chemistry, and Biology research laboratories.', linkUrl: '#facilities' },
           { title: 'Integrated Exam Prep', description: 'In-house coaching for IIT-JEE, NEET-UG, and CA Foundation.', linkUrl: '#programs' },
           { title: 'Personal Mentorship', description: '1:20 teacher-to-student mentorship with regular parent updates.', linkUrl: '/login' },
         ];
+  const cards = rawCards.slice(0, limit);
 
   return (
     <section
@@ -185,8 +187,8 @@ export const StudentFeaturesSection = ({ section }) => {
       }}
     >
       <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          <div className="lg:col-span-5 space-y-5">
+        <div className={layout === 'split' ? 'grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start' : 'space-y-10'}>
+          <div className={layout === 'split' ? 'lg:col-span-5 space-y-5' : 'text-center max-w-2xl mx-auto space-y-3'}>
             <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
               {cfg.eyebrow || 'Why Choose Us'}
             </span>
@@ -196,23 +198,36 @@ export const StudentFeaturesSection = ({ section }) => {
             <p className="text-sm leading-relaxed" style={{ color: 'var(--cms-body-color, #626A73)' }}>
               {section?.subheading || 'Disciplined academic environment, laboratory infrastructure, and personalized mentorship.'}
             </p>
-            <Link to={cfg.ctaUrl || '/admissions/apply'} className="inline-block pt-1">
-              <Button size="md" style={{ backgroundColor: 'var(--cms-btn-bg, #2563EB)', color: 'var(--cms-btn-text, #FFFFFF)', borderRadius: 'var(--cms-btn-radius, 8px)' }} className="text-xs font-medium px-5 py-2.5">
-                {cfg.ctaLabel || 'Schedule an Admissions Interview'}
-              </Button>
-            </Link>
+            {cfg.ctaLabel !== '' && (
+              <Link to={cfg.ctaUrl || '/admissions/apply'} className="inline-block pt-1">
+                <Button size="md" style={{ backgroundColor: 'var(--cms-btn-bg, #2563EB)', color: 'var(--cms-btn-text, #FFFFFF)', borderRadius: 'var(--cms-btn-radius, 8px)' }} className="text-xs font-medium px-5 py-2.5">
+                  {cfg.ctaLabel || 'Schedule an Admissions Interview'}
+                </Button>
+              </Link>
+            )}
           </div>
 
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {cards.slice(0, limit).map((card, idx) => {
+          <div className={layout === 'split' ? 'lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5'}>
+            {cards.map((card, idx) => {
               const Icon = FEATURE_ICONS[idx % FEATURE_ICONS.length];
               return (
-                <div key={idx} className="p-6 bg-white border border-[#E8EAED] shadow-xs" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
-                  <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3" style={{ backgroundColor: 'rgba(37,99,235,0.1)', color: 'var(--cms-accent, #2563EB)' }}>
-                    <Icon className="w-4 h-4" />
+                <div key={idx} className="p-6 bg-white border border-[#E8EAED] shadow-xs flex flex-col justify-between" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
+                  <div>
+                    {card.imageUrl ? (
+                      <ResponsiveCmsImage src={card.imageUrl} media={card.imageMedia} alt={card.title} className="w-full h-32 object-cover rounded-lg mb-3" />
+                    ) : (
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3" style={{ backgroundColor: 'rgba(37,99,235,0.1)', color: 'var(--cms-accent, #2563EB)' }}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                    )}
+                    <h3 className="text-sm font-bold text-[#171717]">{card.title}</h3>
+                    <p className="text-xs text-[#626A73] mt-1.5 leading-relaxed">{card.description}</p>
                   </div>
-                  <h3 className="text-sm font-bold text-[#171717]">{card.title}</h3>
-                  <p className="text-xs text-[#626A73] mt-1.5 leading-relaxed">{card.description}</p>
+                  {card.linkUrl && (
+                    <Link to={card.linkUrl} className="inline-flex items-center gap-1 mt-3 text-xs font-semibold hover:underline" style={{ color: 'var(--cms-link-color, #2563EB)' }}>
+                      Learn more <ArrowRight className="w-3 h-3" />
+                    </Link>
+                  )}
                 </div>
               );
             })}

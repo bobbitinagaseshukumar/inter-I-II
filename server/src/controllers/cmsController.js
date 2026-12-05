@@ -645,4 +645,113 @@ export class CmsController {
       next(err);
     }
   }
+
+  // === EXPANDED HOMEPAGE SECTION BUILDER, SOURCES, FAQS, NEWSLETTER ===
+  static async listHomepageSectionTypes(req, res, next) {
+    try {
+      const data = await CmsService.listHomepageSectionTypes();
+      return ApiResponse.success(res, data, 'Homepage section types loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listSectionRevisions(req, res, next) {
+    try {
+      const data = await CmsService.listSectionRevisions(req.params.sectionKey);
+      return ApiResponse.success(res, data, 'Section revisions loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async restoreSectionRevision(req, res, next) {
+    try {
+      const data = await CmsService.restoreSectionRevision(req.params.sectionKey, req.params.revisionId, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Section revision restored in draft');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getAdminSourceOptions(req, res, next) {
+    try {
+      const data = await CmsService.getAdminSourceOptions();
+      return ApiResponse.success(res, data, 'Homepage source module options loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listAdminFaqs(req, res, next) {
+    try {
+      const data = await CmsService.listAdminFaqs();
+      return ApiResponse.success(res, data, 'FAQs loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async upsertFaq(req, res, next) {
+    try {
+      const data = await CmsService.upsertFaq(req.body, req.user, req.ip);
+      return ApiResponse.success(res, data, 'FAQ saved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async deleteFaq(req, res, next) {
+    try {
+      const data = await CmsService.deleteFaq(req.params.id, req.user, req.ip);
+      return ApiResponse.success(res, data, 'FAQ deleted');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async subscribeNewsletter(req, res, next) {
+    try {
+      const data = await CmsService.subscribeNewsletter(req.body || {}, req.ip);
+      return ApiResponse.created(res, data, data.message || 'Subscribed cleanly');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async unsubscribeNewsletter(req, res, next) {
+    try {
+      const data = await CmsService.unsubscribeNewsletter(req.body || {});
+      return ApiResponse.success(res, data, 'Unsubscribed cleanly');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listNewsletterSubscribers(req, res, next) {
+    try {
+      const data = await CmsService.listNewsletterSubscribers();
+      return ApiResponse.success(res, data, 'Newsletter subscribers loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async deleteNewsletterSubscriber(req, res, next) {
+    try {
+      const data = await CmsService.deleteNewsletterSubscriber(req.params.id, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Subscriber deleted');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async moderateReviewStatus(req, res, next) {
+    try {
+      const data = await CmsService.moderateReviewStatus(req.params.id, req.body?.status, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Review moderation status updated');
+    } catch (err) {
+      next(err);
+    }
+  }
 }

@@ -32,8 +32,10 @@ router.get('/gallery/:slug', CmsController.getPublicGalleryAlbum);
 router.get('/documents', CmsController.listPublicDocuments);
 router.post('/documents/:slug/download', CmsController.recordDocumentDownload);
 
-// Public Contact / Enquiry Submission (rate limited + validated)
+// Public Contact / Enquiry & Newsletter Subscription (rate limited + validated)
 router.post('/contact', contactEnquiryLimiter, validateRequest(publicContactEnquirySchema), CmsController.submitContactEnquiry);
+router.post('/newsletter/subscribe', contactEnquiryLimiter, CmsController.subscribeNewsletter);
+router.post('/newsletter/unsubscribe', contactEnquiryLimiter, CmsController.unsubscribeNewsletter);
 
 // SEO Metadata, Crawler HTML, Sitemap, Robots & Redirect Resolver
 router.get('/seo-meta', SeoController.getPublicSeoMeta);

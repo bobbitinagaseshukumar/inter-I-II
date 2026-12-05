@@ -18,20 +18,34 @@ import HomepageDraftToolbar from './HomepageDraftToolbar';
 
 const SECTION_ROUTES = {
   hero: '/admin/website/homepage/hero',
+  principal_message: '/admin/website/homepage/principal-message',
+  chairman_message: '/admin/website/homepage/chairman-message',
+  vision_mission: '/admin/website/homepage/vision-mission',
   about: '/admin/website/homepage/introduction',
   stats: '/admin/website/homepage/statistics',
   branches: '/admin/website/homepage/programs',
+  faculty_highlights: '/admin/website/homepage/faculty-spotlight',
   student_features: '/admin/website/homepage/student-features',
   facilities: '/admin/website/homepage/facilities',
+  gallery: '/admin/website/homepage/gallery',
+  events: '/admin/website/homepage/events',
+  calendar: '/admin/website/homepage/calendar',
+  quick_resources: '/admin/website/homepage/resources',
   campus_life: '/admin/website/homepage/campus-life',
+  portal_quick_links: '/admin/website/homepage/portal-links',
+  faq: '/admin/website/homepage/faq',
   news: '/admin/website/homepage/news-placement',
   achievements: '/admin/website/homepage/achievements',
+  reviews: '/admin/website/homepage/testimonials',
+  admission_info: '/admin/website/homepage/admission-info',
   admissions_cta: '/admin/website/homepage/admission-cta',
+  newsletter: '/admin/website/homepage/newsletter',
   contact_cta: '/admin/website/homepage/campus-visit',
 };
 
 export const HomepageSectionManagerPage = () => {
   const [draftState, setDraftState] = useState(null);
+  const [sectionTypes, setSectionTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null);
   const [search, setSearch] = useState('');
@@ -52,8 +66,12 @@ export const HomepageSectionManagerPage = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get('/cms/homepage/draft');
+      const [res, typesRes] = await Promise.all([
+        apiClient.get('/cms/homepage/draft'),
+        apiClient.get('/cms/homepage/section-types').catch(() => ({ data: [] })),
+      ]);
       setDraftState(res?.data || null);
+      if (Array.isArray(typesRes?.data)) setSectionTypes(typesRes.data);
     } catch (err) {
       setNotice({ type: 'error', message: err?.message || 'Unable to load section manager' });
     } finally {
@@ -305,11 +323,25 @@ export const HomepageSectionManagerPage = () => {
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Section Template Type</label>
                 <select value={newSection.section_type} onChange={(e) => setNewSection({ ...newSection, section_type: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
-                  <option value="custom">Custom Content Block</option>
-                  <option value="stats">Statistics Strip</option>
-                  <option value="student_features">Features Grid</option>
-                  <option value="facilities">Facilities Cards</option>
-                  <option value="admissions_cta">Call-To-Action Banner</option>
+                  {sectionTypes.length > 0 ? (
+                    sectionTypes.map((st) => (
+                      <option key={st.type} value={st.type}>
+                        {st.label} ({st.category})
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="custom">Custom Content Block Builder</option>
+                      <option value="principal_message">Principal&apos;s Welcome Message</option>
+                      <option value="chairman_message">Chairman&apos;s Message</option>
+                      <option value="vision_mission">Vision, Mission & Core Values</option>
+                      <option value="stats">Statistics Strip</option>
+                      <option value="student_features">Features Grid</option>
+                      <option value="facilities">Facilities Cards</option>
+                      <option value="faq">FAQ Section</option>
+                      <option value="admissions_cta">Call-To-Action Banner</option>
+                    </>
+                  )}
                 </select>
               </div>
               <div>

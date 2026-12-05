@@ -1006,15 +1006,28 @@ export const AppRouter = () => {
             <Route path="/admin/website/homepage/overview" element={<HomepageOverviewPage />} />
             <Route path="/admin/website/homepage/sections" element={<HomepageSectionManagerPage />} />
             <Route path="/admin/website/homepage/hero" element={<HomepageSectionEditorPage sectionKey="hero" />} />
+            <Route path="/admin/website/homepage/principal-message" element={<HomepageSectionEditorPage sectionKey="principal_message" />} />
+            <Route path="/admin/website/homepage/chairman-message" element={<HomepageSectionEditorPage sectionKey="chairman_message" />} />
+            <Route path="/admin/website/homepage/vision-mission" element={<HomepageSectionEditorPage sectionKey="vision_mission" />} />
             <Route path="/admin/website/homepage/introduction" element={<HomepageSectionEditorPage sectionKey="about" />} />
             <Route path="/admin/website/homepage/statistics" element={<HomepageSectionEditorPage sectionKey="stats" />} />
             <Route path="/admin/website/homepage/programs" element={<HomepageSectionEditorPage sectionKey="branches" />} />
+            <Route path="/admin/website/homepage/faculty-spotlight" element={<HomepageSectionEditorPage sectionKey="faculty_highlights" />} />
             <Route path="/admin/website/homepage/student-features" element={<HomepageSectionEditorPage sectionKey="student_features" />} />
             <Route path="/admin/website/homepage/facilities" element={<HomepageSectionEditorPage sectionKey="facilities" />} />
+            <Route path="/admin/website/homepage/gallery" element={<HomepageSectionEditorPage sectionKey="gallery" />} />
+            <Route path="/admin/website/homepage/events" element={<HomepageSectionEditorPage sectionKey="events" />} />
+            <Route path="/admin/website/homepage/calendar" element={<HomepageSectionEditorPage sectionKey="calendar" />} />
+            <Route path="/admin/website/homepage/resources" element={<HomepageSectionEditorPage sectionKey="quick_resources" />} />
             <Route path="/admin/website/homepage/campus-life" element={<HomepageSectionEditorPage sectionKey="campus_life" />} />
+            <Route path="/admin/website/homepage/portal-links" element={<HomepageSectionEditorPage sectionKey="portal_quick_links" />} />
+            <Route path="/admin/website/homepage/faq" element={<HomepageSectionEditorPage sectionKey="faq" />} />
             <Route path="/admin/website/homepage/news-placement" element={<HomepageSectionEditorPage sectionKey="news" />} />
             <Route path="/admin/website/homepage/achievements" element={<HomepageSectionEditorPage sectionKey="achievements" />} />
+            <Route path="/admin/website/homepage/testimonials" element={<HomepageSectionEditorPage sectionKey="reviews" />} />
+            <Route path="/admin/website/homepage/admission-info" element={<HomepageSectionEditorPage sectionKey="admission_info" />} />
             <Route path="/admin/website/homepage/admission-cta" element={<HomepageSectionEditorPage sectionKey="admissions_cta" />} />
+            <Route path="/admin/website/homepage/newsletter" element={<HomepageSectionEditorPage sectionKey="newsletter" />} />
             <Route path="/admin/website/homepage/campus-visit" element={<HomepageSectionEditorPage sectionKey="contact_cta" />} />
             <Route path="/admin/website/homepage/contact" element={<HomepageSectionEditorPage sectionKey="contact_info" />} />
             <Route path="/admin/website/homepage/section/:sectionKey" element={<HomepageSectionEditorPage />} />

@@ -2,6 +2,7 @@ import { db, withTransaction } from '../database/index.js';
 import { ApiError } from '../utils/apiError.js';
 import { sanitizeRichHtml, sanitizePlainText, sanitizeSafeUrl, sanitizeBuilderSections } from '../utils/htmlSanitizer.js';
 import { cache } from '../utils/cache.js';
+import { HomepageExpansionService, HOMEPAGE_SECTION_TYPES_REGISTRY } from './homepageExpansion.service.js';
 
 function invalidatePublicCaches() {
   try {
@@ -153,7 +154,7 @@ export class CmsService {
   static async getPublicBootstrap() {
     await this.promoteDueScheduledHomepage();
     return cache.wrap('public:cms:bootstrap', 30_000, async () => {
-      const [settingsRes, navRes, sectionsRes, heroRes, announcementRes, footerPagesRes, facultyRows, reviewsRes, albumsRes, branchesRows] = await Promise.all([
+      const [settingsRes, navRes, sectionsRes, heroRes, announcementRes, footerPagesRes, facultyRows, reviewsRes, albumsRes, branchesRows, expandedData] = await Promise.all([
         db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`),
         db.query(`
           SELECT id, menu_location, parent_id, label, url, page_slug, description, target, destination_type, badge_text, display_order, is_cta
@@ -205,6 +206,15 @@ export class CmsService {
           LIMIT 8
         `).catch(() => ({ rows: [] })),
         this.listPublicBranches().catch(() => []),
+        HomepageExpansionService.getExpandedPublicBootstrapData().catch(() => ({
+          publicEvents: [],
+          academicCalendar: [],
+          publicDocuments: [],
+          admissionCampaigns: [],
+          faqs: [],
+          librarySummary: { total_titles: 0, total_volumes: 0 },
+          newsletterConfigured: false,
+        })),
       ]);
 
       const s = settingsRes.rows[0] || {};
@@ -223,6 +233,7 @@ export class CmsService {
         reviews: reviewsRes.rows,
         galleryAlbums: albumsRes.rows,
         branches: branchesRows,
+        ...expandedData,
       };
     });
   }
@@ -1037,7 +1048,12 @@ export class CmsService {
 
     const maxRes = await db.query(`SELECT COALESCE(MAX(display_order), 0) AS m FROM homepage_section_settings`);
     const nextOrder = payload.display_order || Number(maxRes.rows[0].m) + 1;
-    const cleanConfig = sanitizeBuilderSections([payload.section_config || {}])[0] || {};
+    const rawConfig = payload.section_config || {};
+    if (Array.isArray(rawConfig.blocks)) {
+      rawConfig.blocks = HomepageExpansionService.validateCustomBlocks(rawConfig.blocks);
+    }
+    await HomepageExpansionService.validateMediaReferencesInConfig(db, rawConfig);
+    const cleanConfig = sanitizeBuilderSections([rawConfig])[0] || {};
     const cleanStyle = sanitizeBuilderSections([payload.style_config || {}])[0] || {};
     const saveAsDraft = payload.save_as_draft !== false;
 
@@ -1063,6 +1079,8 @@ export class CmsService {
         user.name || user.email,
       ]
     );
+
+    await HomepageExpansionService.syncNormalizedSectionRecords(db, res.rows[0], null, user, 'Section created');
 
     if (saveAsDraft) {
       await db.query(`UPDATE college_settings SET homepage_draft_status = 'DRAFT' WHERE id = (SELECT id FROM college_settings ORDER BY id ASC LIMIT 1)`);
@@ -1154,10 +1172,15 @@ export class CmsService {
       }
     }
 
-    const cleanConfig =
-      payload.section_config !== undefined && payload.section_config !== null
-        ? sanitizeBuilderSections([payload.section_config])[0]
-        : undefined;
+    let cleanConfig;
+    if (payload.section_config !== undefined && payload.section_config !== null) {
+      const candidate = { ...payload.section_config };
+      if (Array.isArray(candidate.blocks)) {
+        candidate.blocks = HomepageExpansionService.validateCustomBlocks(candidate.blocks);
+      }
+      await HomepageExpansionService.validateMediaReferencesInConfig(db, candidate);
+      cleanConfig = sanitizeBuilderSections([candidate])[0];
+    }
     const cleanStyle =
       payload.style_config !== undefined && payload.style_config !== null
         ? sanitizeBuilderSections([payload.style_config])[0]
@@ -1197,6 +1220,7 @@ export class CmsService {
         summary: payload.change_note || `Saved draft edits for section "${sectionKey}"`,
         user,
       });
+      await HomepageExpansionService.syncNormalizedSectionRecords(db, this.mergeSectionDraft(res.rows[0]), this.mergeSectionDraft(current), user, payload.change_note);
       await logCmsActivity(db, user, { entityType: 'homepage', entityId: sectionKey, action: 'save_section_draft', summary: `Saved draft changes for "${sectionKey}"`, ip });
       return this.mergeSectionDraft(res.rows[0]);
     }
@@ -1244,6 +1268,7 @@ export class CmsService {
       summary: payload.change_note || `Published live updates to section "${sectionKey}"`,
       user,
     });
+    await HomepageExpansionService.syncNormalizedSectionRecords(db, res.rows[0], current, user, payload.change_note);
     await logCmsActivity(db, user, { entityType: 'homepage', entityId: sectionKey, action: 'update_section', summary: `Updated homepage section "${sectionKey}"`, ip });
     invalidatePublicCaches();
     return res.rows[0];
@@ -2353,5 +2378,67 @@ export class CmsService {
   static async listActivityLogs(limit = 50) {
     const res = await db.query(`SELECT * FROM website_activity_logs ORDER BY created_at DESC LIMIT $1`, [Math.min(200, parseInt(limit, 10) || 50)]);
     return res.rows;
+  }
+
+  // === EXPANDED HOMEPAGE SECTION BUILDER, SOURCES, FAQS, NEWSLETTER & REVIEWS ===
+  static async listHomepageSectionTypes() {
+    return HOMEPAGE_SECTION_TYPES_REGISTRY;
+  }
+
+  static async listSectionRevisions(sectionKey) {
+    return HomepageExpansionService.listSectionRevisions(sectionKey);
+  }
+
+  static async restoreSectionRevision(sectionKey, revisionId, user, ip) {
+    const restored = await HomepageExpansionService.restoreSectionRevision(sectionKey, revisionId, user);
+    await logCmsActivity(db, user, { entityType: 'homepage', entityId: sectionKey, action: 'restore_section_revision', summary: `Restored revision ${revisionId} for section "${sectionKey}"`, ip });
+    return restored;
+  }
+
+  static async getAdminSourceOptions() {
+    return HomepageExpansionService.getAdminSourceOptions();
+  }
+
+  static async listAdminFaqs() {
+    return HomepageExpansionService.listAdminFaqs();
+  }
+
+  static async upsertFaq(payload, user, ip) {
+    const saved = await HomepageExpansionService.upsertFaq(payload, user);
+    await logCmsActivity(db, user, { entityType: 'faq', entityId: saved.id, action: 'upsert_faq', summary: `Saved FAQ "${saved.question.slice(0, 60)}"`, ip });
+    invalidatePublicCaches();
+    return saved;
+  }
+
+  static async deleteFaq(id, user, ip) {
+    const res = await HomepageExpansionService.deleteFaq(id);
+    await logCmsActivity(db, user, { entityType: 'faq', entityId: id, action: 'delete_faq', summary: `Deleted FAQ ${id}`, ip });
+    invalidatePublicCaches();
+    return res;
+  }
+
+  static async subscribeNewsletter(payload, ip) {
+    return HomepageExpansionService.subscribeNewsletter(payload, ip);
+  }
+
+  static async unsubscribeNewsletter(payload) {
+    return HomepageExpansionService.unsubscribeNewsletter(payload);
+  }
+
+  static async listNewsletterSubscribers() {
+    return HomepageExpansionService.listNewsletterSubscribers();
+  }
+
+  static async deleteNewsletterSubscriber(id, user, ip) {
+    const res = await HomepageExpansionService.deleteNewsletterSubscriber(id);
+    await logCmsActivity(db, user, { entityType: 'newsletter', entityId: id, action: 'delete_subscriber', summary: `Removed newsletter subscriber ${id}`, ip });
+    return res;
+  }
+
+  static async moderateReviewStatus(id, status, user, ip) {
+    const res = await HomepageExpansionService.moderateReviewStatus(id, status, user);
+    await logCmsActivity(db, user, { entityType: 'review', entityId: id, action: `review_${status}`, summary: `Moderated review ${id} -> ${status}`, ip });
+    invalidatePublicCaches();
+    return res;
   }
 }

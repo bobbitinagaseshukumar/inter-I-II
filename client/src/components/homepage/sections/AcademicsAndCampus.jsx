@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, Check } from 'lucide-react';
+import { ArrowRight, BookOpen, Calendar, Check, X } from 'lucide-react';
 import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
+import SectionShell from './SectionShell';
 
 const FALLBACK_PROGRAMS = [
   {
@@ -49,25 +50,25 @@ const FACILITY_IMAGE_POOL = [
 
 export const AcademicProgramsSection = ({ section, bootstrap, bundle }) => {
   const cfg = section?.section_config || {};
+  const layout = section?.layout_style || 'grid';
   const limit = Math.max(1, Number(section?.max_items) || 6);
   const customCards = Array.isArray(cfg.customPrograms) && cfg.customPrograms.length > 0 ? cfg.customPrograms : null;
-  const dbBranches =
+  let dbBranches =
     Array.isArray(bootstrap?.branches) && bootstrap.branches.length > 0
       ? bootstrap.branches
       : bundle?.branches || [];
 
+  if (Array.isArray(cfg.selectedBranchIds) && cfg.selectedBranchIds.length > 0 && dbBranches.length > 0) {
+    const order = new Map(cfg.selectedBranchIds.map((id, i) => [String(id), i]));
+    dbBranches = dbBranches
+      .filter((b) => order.has(String(b.id)))
+      .sort((a, b) => order.get(String(a.id)) - order.get(String(b.id)));
+  }
+
   const programs = (customCards || (dbBranches.length > 0 ? dbBranches : FALLBACK_PROGRAMS)).slice(0, limit);
 
   return (
-    <section
-      id="programs"
-      className="scroll-mt-20 py-20 border-b"
-      style={{
-        backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-page-bg, #FFFFFF)',
-        borderColor: 'var(--cms-border-color, #E8EAED)',
-      }}
-    >
-      <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
+    <SectionShell section={section} id="programs" defaultBg="var(--cms-page-bg, #FFFFFF)">
         <div className="text-center max-w-2xl mx-auto mb-14">
           <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
             {cfg.eyebrow || 'Our Academic Programs'}
@@ -80,7 +81,7 @@ export const AcademicProgramsSection = ({ section, bootstrap, bundle }) => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className={layout === 'carousel' ? 'flex gap-6 overflow-x-auto pb-3 snap-x' : layout === 'two_column' ? 'grid grid-cols-1 md:grid-cols-2 gap-8' : 'grid grid-cols-1 md:grid-cols-3 gap-8'}>
           {programs.map((br, idx) => {
             const preset = FALLBACK_PROGRAMS.find(
               (p) =>
@@ -154,26 +155,26 @@ export const AcademicProgramsSection = ({ section, bootstrap, bundle }) => {
             );
           })}
         </div>
-      </div>
-    </section>
+    </SectionShell>
   );
 };
 
 export const FeaturedFacultySection = ({ section, bootstrap }) => {
   const cfg = section?.section_config || {};
+  const layout = section?.layout_style || 'grid';
   const limit = Math.max(1, Number(section?.max_items) || 6);
-  const faculty = (bootstrap?.featuredFaculty || []).slice(0, limit);
+  let faculty = bootstrap?.featuredFaculty || [];
+  if (Array.isArray(cfg.selectedFacultyIds) && cfg.selectedFacultyIds.length > 0 && faculty.length > 0) {
+    const order = new Map(cfg.selectedFacultyIds.map((id, i) => [String(id), i]));
+    faculty = faculty
+      .filter((f) => order.has(String(f.id)))
+      .sort((a, b) => order.get(String(a.id)) - order.get(String(b.id)));
+  }
+  faculty = faculty.slice(0, limit);
   if (faculty.length === 0) return null;
 
   return (
-    <section
-      className="py-20 border-b"
-      style={{
-        backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-section-bg, #F7F8FA)',
-        borderColor: 'var(--cms-border-color, #E8EAED)',
-      }}
-    >
-      <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
+    <SectionShell section={section} id="faculty" defaultBg="var(--cms-section-bg, #F7F8FA)">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-3">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
@@ -191,12 +192,12 @@ export const FeaturedFacultySection = ({ section, bootstrap }) => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className={layout === 'carousel' ? 'flex gap-5 overflow-x-auto pb-3 snap-x' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5'}>
           {faculty.map((f) => (
             <Link
               key={f.id}
               to={f.public_slug ? `/faculty/${f.public_slug}` : '/faculty'}
-              className="p-5 bg-white border border-[#E8EAED] hover:border-[#2563EB]/40 shadow-2xs transition-all flex items-start gap-4"
+              className={`p-5 bg-white border border-[#E8EAED] hover:border-[#2563EB]/40 shadow-2xs transition-all flex items-start gap-4 ${layout === 'carousel' ? 'min-w-[290px] snap-start' : ''}`}
               style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}
             >
               <div className="w-12 h-12 rounded-xl bg-blue-50 font-bold flex items-center justify-center shrink-0 overflow-hidden" style={{ color: 'var(--cms-accent, #2563EB)' }}>
@@ -220,15 +221,15 @@ export const FeaturedFacultySection = ({ section, bootstrap }) => {
             </Link>
           ))}
         </div>
-      </div>
-    </section>
+    </SectionShell>
   );
 };
 
-export const FacilitiesSection = ({ section, liveSettings }) => {
+export const FacilitiesSection = ({ section, liveSettings, bootstrap }) => {
   const [filter, setFilter] = useState('all');
+  const [activeFacility, setActiveFacility] = useState(null);
   const cfg = section?.section_config || {};
-  const limit = Math.max(1, Number(section?.max_items) || 6);
+  const limit = Math.max(1, Number(section?.max_items) || 8);
   const items =
     Array.isArray(cfg.items) && cfg.items.length > 0
       ? cfg.items.filter((i) => i.isVisible !== false)
@@ -239,17 +240,10 @@ export const FacilitiesSection = ({ section, liveSettings }) => {
   const filtered = (
     filter === 'all' ? items : items.filter((f) => String(f.category || 'Campus').toLowerCase() === filter)
   ).slice(0, limit);
+  const libSum = bootstrap?.librarySummary;
 
   return (
-    <section
-      id="facilities"
-      className="scroll-mt-20 py-20 border-b"
-      style={{
-        backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-page-bg, #FFFFFF)',
-        borderColor: 'var(--cms-border-color, #E8EAED)',
-      }}
-    >
-      <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
+    <SectionShell section={section} id="facilities" defaultBg="var(--cms-page-bg, #FFFFFF)">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
@@ -261,6 +255,11 @@ export const FacilitiesSection = ({ section, liveSettings }) => {
             <p className="text-sm text-[#626A73] mt-1.5 max-w-xl">
               {section?.subheading || 'Integrated campus equipped with modern laboratories, central library, and athletics.'}
             </p>
+            {cfg.showLibraryCatalogBadge !== false && libSum?.total_titles > 0 && (
+              <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
+                <BookOpen className="w-3.5 h-3.5" /> Central Library: {libSum.total_titles} Titles ({libSum.total_volumes} Volumes)
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
             {categories.map((tab) => (
@@ -301,19 +300,59 @@ export const FacilitiesSection = ({ section, liveSettings }) => {
                   </span>
                   <h3 className="text-sm font-bold text-[#171717]">{facility.title}</h3>
                   <p className="text-xs text-[#626A73] leading-relaxed">{facility.description}</p>
+                  {Array.isArray(facility.features) && facility.features.length > 0 && (
+                    <ul className="space-y-1 pt-1">
+                      {facility.features.slice(0, 3).map((ft, fIdx) => (
+                        <li key={fIdx} className="flex items-center gap-1.5 text-[11px] text-[#626A73]">
+                          <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                          <span>{ft}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </div>
               <div className="p-5 pt-3 border-t border-[#E8EAED] text-[11px] font-medium flex items-center justify-between" style={{ color: 'var(--cms-accent, #2563EB)' }}>
                 <span>{facility.metric || facility.specs || 'Campus Certified'}</span>
-                {facility.linkUrl && (
-                  <Link to={facility.linkUrl} className="hover:underline">Explore →</Link>
-                )}
+                <div className="flex items-center gap-2.5">
+                  {(facility.detailedDescription || (Array.isArray(facility.galleryUrls) && facility.galleryUrls.length > 0)) && (
+                    <button type="button" onClick={() => setActiveFacility(facility)} className="font-semibold hover:underline">
+                      Gallery
+                    </button>
+                  )}
+                  {facility.linkUrl && (
+                    <Link to={facility.linkUrl} className="hover:underline font-semibold">Explore →</Link>
+                  )}
+                </div>
               </div>
             </div>
           ))}
         </div>
-      </div>
-    </section>
+
+        {activeFacility && (
+          <div className="fixed inset-0 z-[2000] bg-black/75 flex items-center justify-center p-4" onClick={() => setActiveFacility(null)}>
+            <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-blue-600">{activeFacility.category}</span>
+                  <h3 className="text-lg font-bold text-slate-900">{activeFacility.title}</h3>
+                </div>
+                <button type="button" onClick={() => setActiveFacility(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">{activeFacility.detailedDescription || activeFacility.description}</p>
+              {Array.isArray(activeFacility.galleryUrls) && activeFacility.galleryUrls.length > 0 && (
+                <div className="grid grid-cols-2 gap-3">
+                  {activeFacility.galleryUrls.map((u, uIdx) => (
+                    <ResponsiveCmsImage key={uIdx} src={u} alt={`${activeFacility.title} ${uIdx + 1}`} className="w-full h-40 object-cover rounded-lg" />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+    </SectionShell>
   );
 };
 

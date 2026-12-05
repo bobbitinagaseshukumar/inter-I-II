@@ -50,12 +50,24 @@ router.post('/pages/:id/revisions/:revisionId/restore', ...requireCmsAdmin, CmsC
 router.delete('/pages/:id', ...requireCmsAdmin, CmsController.deletePage);
 
 // Homepage Sections & Draft/Preview/Publish/Version Control
+router.get('/homepage/section-types', ...requireCmsAdmin, CmsController.listHomepageSectionTypes);
+router.get('/homepage/sources', ...requireCmsAdmin, CmsController.getAdminSourceOptions);
 router.get('/homepage-sections', ...requireCmsAdmin, CmsController.listHomepageSections);
 router.post('/homepage-sections', ...requireChairmanAuthority, validateRequest(cmsHomepageSectionCreateSchema), CmsController.createHomepageSection);
 router.patch('/homepage-sections/reorder', ...requireCmsAdmin, validateRequest(cmsHomepageSectionReorderSchema), CmsController.reorderHomepageSections);
 router.post('/homepage-sections/:sectionKey/duplicate', ...requireChairmanAuthority, CmsController.duplicateHomepageSection);
+router.get('/homepage-sections/:sectionKey/revisions', ...requireCmsAdmin, CmsController.listSectionRevisions);
+router.post('/homepage-sections/:sectionKey/revisions/:revisionId/restore', ...requireChairmanAuthority, CmsController.restoreSectionRevision);
 router.patch('/homepage-sections/:sectionKey', ...requireCmsAdmin, validateRequest(cmsHomepageSectionUpdateSchema), CmsController.updateHomepageSection);
 router.delete('/homepage-sections/:sectionKey', ...requireChairmanAuthority, CmsController.deleteHomepageSection);
+
+// Public FAQs, Reviews Moderation & Newsletter Subscribers (Chairman Protected)
+router.get('/faqs', ...requireCmsAdmin, CmsController.listAdminFaqs);
+router.post('/faqs', ...requireCmsAdmin, CmsController.upsertFaq);
+router.delete('/faqs/:id', ...requireChairmanAuthority, CmsController.deleteFaq);
+router.get('/newsletter/subscribers', ...requireChairmanAuthority, CmsController.listNewsletterSubscribers);
+router.delete('/newsletter/subscribers/:id', ...requireChairmanAuthority, CmsController.deleteNewsletterSubscriber);
+router.patch('/reviews/:id/status', ...requireChairmanAuthority, CmsController.moderateReviewStatus);
 
 router.get('/homepage/draft', ...requireCmsAdmin, CmsController.getHomepageDraft);
 router.get('/homepage/preview', ...requireCmsAdmin, CmsController.getHomepagePreview);
