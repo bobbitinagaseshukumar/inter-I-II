@@ -17,6 +17,11 @@ import {
   cmsDocumentUpdateSchema,
   cmsRedirectSchema,
   cmsEnquiryUpdateSchema,
+  cmsHomepageSectionUpdateSchema,
+  cmsHomepageSectionCreateSchema,
+  cmsHomepageSectionReorderSchema,
+  cmsHomepagePublishSchema,
+  cmsNavigationReorderSchema,
 } from '../validators/cms.schemas.js';
 
 const router = Router();
@@ -24,6 +29,11 @@ const router = Router();
 const requireCmsAdmin = [
   authenticateToken,
   authorizeRole(ROLES.CHAIRMAN, ROLES.SUPER_ADMIN, ROLES.PRINCIPAL),
+];
+
+const requireChairmanAuthority = [
+  authenticateToken,
+  authorizeRole(ROLES.CHAIRMAN, ROLES.SUPER_ADMIN),
 ];
 
 // Dashboard & Activity
@@ -39,15 +49,29 @@ router.patch('/pages/:id/status', ...requireCmsAdmin, validateRequest(cmsPageSta
 router.post('/pages/:id/revisions/:revisionId/restore', ...requireCmsAdmin, CmsController.restorePageRevision);
 router.delete('/pages/:id', ...requireCmsAdmin, CmsController.deletePage);
 
-// Homepage Sections
+// Homepage Sections & Draft/Preview/Publish/Version Control
 router.get('/homepage-sections', ...requireCmsAdmin, CmsController.listHomepageSections);
-router.patch('/homepage-sections/:sectionKey', ...requireCmsAdmin, CmsController.updateHomepageSection);
+router.post('/homepage-sections', ...requireChairmanAuthority, validateRequest(cmsHomepageSectionCreateSchema), CmsController.createHomepageSection);
+router.patch('/homepage-sections/reorder', ...requireCmsAdmin, validateRequest(cmsHomepageSectionReorderSchema), CmsController.reorderHomepageSections);
+router.post('/homepage-sections/:sectionKey/duplicate', ...requireChairmanAuthority, CmsController.duplicateHomepageSection);
+router.patch('/homepage-sections/:sectionKey', ...requireCmsAdmin, validateRequest(cmsHomepageSectionUpdateSchema), CmsController.updateHomepageSection);
+router.delete('/homepage-sections/:sectionKey', ...requireChairmanAuthority, CmsController.deleteHomepageSection);
+
+router.get('/homepage/draft', ...requireCmsAdmin, CmsController.getHomepageDraft);
+router.get('/homepage/preview', ...requireCmsAdmin, CmsController.getHomepagePreview);
+router.post('/homepage/draft', ...requireCmsAdmin, CmsController.saveHomepageDraft);
+router.post('/homepage/publish', ...requireChairmanAuthority, validateRequest(cmsHomepagePublishSchema), CmsController.publishHomepage);
+router.post('/homepage/discard-draft', ...requireChairmanAuthority, CmsController.discardHomepageDraft);
+router.get('/homepage/versions', ...requireCmsAdmin, CmsController.listHomepageVersions);
+router.post('/homepage/versions/:id/restore', ...requireChairmanAuthority, CmsController.restoreHomepageVersion);
+router.get('/homepage/revisions', ...requireCmsAdmin, CmsController.listHomepageRevisions);
 
 // Navigation Menus
 router.get('/navigation', ...requireCmsAdmin, CmsController.listNavigationItems);
 router.post('/navigation', ...requireCmsAdmin, validateRequest(cmsNavigationCreateSchema), CmsController.createNavigationItem);
+router.patch('/navigation/reorder', ...requireCmsAdmin, validateRequest(cmsNavigationReorderSchema), CmsController.reorderNavigationItems);
 router.patch('/navigation/:id', ...requireCmsAdmin, validateRequest(cmsNavigationUpdateSchema), CmsController.updateNavigationItem);
-router.delete('/navigation/:id', ...requireCmsAdmin, CmsController.deleteNavigationItem);
+router.delete('/navigation/:id', ...requireChairmanAuthority, CmsController.deleteNavigationItem);
 
 // Banners
 router.get('/banners', ...requireCmsAdmin, CmsController.listBanners);

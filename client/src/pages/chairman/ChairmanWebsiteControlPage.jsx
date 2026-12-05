@@ -4,8 +4,9 @@ import apiClient from '../../api/client';
 import { useSettings } from '../../context/SettingsContext';
 import { ChairmanHeader, ToastBanner, FilePickerButton } from './ChairmanShared';
 import { LoginPortalDesignTab } from '../superadmin/tabs/LoginPortalDesignTab';
+import HomepageCmsStudio from './cms/HomepageCmsStudio';
 
-export const ChairmanWebsiteControlPage = ({ mode = 'homepage' }) => {
+const ChairmanWebsiteControlInner = ({ mode = 'homepage' }) => {
   const { refreshSettings } = useSettings();
   const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -383,5 +384,8 @@ export const ChairmanWebsiteControlPage = ({ mode = 'homepage' }) => {
     </div>
   );
 };
+
+export const ChairmanWebsiteControlPage = ({ mode = 'homepage', ...rest }) =>
+  mode === 'homepage' ? <HomepageCmsStudio /> : <ChairmanWebsiteControlInner mode={mode} {...rest} />;
 
 export default ChairmanWebsiteControlPage;

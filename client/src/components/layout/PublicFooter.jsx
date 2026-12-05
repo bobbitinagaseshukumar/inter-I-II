@@ -40,26 +40,37 @@ export const PublicFooter = () => {
   const officeHours = s.officeHours || ctxSettings?.office_hours || 'Mon – Sat: 8:30 AM – 5:30 PM IST';
   const footerText = s.footerText || ctxSettings?.footer_text || 'All institutional rights reserved.';
   const socialLinks = s.socialLinks || ctxSettings?.social_links || {};
-  const columns = Array.isArray(s.footerColumns) && s.footerColumns.length ? s.footerColumns.slice(0, 2) : DEFAULT_FOOTER_COLUMNS;
+  const footCfg = s.footerConfig || {};
+  const columns = (Array.isArray(s.footerColumns) && s.footerColumns.length ? s.footerColumns : DEFAULT_FOOTER_COLUMNS)
+    .filter((_, idx) => (idx === 0 ? footCfg.showColumn1 !== false : idx === 1 ? footCfg.showColumn2 !== false : true))
+    .slice(0, 3);
+  const footerBg = footCfg.footerBg || '#FFFFFF';
+  const footerTextColor = footCfg.footerTextColor || '#171717';
+  const footerLogoUrl = footCfg.footerLogoUrl || s.logoUrl || ctxSettings?.logo_url || '';
 
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   return (
-    <footer className="bg-white text-[#171717] border-t border-[#E8EAED]">
+    <footer className="border-t border-[#E8EAED]" style={{ backgroundColor: footerBg, color: footerTextColor }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+          {footCfg.showBrandColumn !== false && (
           <div className="space-y-4">
             <div className="flex items-center space-x-2.5">
-              <div className="w-9 h-9 rounded-lg bg-[#2563EB]/10 flex items-center justify-center text-[#2563EB] border border-[#2563EB]/20">
-                <GraduationCap className="w-5 h-5" />
-              </div>
+              {footerLogoUrl ? (
+                <img src={footerLogoUrl} alt={collegeName} className="w-9 h-9 rounded-lg object-cover border border-[#E8EAED]" />
+              ) : (
+                <div className="w-9 h-9 rounded-lg bg-[#2563EB]/10 flex items-center justify-center text-[#2563EB] border border-[#2563EB]/20">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+              )}
               <div>
-                <h3 className="font-bold text-base tracking-tight leading-tight text-[#171717]">{collegeName}</h3>
-                <span className="text-[11px] font-medium text-[#626A73] block">Intermediate Institution</span>
+                <h3 className="font-bold text-base tracking-tight leading-tight">{collegeName}</h3>
+                <span className="text-[11px] font-medium opacity-75 block">Intermediate Institution</span>
               </div>
             </div>
 
-            <p className="text-xs text-[#626A73] leading-relaxed">{accreditation}</p>
+            <p className="text-xs opacity-80 leading-relaxed">{footCfg.footerDescription || accreditation}</p>
 
             <div className="space-y-2 text-xs text-[#626A73]">
               <div className="flex items-center gap-2">
@@ -87,6 +98,7 @@ export const PublicFooter = () => {
               ))}
             </div>
           </div>
+          )}
 
           {columns.map((col, idx) => (
             <div key={col.title || idx}>
@@ -105,6 +117,7 @@ export const PublicFooter = () => {
             </div>
           ))}
 
+          {footCfg.showContactColumn !== false && (
           <div className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#171717] mb-3 pb-1 border-b border-[#E8EAED]">
               Campus Office
@@ -132,6 +145,7 @@ export const PublicFooter = () => {
               </div>
             </div>
           </div>
+          )}
         </div>
       </div>
 

@@ -236,10 +236,127 @@ export class CmsController {
     }
   }
 
+  static async createHomepageSection(req, res, next) {
+    try {
+      const data = await CmsService.createHomepageSection(req.body, req.user, req.ip);
+      return ApiResponse.created(res, data, 'Homepage section created');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async duplicateHomepageSection(req, res, next) {
+    try {
+      const data = await CmsService.duplicateHomepageSection(req.params.sectionKey, req.user, req.ip);
+      return ApiResponse.created(res, data, 'Homepage section duplicated');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async deleteHomepageSection(req, res, next) {
+    try {
+      const data = await CmsService.deleteHomepageSection(req.params.sectionKey, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Homepage section deleted');
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async updateHomepageSection(req, res, next) {
     try {
       const data = await CmsService.updateHomepageSection(req.params.sectionKey, req.body, req.user, req.ip);
       return ApiResponse.success(res, data, 'Homepage section updated');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async reorderHomepageSections(req, res, next) {
+    try {
+      const data = await CmsService.reorderHomepageSections(req.body.ordered_keys, req.user, req.ip, Boolean(req.body.save_as_draft));
+      return ApiResponse.success(res, data, 'Homepage sections reordered');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getHomepageDraft(req, res, next) {
+    try {
+      const data = await CmsService.getHomepageDraft();
+      return ApiResponse.success(res, data, 'Homepage draft configuration loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getHomepagePreview(req, res, next) {
+    try {
+      const data = await CmsService.getHomepagePreview();
+      return ApiResponse.success(res, data, 'Homepage draft preview loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async saveHomepageDraft(req, res, next) {
+    try {
+      const data = await CmsService.saveHomepageDraft(req.body, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Homepage draft saved');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async publishHomepage(req, res, next) {
+    try {
+      const data = await CmsService.publishHomepage(req.body || {}, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Homepage configuration published live');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async discardHomepageDraft(req, res, next) {
+    try {
+      const data = await CmsService.discardHomepageDraft(req.user, req.ip);
+      return ApiResponse.success(res, data, 'Unpublished homepage draft discarded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listHomepageVersions(req, res, next) {
+    try {
+      const data = await CmsService.listHomepageVersions();
+      return ApiResponse.success(res, data, 'Homepage version history loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async restoreHomepageVersion(req, res, next) {
+    try {
+      const data = await CmsService.restoreHomepageVersion(req.params.id, { publishNow: Boolean(req.body?.publishNow) }, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Homepage version restored');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listHomepageRevisions(req, res, next) {
+    try {
+      const data = await CmsService.listHomepageRevisions(req.query.limit);
+      return ApiResponse.success(res, data, 'Homepage content revision history loaded');
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async reorderNavigationItems(req, res, next) {
+    try {
+      const data = await CmsService.reorderNavigationItems(req.body.ordered_ids, req.user, req.ip);
+      return ApiResponse.success(res, data, 'Navigation items reordered');
     } catch (err) {
       next(err);
     }

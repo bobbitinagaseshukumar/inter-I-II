@@ -15,7 +15,17 @@ import { ChairmanHeader, ToastBanner } from '../ChairmanShared';
 export const CmsNavSeoEnquiriesWorkspace = ({ mode = 'navigation' }) => {
   const [notice, setNotice] = useState(null);
   const [navItems, setNavItems] = useState([]);
-  const [navForm, setNavForm] = useState({ label: '', url: '/', menu_location: 'header', display_order: 10, description: '', parent_id: '' });
+  const [navForm, setNavForm] = useState({
+    label: '',
+    url: '/',
+    menu_location: 'header',
+    destination_type: 'internal',
+    target: '_self',
+    is_visible: true,
+    display_order: 10,
+    description: '',
+    parent_id: '',
+  });
 
   const [settings, setSettings] = useState({
     seo_default_title: '',
@@ -76,7 +86,7 @@ export const CmsNavSeoEnquiriesWorkspace = ({ mode = 'navigation' }) => {
     try {
       await apiClient.post('/cms/navigation', { ...navForm, parent_id: navForm.parent_id || null });
       setNotice({ type: 'success', message: 'Navigation item added.' });
-      setNavForm({ label: '', url: '/', menu_location: 'header', display_order: 10, description: '', parent_id: '' });
+      setNavForm({ label: '', url: '/', menu_location: 'header', destination_type: 'internal', target: '_self', is_visible: true, display_order: 10, description: '', parent_id: '' });
       loadData();
     } catch (err) {
       setNotice({ type: 'error', message: err?.response?.data?.message || err?.message || 'Unable to add navigation item' });
@@ -138,11 +148,22 @@ export const CmsNavSeoEnquiriesWorkspace = ({ mode = 'navigation' }) => {
           <form onSubmit={handleCreateNav} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 h-fit">
             <h3 className="text-sm font-bold text-slate-900">Add Navigation Link</h3>
             <input required placeholder="Label *" value={navForm.label} onChange={(e) => setNavForm({ ...navForm, label: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
-            <input required placeholder="URL (e.g. /about) *" value={navForm.url} onChange={(e) => setNavForm({ ...navForm, url: e.target.value })} className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300" />
+            <input required placeholder="Destination URL (e.g. /about or https://...)*" value={navForm.url} onChange={(e) => setNavForm({ ...navForm, url: e.target.value })} className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300" />
+            <div className="grid grid-cols-2 gap-2">
+              <select value={navForm.destination_type} onChange={(e) => setNavForm({ ...navForm, destination_type: e.target.value, target: e.target.value === 'external' ? '_blank' : '_self' })} className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
+                <option value="internal">Internal Route</option>
+                <option value="external">External Website</option>
+                <option value="anchor">Homepage Anchor (#id)</option>
+              </select>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 px-2">
+                <input type="checkbox" checked={navForm.target === '_blank'} onChange={(e) => setNavForm({ ...navForm, target: e.target.checked ? '_blank' : '_self' })} />
+                <span>Open in New Tab</span>
+              </label>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <select value={navForm.parent_id} onChange={(e) => setNavForm({ ...navForm, parent_id: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
                 <option value="">Top-Level Menu</option>
-                {navItems.filter((n) => !n.parent_id).map((n) => <option key={n.id} value={n.id}>Under: {n.label}</option>)}
+                {navItems.filter((n) => !n.parent_id).map((n) => <option key={n.id} value={n.id}>Dropdown under: {n.label}</option>)}
               </select>
               <input type="number" placeholder="Order" value={navForm.display_order} onChange={(e) => setNavForm({ ...navForm, display_order: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300" />
             </div>
@@ -150,15 +171,43 @@ export const CmsNavSeoEnquiriesWorkspace = ({ mode = 'navigation' }) => {
           </form>
 
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
-            {navItems.map((n) => (
-              <div key={n.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
-                <div>
+            {navItems.map((n, idx) => (
+              <div key={n.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
                   <span className="font-bold text-slate-900">{n.parent_id ? '↳ ' : ''}{n.label}</span>
                   <span className="ml-2 font-mono text-slate-500">{n.url}</span>
+                  {n.target === '_blank' && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">new tab</span>}
+                  {!n.is_visible && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">hidden</span>}
                 </div>
-                <button type="button" onClick={async () => { await apiClient.delete(`/cms/navigation/${n.id}`); loadData(); }} className="p-1.5 rounded bg-rose-50 text-rose-700">
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ids = navItems.map((x) => x.id);
+                      if (idx > 0) {
+                        [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]];
+                        await apiClient.patch('/cms/navigation/reorder', { ordered_ids: ids });
+                        loadData();
+                      }
+                    }}
+                    className="px-2 py-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiClient.patch(`/cms/navigation/${n.id}`, { is_visible: !n.is_visible });
+                      loadData();
+                    }}
+                    className="px-2 py-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  >
+                    {n.is_visible ? 'Hide' : 'Show'}
+                  </button>
+                  <button type="button" onClick={async () => { await apiClient.delete(`/cms/navigation/${n.id}`); loadData(); }} className="p-1.5 rounded bg-rose-50 text-rose-700">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

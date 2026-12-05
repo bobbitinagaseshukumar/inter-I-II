@@ -203,6 +203,13 @@ const SecurityOverviewPoliciesPage = lazy(() => import('../pages/admin/security/
 const SecuritySessionsAccessAuditPage = lazy(() => import('../pages/admin/security/SecuritySessionsAccessAuditPage'));
 const SecurityIncidentsVulnsPage = lazy(() => import('../pages/admin/security/SecurityIncidentsVulnsPage'));
 const SecurityBackupRecoveryReportsPage = lazy(() => import('../pages/admin/security/SecurityBackupRecoveryReportsPage'));
+const HomepageOverviewPage = lazy(() => import('../pages/chairman/cms/homepage/HomepageOverviewPage'));
+const HomepageSectionManagerPage = lazy(() => import('../pages/chairman/cms/homepage/HomepageSectionManagerPage'));
+const HomepageSectionEditorPage = lazy(() => import('../pages/chairman/cms/homepage/HomepageSectionEditorPage'));
+const HomepagePreviewPage = lazy(() => import('../pages/chairman/cms/homepage/HomepagePreviewPage'));
+const HomepageVersionsHistoryPage = lazy(() => import('../pages/chairman/cms/homepage/HomepageVersionsHistoryPage'));
+const GlobalAppearanceEditorPage = lazy(() => import('../pages/chairman/cms/homepage/GlobalAppearanceEditorPage'));
+const FooterEditorPage = lazy(() => import('../pages/chairman/cms/homepage/FooterEditorPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -977,12 +984,30 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/publications/news" element={<ChairmanPublicationsCentre mode="news" />} />
             <Route path="/dashboard/chairman/publications/gallery" element={<ChairmanPublicationsCentre mode="gallery" />} />
 
-            {/* 14. Complete Website Content Management System (24+ Dedicated Routes) */}
+            {/* 14. Complete Website Content Management System (Prompt 1 Dedicated Pages + CMS) */}
             <Route path="/admin/website" element={<CmsOverviewPagesBuilderWorkspace mode="dashboard" />} />
             <Route path="/admin/website/pages" element={<CmsOverviewPagesBuilderWorkspace mode="pages" />} />
             <Route path="/admin/website/page-builder" element={<CmsOverviewPagesBuilderWorkspace mode="page-builder" />} />
             <Route path="/admin/website/revisions" element={<CmsOverviewPagesBuilderWorkspace mode="revisions" />} />
-            <Route path="/admin/website/homepage" element={<CmsOverviewPagesBuilderWorkspace mode="homepage" />} />
+            <Route path="/admin/website/homepage" element={<HomepageOverviewPage />} />
+            <Route path="/admin/website/homepage/overview" element={<HomepageOverviewPage />} />
+            <Route path="/admin/website/homepage/sections" element={<HomepageSectionManagerPage />} />
+            <Route path="/admin/website/homepage/hero" element={<HomepageSectionEditorPage sectionKey="hero" />} />
+            <Route path="/admin/website/homepage/introduction" element={<HomepageSectionEditorPage sectionKey="about" />} />
+            <Route path="/admin/website/homepage/statistics" element={<HomepageSectionEditorPage sectionKey="stats" />} />
+            <Route path="/admin/website/homepage/programs" element={<HomepageSectionEditorPage sectionKey="branches" />} />
+            <Route path="/admin/website/homepage/student-features" element={<HomepageSectionEditorPage sectionKey="student_features" />} />
+            <Route path="/admin/website/homepage/facilities" element={<HomepageSectionEditorPage sectionKey="facilities" />} />
+            <Route path="/admin/website/homepage/campus-life" element={<HomepageSectionEditorPage sectionKey="campus_life" />} />
+            <Route path="/admin/website/homepage/news-placement" element={<HomepageSectionEditorPage sectionKey="news" />} />
+            <Route path="/admin/website/homepage/achievements" element={<HomepageSectionEditorPage sectionKey="achievements" />} />
+            <Route path="/admin/website/homepage/admission-cta" element={<HomepageSectionEditorPage sectionKey="admissions_cta" />} />
+            <Route path="/admin/website/homepage/campus-visit" element={<HomepageSectionEditorPage sectionKey="contact_cta" />} />
+            <Route path="/admin/website/homepage/contact" element={<HomepageSectionEditorPage sectionKey="contact_info" />} />
+            <Route path="/admin/website/homepage/section/:sectionKey" element={<HomepageSectionEditorPage />} />
+            <Route path="/admin/website/homepage/preview" element={<HomepagePreviewPage />} />
+            <Route path="/admin/website/homepage/versions" element={<HomepageVersionsHistoryPage mode="versions" />} />
+            <Route path="/admin/website/homepage/history" element={<HomepageVersionsHistoryPage mode="history" />} />
             <Route path="/admin/website/navigation" element={<CmsNavSeoEnquiriesWorkspace mode="navigation" />} />
             <Route path="/admin/website/menus" element={<CmsNavSeoEnquiriesWorkspace mode="menus" />} />
             <Route path="/admin/website/banners" element={<CmsMediaGalleryBranchesWorkspace mode="banners" />} />
@@ -997,21 +1022,21 @@ export const AppRouter = () => {
             <Route path="/admin/website/seo" element={<CmsNavSeoEnquiriesWorkspace mode="seo" />} />
             <Route path="/admin/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
             <Route path="/admin/website/forms" element={<CmsNavSeoEnquiriesWorkspace mode="forms" />} />
-            <Route path="/admin/website/footer" element={<ChairmanWebsiteControlPage mode="footer" />} />
-            <Route path="/admin/website/appearance" element={<ChairmanWebsiteControlPage mode="theme" />} />
+            <Route path="/admin/website/footer" element={<FooterEditorPage />} />
+            <Route path="/admin/website/appearance" element={<GlobalAppearanceEditorPage />} />
             <Route path="/admin/website/analytics" element={<CmsNavSeoEnquiriesWorkspace mode="analytics" />} />
             <Route path="/admin/website/settings" element={<CmsNavSeoEnquiriesWorkspace mode="settings" />} />
             <Route path="/dashboard/chairman/website" element={<CmsOverviewPagesBuilderWorkspace mode="dashboard" />} />
-            <Route path="/dashboard/chairman/website/homepage" element={<ChairmanWebsiteControlPage mode="homepage" />} />
+            <Route path="/dashboard/chairman/website/homepage" element={<HomepageOverviewPage />} />
             <Route path="/dashboard/chairman/website/college-info" element={<ChairmanWebsiteControlPage mode="college-info" />} />
             <Route path="/dashboard/chairman/website/branches" element={<CmsMediaGalleryBranchesWorkspace mode="branches" />} />
             <Route path="/dashboard/chairman/website/media-library" element={<ChairmanWebsiteControlPage mode="media-library" />} />
-            <Route path="/dashboard/chairman/website/footer" element={<ChairmanWebsiteControlPage mode="footer" />} />
+            <Route path="/dashboard/chairman/website/footer" element={<FooterEditorPage />} />
             <Route path="/dashboard/chairman/website/reviews" element={<ChairmanWebsiteControlPage mode="reviews" />} />
             <Route path="/dashboard/chairman/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
 
             {/* 15. Website Design & Customization */}
-            <Route path="/dashboard/chairman/design/theme" element={<ChairmanWebsiteControlPage mode="theme" />} />
+            <Route path="/dashboard/chairman/design/theme" element={<GlobalAppearanceEditorPage />} />
             <Route path="/dashboard/chairman/design/login-portal" element={<ChairmanWebsiteControlPage mode="login-portal" />} />
 
             {/* 16. User Accounts & Permissions */}

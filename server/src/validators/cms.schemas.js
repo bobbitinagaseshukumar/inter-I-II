@@ -34,7 +34,11 @@ const navigationBodySchema = z.object({
   menu_location: z.enum(['header', 'footer', 'utility']).default('header'),
   parent_id: z.string().uuid().optional().nullable(),
   label: z.string().trim().min(1).max(120),
-  url: z.string().trim().min(1).max(255),
+  url: z.string().trim().min(1).max(255).refine(
+    (v) => !/^(?:javascript|vbscript|data):/i.test(v.trim()),
+    'Unsafe destination URL scheme is not allowed'
+  ),
+  destination_type: z.enum(['internal', 'external', 'anchor']).optional().default('internal'),
   page_slug: z.string().max(180).optional().nullable(),
   description: z.string().max(255).optional().nullable(),
   target: z.enum(['_self', '_blank']).default('_self'),
@@ -129,5 +133,59 @@ export const cmsEnquiryUpdateSchema = z.object({
     priority: z.enum(['normal', 'high', 'urgent']).optional(),
     admin_notes: z.string().max(2000).optional().nullable(),
     response_text: z.string().max(4000).optional().nullable(),
+  }),
+});
+
+export const cmsHomepageSectionUpdateSchema = z.object({
+  body: z.object({
+    display_name: z.string().trim().min(2).max(120).optional(),
+    section_type: z.string().trim().min(2).max(60).optional(),
+    is_visible: z.boolean().optional(),
+    display_order: z.coerce.number().int().min(1).max(100).optional(),
+    heading: z.string().max(255).optional().nullable(),
+    subheading: z.string().max(1200).optional().nullable(),
+    max_items: z.coerce.number().int().min(1).max(24).optional(),
+    layout_style: z.string().trim().min(1).max(50).optional(),
+    section_config: z.record(z.any()).optional(),
+    style_config: z.record(z.any()).optional(),
+    save_as_draft: z.boolean().optional(),
+    change_note: z.string().max(400).optional(),
+  }),
+});
+
+export const cmsHomepageSectionCreateSchema = z.object({
+  body: z.object({
+    section_key: z.string().trim().toLowerCase().regex(/^[a-z0-9_-]+$/, 'Section key may only contain lowercase letters, numbers, - and _').min(2).max(80),
+    section_type: z.string().trim().min(2).max(60).default('custom'),
+    display_name: z.string().trim().min(2).max(120),
+    is_visible: z.boolean().default(true),
+    display_order: z.coerce.number().int().min(1).max(100).optional(),
+    heading: z.string().max(255).optional().nullable(),
+    subheading: z.string().max(1200).optional().nullable(),
+    max_items: z.coerce.number().int().min(1).max(24).default(4),
+    layout_style: z.string().trim().min(1).max(50).default('grid'),
+    section_config: z.record(z.any()).optional().default({}),
+    style_config: z.record(z.any()).optional().default({}),
+    save_as_draft: z.boolean().optional().default(true),
+  }),
+});
+
+export const cmsHomepageSectionReorderSchema = z.object({
+  body: z.object({
+    ordered_keys: z.array(z.string().trim().min(1).max(80)).min(1).max(60),
+    save_as_draft: z.boolean().optional().default(false),
+  }),
+});
+
+export const cmsHomepagePublishSchema = z.object({
+  body: z.object({
+    change_note: z.string().max(400).optional(),
+    scheduled_at: z.string().datetime().optional().nullable(),
+  }).optional().default({}),
+});
+
+export const cmsNavigationReorderSchema = z.object({
+  body: z.object({
+    ordered_ids: z.array(z.string().uuid()).min(1).max(100),
   }),
 });

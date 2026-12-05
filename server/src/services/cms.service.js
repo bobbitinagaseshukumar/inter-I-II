@@ -7,6 +7,10 @@ function invalidatePublicCaches() {
   try {
     cache.del('public_homepage_bundle');
     cache.del('public_cms_bootstrap');
+    cache.del('public:homepage:bundle');
+    cache.del('public:cms:bootstrap');
+    cache.invalidatePrefix('public:');
+    cache.invalidatePrefix('settings:');
   } catch {
     // Non-blocking cache invalidation
   }
@@ -28,6 +32,84 @@ async function logCmsActivity(clientOrDb, actor, { entityType, entityId, action,
       ip || null,
     ]
   );
+}
+
+async function recordContentRevision(clientOrDb, { entityType, entityId, previousContent = null, newContent = null, versionNumber = 1, summary = '', user = null }) {
+  await clientOrDb.query(
+    `INSERT INTO website_content_revisions (entity_type, entity_id, previous_content, new_content, version_number, change_summary, changed_by, changed_by_name)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      entityType,
+      String(entityId),
+      previousContent ? JSON.stringify(previousContent) : null,
+      newContent ? JSON.stringify(newContent) : null,
+      Number(versionNumber) || 1,
+      sanitizePlainText(summary || `${entityType} updated`),
+      user?.id || null,
+      user?.name || user?.email || 'Chairman CMS',
+    ]
+  ).catch(() => {});
+}
+
+function formatBootstrapSettings(s = {}) {
+  return {
+    collegeName: s.college_name,
+    shortName: s.short_name || s.college_name,
+    tagline: s.tagline,
+    code: s.code,
+    logoUrl: s.logo_url,
+    faviconUrl: s.favicon_url,
+    address: s.address,
+    phone: s.phone,
+    altPhone: s.alt_phone,
+    email: s.email,
+    admissionPhone: s.admission_phone,
+    admissionEmail: s.admission_email,
+    supportEmail: s.support_email,
+    officeHours: s.office_hours,
+    website: s.website,
+    estdYear: s.estd_year,
+    accreditationText: s.accreditation_text,
+    footerText: s.footer_text,
+    principalName: s.principal_name,
+    principalMessage: s.principal_message,
+    principalPhotoUrl: s.principal_photo_url,
+    chairmanName: s.chairman_name,
+    chairmanMessage: s.chairman_message,
+    chairmanPhotoUrl: s.chairman_photo_url,
+    aboutText: s.about_text,
+    visionText: s.vision_text,
+    missionText: s.mission_text,
+    heroTitle: s.hero_title,
+    heroSubtitle: s.hero_subtitle,
+    heroCtaText: s.hero_cta_text,
+    heroImageUrl: s.hero_image_url,
+    heroVideoUrl: s.hero_video_url,
+    admissionsOpen: s.admissions_open,
+    admissionDeadline: s.admission_deadline,
+    admissionFee: s.admission_fee,
+    showToppersOnHomepage: s.show_toppers_on_homepage !== false,
+    homepageHeroSlides: s.homepage_hero_slides || [],
+    leadershipProfiles: s.leadership_profiles || [],
+    primaryColor: s.appearance_config?.primaryColor || s.primary_color || '#183B56',
+    secondaryColor: s.appearance_config?.secondaryColor || s.secondary_color || '#0F1E33',
+    accentColor: s.appearance_config?.accentColor || s.accent_color || '#2563EB',
+    fontFamily: s.appearance_config?.bodyFont || s.font_family || 'Inter',
+    appearanceConfig: s.appearance_config || {},
+    footerConfig: s.footer_config || {},
+    socialLinks: s.social_links || {},
+    footerColumns: s.footer_columns || [],
+    themeConfig: s.theme_config || {},
+    admissionsBannerConfig: s.admissions_banner_config || {},
+    facilitiesShowcase: s.facilities_showcase || [],
+    quickStats: s.quick_stats || [],
+    campusMapEmbedUrl: s.campus_map_embed_url,
+    seoDefaultTitle: s.seo_default_title,
+    seoDefaultDescription: s.seo_default_description,
+    seoKeywords: s.seo_keywords,
+    ogDefaultImageUrl: s.og_default_image_url,
+    robotsIndexable: s.robots_indexable !== false,
+  };
 }
 
 function buildNavTree(rows) {
@@ -52,110 +134,92 @@ export class CmsService {
   // 1. PUBLIC WEBSITE BOOTSTRAP & DYNAMIC PAGES (ANONYMOUS SAFE, NO DRAFTS)
   // =========================================================================
 
+  static async promoteDueScheduledHomepage() {
+    const dueRes = await db.query(
+      `SELECT id FROM website_homepage_configurations
+       WHERE status = 'SCHEDULED' AND scheduled_at IS NOT NULL AND scheduled_at <= NOW()
+       ORDER BY scheduled_at ASC LIMIT 1`
+    ).catch(() => ({ rows: [] }));
+    if (dueRes.rows.length > 0) {
+      await this.restoreHomepageVersion(dueRes.rows[0].id, { publishNow: true }, { id: null, name: 'Scheduler', role: 'system' }, null).catch(() => {});
+    }
+  }
+
   static async getPublicBootstrap() {
-    const [settingsRes, navRes, sectionsRes, heroRes, announcementRes, footerPagesRes] = await Promise.all([
-      db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`),
-      db.query(`
-        SELECT id, menu_location, parent_id, label, url, page_slug, description, target, badge_text, display_order, is_cta
-        FROM website_navigation_items
-        WHERE is_visible = TRUE
-        ORDER BY display_order ASC, created_at ASC
-      `),
-      db.query(`
-        SELECT section_key, display_name, is_visible, display_order, heading, subheading, max_items, layout_style, section_config
-        FROM homepage_section_settings
-        WHERE is_visible = TRUE
-        ORDER BY display_order ASC
-      `),
-      db.query(`
-        SELECT id, title, subtitle, badge_text, image_url, mobile_image_url, cta_text, cta_url, secondary_cta_text, secondary_cta_url, placement, display_order
-        FROM website_banners
-        WHERE status = 'published' AND is_active = TRUE AND placement = 'hero'
-          AND (starts_at IS NULL OR starts_at <= NOW())
-          AND (ends_at IS NULL OR ends_at >= NOW())
-        ORDER BY display_order ASC, created_at DESC
-      `),
-      db.query(`
-        SELECT id, title, subtitle, badge_text, cta_text, cta_url, display_order
-        FROM website_banners
-        WHERE status = 'published' AND is_active = TRUE AND placement = 'announcement_bar'
-          AND (starts_at IS NULL OR starts_at <= NOW())
-          AND (ends_at IS NULL OR ends_at >= NOW())
-        ORDER BY display_order ASC, created_at DESC
-      `),
-      db.query(`
-        SELECT id, title, slug, page_type
-        FROM website_pages
-        WHERE status = 'PUBLISHED' AND show_in_menu = TRUE AND (publish_at IS NULL OR publish_at <= NOW())
-        ORDER BY title ASC
-      `),
-    ]);
+    await this.promoteDueScheduledHomepage();
+    return cache.wrap('public:cms:bootstrap', 30_000, async () => {
+      const [settingsRes, navRes, sectionsRes, heroRes, announcementRes, footerPagesRes, facultyRows, reviewsRes, albumsRes, branchesRows] = await Promise.all([
+        db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`),
+        db.query(`
+          SELECT id, menu_location, parent_id, label, url, page_slug, description, target, destination_type, badge_text, display_order, is_cta
+          FROM website_navigation_items
+          WHERE is_visible = TRUE
+          ORDER BY display_order ASC, created_at ASC
+        `),
+        db.query(`
+          SELECT id, section_key, COALESCE(section_type, section_key) AS section_type, display_name, is_visible, display_order, heading, subheading, max_items, layout_style, section_config, COALESCE(style_config, '{}'::jsonb) AS style_config, status, updated_at
+          FROM homepage_section_settings
+          WHERE is_visible = TRUE AND COALESCE(status, 'PUBLISHED') = 'PUBLISHED'
+          ORDER BY display_order ASC, section_key ASC
+        `),
+        db.query(`
+          SELECT id, title, subtitle, badge_text, image_url, mobile_image_url, cta_text, cta_url, secondary_cta_text, secondary_cta_url, placement, display_order
+          FROM website_banners
+          WHERE status = 'published' AND is_active = TRUE AND placement = 'hero'
+            AND (starts_at IS NULL OR starts_at <= NOW())
+            AND (ends_at IS NULL OR ends_at >= NOW())
+          ORDER BY display_order ASC, created_at DESC
+        `),
+        db.query(`
+          SELECT id, title, subtitle, badge_text, cta_text, cta_url, display_order
+          FROM website_banners
+          WHERE status = 'published' AND is_active = TRUE AND placement = 'announcement_bar'
+            AND (starts_at IS NULL OR starts_at <= NOW())
+            AND (ends_at IS NULL OR ends_at >= NOW())
+          ORDER BY display_order ASC, created_at DESC
+        `),
+        db.query(`
+          SELECT id, title, slug, page_type
+          FROM website_pages
+          WHERE status = 'PUBLISHED' AND show_in_menu = TRUE AND (publish_at IS NULL OR publish_at <= NOW())
+          ORDER BY title ASC
+        `),
+        this.listPublicFaculty().then((rows) => rows.slice(0, 12)).catch(() => []),
+        db.query(`
+          SELECT id, author_name, affiliation_type, rating, review_text, branch, admin_response, created_at
+          FROM college_reviews
+          WHERE status = 'approved'
+          ORDER BY created_at DESC
+          LIMIT 12
+        `).catch(() => ({ rows: [] })),
+        db.query(`
+          SELECT id, title, slug, description, category, cover_image_url, event_date
+          FROM website_gallery_albums
+          WHERE status = 'published'
+          ORDER BY is_featured DESC, display_order ASC, created_at DESC
+          LIMIT 8
+        `).catch(() => ({ rows: [] })),
+        this.listPublicBranches().catch(() => []),
+      ]);
 
-    const s = settingsRes.rows[0] || {};
-    const headerItems = buildNavTree(navRes.rows.filter((r) => r.menu_location === 'header'));
+      const s = settingsRes.rows[0] || {};
+      const headerItems = buildNavTree(navRes.rows.filter((r) => r.menu_location === 'header'));
 
-    return {
-      settings: {
-        collegeName: s.college_name,
-        shortName: s.short_name || s.college_name,
-        tagline: s.tagline,
-        code: s.code,
-        logoUrl: s.logo_url,
-        faviconUrl: s.favicon_url,
-        address: s.address,
-        phone: s.phone,
-        altPhone: s.alt_phone,
-        email: s.email,
-        admissionPhone: s.admission_phone,
-        admissionEmail: s.admission_email,
-        supportEmail: s.support_email,
-        officeHours: s.office_hours,
-        website: s.website,
-        estdYear: s.estd_year,
-        accreditationText: s.accreditation_text,
-        footerText: s.footer_text,
-        principalName: s.principal_name,
-        principalMessage: s.principal_message,
-        principalPhotoUrl: s.principal_photo_url,
-        chairmanName: s.chairman_name,
-        chairmanMessage: s.chairman_message,
-        chairmanPhotoUrl: s.chairman_photo_url,
-        aboutText: s.about_text,
-        visionText: s.vision_text,
-        missionText: s.mission_text,
-        heroTitle: s.hero_title,
-        heroSubtitle: s.hero_subtitle,
-        heroCtaText: s.hero_cta_text,
-        heroImageUrl: s.hero_image_url,
-        heroVideoUrl: s.hero_video_url,
-        admissionsOpen: s.admissions_open,
-        admissionDeadline: s.admission_deadline,
-        admissionFee: s.admission_fee,
-        primaryColor: s.primary_color || '#183B56',
-        secondaryColor: s.secondary_color || '#0F1E33',
-        accentColor: s.accent_color || '#2563EB',
-        fontFamily: s.font_family || 'Inter',
-        socialLinks: s.social_links || {},
-        footerColumns: s.footer_columns || [],
-        themeConfig: s.theme_config || {},
-        admissionsBannerConfig: s.admissions_banner_config || {},
-        facilitiesShowcase: s.facilities_showcase || [],
-        quickStats: s.quick_stats || [],
-        campusMapEmbedUrl: s.campus_map_embed_url,
-        seoDefaultTitle: s.seo_default_title,
-        seoDefaultDescription: s.seo_default_description,
-        seoKeywords: s.seo_keywords,
-        ogDefaultImageUrl: s.og_default_image_url,
-        robotsIndexable: s.robots_indexable !== false,
-      },
-      navigation: {
-        header: headerItems,
-        customMenuPages: footerPagesRes.rows,
-      },
-      sections: sectionsRes.rows,
-      heroBanners: heroRes.rows,
-      announcementBars: announcementRes.rows,
-    };
+      return {
+        settings: formatBootstrapSettings(s),
+        navigation: {
+          header: headerItems,
+          customMenuPages: footerPagesRes.rows,
+        },
+        sections: sectionsRes.rows,
+        heroBanners: heroRes.rows,
+        announcementBars: announcementRes.rows,
+        featuredFaculty: facultyRows,
+        reviews: reviewsRes.rows,
+        galleryAlbums: albumsRes.rows,
+        branches: branchesRows,
+      };
+    });
   }
 
   static async getPublicPageBySlug(slug) {
@@ -936,43 +1000,669 @@ export class CmsService {
   // 4. HOMEPAGE SECTIONS, NAVIGATION, BANNERS, ALBUMS, MEDIA & DOCUMENTS
   // =========================================================================
 
+  static mergeSectionDraft(row, draftOrderMap = null) {
+    const snap = row.draft_snapshot || null;
+    const merged = snap ? { ...row, ...snap, has_draft: true } : { ...row, has_draft: row.status === 'DRAFT' };
+    if (draftOrderMap && draftOrderMap.has(row.section_key)) {
+      merged.display_order = draftOrderMap.get(row.section_key);
+      merged.has_draft = true;
+    }
+    return merged;
+  }
+
   static async listHomepageSections() {
-    const res = await db.query(`SELECT * FROM homepage_section_settings ORDER BY display_order ASC`);
-    return res.rows;
+    const [secRes, setRes] = await Promise.all([
+      db.query(`SELECT * FROM homepage_section_settings ORDER BY display_order ASC, section_key ASC`),
+      db.query(`SELECT draft_homepage_bundle FROM college_settings ORDER BY id ASC LIMIT 1`),
+    ]);
+    const orderedKeys = setRes.rows[0]?.draft_homepage_bundle?.orderedKeys;
+    const orderMap = Array.isArray(orderedKeys)
+      ? new Map(orderedKeys.map((k, idx) => [k, idx + 1]))
+      : null;
+
+    return secRes.rows
+      .map((r) => this.mergeSectionDraft(r, orderMap))
+      .sort((a, b) => (a.display_order || 999) - (b.display_order || 999));
+  }
+
+  static async createHomepageSection(payload, user, ip) {
+    const key = String(payload.section_key || '').trim().toLowerCase();
+    const existing = await db.query(`SELECT id FROM homepage_section_settings WHERE section_key = $1`, [key]);
+    if (existing.rows.length > 0) throw ApiError.conflict(`A section with key "${key}" already exists.`);
+
+    const maxRes = await db.query(`SELECT COALESCE(MAX(display_order), 0) AS m FROM homepage_section_settings`);
+    const nextOrder = payload.display_order || Number(maxRes.rows[0].m) + 1;
+    const cleanConfig = sanitizeBuilderSections([payload.section_config || {}])[0] || {};
+    const cleanStyle = sanitizeBuilderSections([payload.style_config || {}])[0] || {};
+    const saveAsDraft = payload.save_as_draft !== false;
+
+    const res = await db.query(
+      `INSERT INTO homepage_section_settings
+       (section_key, section_type, display_name, is_visible, display_order, heading, subheading, max_items, layout_style, section_config, style_config, status, updated_by, updated_by_name)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       RETURNING *`,
+      [
+        key,
+        payload.section_type || 'custom',
+        sanitizePlainText(payload.display_name),
+        payload.is_visible !== false,
+        nextOrder,
+        payload.heading !== undefined ? sanitizePlainText(payload.heading) : null,
+        payload.subheading !== undefined ? sanitizePlainText(payload.subheading) : null,
+        parseInt(payload.max_items || 4, 10),
+        payload.layout_style || 'grid',
+        JSON.stringify(cleanConfig),
+        JSON.stringify(cleanStyle),
+        saveAsDraft ? 'DRAFT' : 'PUBLISHED',
+        user.id,
+        user.name || user.email,
+      ]
+    );
+
+    if (saveAsDraft) {
+      await db.query(`UPDATE college_settings SET homepage_draft_status = 'DRAFT' WHERE id = (SELECT id FROM college_settings ORDER BY id ASC LIMIT 1)`);
+    }
+
+    await recordContentRevision(db, {
+      entityType: 'section',
+      entityId: key,
+      previousContent: null,
+      newContent: res.rows[0],
+      summary: `Created homepage section "${res.rows[0].display_name}" (${saveAsDraft ? 'Draft' : 'Published'})`,
+      user,
+    });
+    await logCmsActivity(db, user, { entityType: 'homepage', entityId: key, action: 'create_section', summary: `Created homepage section "${key}"`, ip });
+    if (!saveAsDraft) invalidatePublicCaches();
+    return res.rows[0];
+  }
+
+  static async duplicateHomepageSection(sectionKey, user, ip) {
+    const srcRes = await db.query(`SELECT * FROM homepage_section_settings WHERE section_key = $1`, [sectionKey]);
+    if (srcRes.rows.length === 0) throw ApiError.notFound('Source homepage section not found');
+    const src = this.mergeSectionDraft(srcRes.rows[0]);
+    const copyKey = `${sectionKey}-copy-${Date.now().toString(36)}`.slice(0, 80);
+
+    return this.createHomepageSection(
+      {
+        section_key: copyKey,
+        section_type: src.section_type || src.section_key || 'custom',
+        display_name: `${src.display_name} (Copy)`,
+        is_visible: src.is_visible,
+        display_order: (src.display_order || 1) + 1,
+        heading: src.heading,
+        subheading: src.subheading,
+        max_items: src.max_items || 4,
+        layout_style: src.layout_style || 'grid',
+        section_config: src.section_config || {},
+        style_config: src.style_config || {},
+        save_as_draft: true,
+      },
+      user,
+      ip
+    );
+  }
+
+  static async deleteHomepageSection(sectionKey, user, ip) {
+    if (sectionKey === 'hero') {
+      throw ApiError.badRequest('Core Hero section cannot be deleted; hide it instead if needed.');
+    }
+    const curRes = await db.query(`SELECT * FROM homepage_section_settings WHERE section_key = $1`, [sectionKey]);
+    if (curRes.rows.length === 0) throw ApiError.notFound('Homepage section not found');
+    const prev = curRes.rows[0];
+
+    await db.query(`DELETE FROM homepage_section_settings WHERE section_key = $1`, [sectionKey]);
+    await recordContentRevision(db, {
+      entityType: 'section',
+      entityId: sectionKey,
+      previousContent: prev,
+      newContent: null,
+      summary: `Deleted homepage section "${prev.display_name}"`,
+      user,
+    });
+    await logCmsActivity(db, user, { entityType: 'homepage', entityId: sectionKey, action: 'delete_section', summary: `Deleted homepage section "${sectionKey}"`, ip });
+    invalidatePublicCaches();
+    return { deleted: true, section_key: sectionKey };
   }
 
   static async updateHomepageSection(sectionKey, payload, user, ip) {
+    const curRes = await db.query(`SELECT * FROM homepage_section_settings WHERE section_key = $1`, [sectionKey]);
+    if (curRes.rows.length === 0) throw ApiError.notFound('Homepage section not found');
+    const current = curRes.rows[0];
+
+    const cleanConfig =
+      payload.section_config !== undefined && payload.section_config !== null
+        ? sanitizeBuilderSections([payload.section_config])[0]
+        : undefined;
+    const cleanStyle =
+      payload.style_config !== undefined && payload.style_config !== null
+        ? sanitizeBuilderSections([payload.style_config])[0]
+        : undefined;
+
+    if (payload.save_as_draft) {
+      const mergedDraft = {
+        ...(current.draft_snapshot || {}),
+        ...(payload.display_name !== undefined ? { display_name: sanitizePlainText(payload.display_name) } : {}),
+        ...(payload.section_type !== undefined ? { section_type: payload.section_type } : {}),
+        ...(payload.is_visible !== undefined ? { is_visible: Boolean(payload.is_visible) } : {}),
+        ...(payload.display_order !== undefined ? { display_order: parseInt(payload.display_order, 10) } : {}),
+        ...(payload.heading !== undefined ? { heading: sanitizePlainText(payload.heading) } : {}),
+        ...(payload.subheading !== undefined ? { subheading: sanitizePlainText(payload.subheading) } : {}),
+        ...(payload.max_items !== undefined ? { max_items: parseInt(payload.max_items, 10) } : {}),
+        ...(payload.layout_style !== undefined ? { layout_style: payload.layout_style } : {}),
+        ...(cleanConfig !== undefined ? { section_config: cleanConfig } : {}),
+        ...(cleanStyle !== undefined ? { style_config: cleanStyle } : {}),
+      };
+
+      const res = await db.query(
+        `UPDATE homepage_section_settings
+         SET draft_snapshot = $1,
+             updated_by = $2,
+             updated_by_name = $3,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE section_key = $4
+         RETURNING *`,
+        [JSON.stringify(mergedDraft), user.id, user.name || user.email, sectionKey]
+      );
+      await db.query(`UPDATE college_settings SET homepage_draft_status = 'DRAFT' WHERE id = (SELECT id FROM college_settings ORDER BY id ASC LIMIT 1)`);
+      await recordContentRevision(db, {
+        entityType: 'section',
+        entityId: sectionKey,
+        previousContent: this.mergeSectionDraft(current),
+        newContent: this.mergeSectionDraft(res.rows[0]),
+        summary: payload.change_note || `Saved draft edits for section "${sectionKey}"`,
+        user,
+      });
+      await logCmsActivity(db, user, { entityType: 'homepage', entityId: sectionKey, action: 'save_section_draft', summary: `Saved draft changes for "${sectionKey}"`, ip });
+      return this.mergeSectionDraft(res.rows[0]);
+    }
+
     const res = await db.query(
       `UPDATE homepage_section_settings
        SET display_name = COALESCE($1, display_name),
-           is_visible = COALESCE($2, is_visible),
-           display_order = COALESCE($3, display_order),
-           heading = COALESCE($4, heading),
-           subheading = COALESCE($5, subheading),
-           max_items = COALESCE($6, max_items),
-           layout_style = COALESCE($7, layout_style),
-           section_config = COALESCE($8, section_config),
-           updated_by = $9,
+           section_type = COALESCE($2, section_type),
+           is_visible = COALESCE($3, is_visible),
+           display_order = COALESCE($4, display_order),
+           heading = COALESCE($5, heading),
+           subheading = COALESCE($6, subheading),
+           max_items = COALESCE($7, max_items),
+           layout_style = COALESCE($8, layout_style),
+           section_config = COALESCE($9, section_config),
+           style_config = COALESCE($10, style_config),
+           draft_snapshot = NULL,
+           status = 'PUBLISHED',
+           updated_by = $11,
+           updated_by_name = $12,
            updated_at = CURRENT_TIMESTAMP
-       WHERE section_key = $10
+       WHERE section_key = $13
        RETURNING *`,
       [
-        payload.display_name || null,
+        payload.display_name ? sanitizePlainText(payload.display_name) : null,
+        payload.section_type || null,
         payload.is_visible !== undefined ? Boolean(payload.is_visible) : null,
         payload.display_order !== undefined ? parseInt(payload.display_order, 10) : null,
         payload.heading !== undefined ? sanitizePlainText(payload.heading) : null,
         payload.subheading !== undefined ? sanitizePlainText(payload.subheading) : null,
         payload.max_items !== undefined ? parseInt(payload.max_items, 10) : null,
         payload.layout_style || null,
-        payload.section_config ? JSON.stringify(payload.section_config) : null,
+        cleanConfig ? JSON.stringify(cleanConfig) : null,
+        cleanStyle ? JSON.stringify(cleanStyle) : null,
         user.id,
+        user.name || user.email,
         sectionKey,
       ]
     );
-    if (res.rows.length === 0) throw ApiError.notFound('Homepage section not found');
+    await recordContentRevision(db, {
+      entityType: 'section',
+      entityId: sectionKey,
+      previousContent: current,
+      newContent: res.rows[0],
+      summary: payload.change_note || `Published live updates to section "${sectionKey}"`,
+      user,
+    });
     await logCmsActivity(db, user, { entityType: 'homepage', entityId: sectionKey, action: 'update_section', summary: `Updated homepage section "${sectionKey}"`, ip });
     invalidatePublicCaches();
     return res.rows[0];
+  }
+
+  static async reorderHomepageSections(orderedKeys, user, ip, saveAsDraft = false) {
+    if (saveAsDraft) {
+      const curSet = (await db.query(`SELECT id, draft_homepage_bundle FROM college_settings ORDER BY id ASC LIMIT 1`)).rows[0];
+      const nextBundle = { ...(curSet?.draft_homepage_bundle || {}), orderedKeys };
+      await db.query(
+        `UPDATE college_settings SET draft_homepage_bundle = $1, homepage_draft_status = 'DRAFT', updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+        [JSON.stringify(nextBundle), curSet.id]
+      );
+      await logCmsActivity(db, user, { entityType: 'homepage', entityId: 'reorder', action: 'reorder_sections_draft', summary: 'Saved draft section order', ip });
+      return this.listHomepageSections();
+    }
+
+    const updated = await withTransaction(async (client) => {
+      const existing = await client.query(`SELECT section_key FROM homepage_section_settings ORDER BY display_order ASC, section_key ASC`);
+      const allKeys = existing.rows.map((r) => r.section_key);
+      const validSet = new Set(allKeys);
+      const normalized = [];
+      for (const k of orderedKeys) {
+        if (validSet.has(k) && !normalized.includes(k)) normalized.push(k);
+      }
+      for (const k of allKeys) {
+        if (!normalized.includes(k)) normalized.push(k);
+      }
+
+      for (let idx = 0; idx < normalized.length; idx++) {
+        await client.query(
+          `UPDATE homepage_section_settings SET display_order = $1, updated_by = $2, updated_by_name = $3, updated_at = CURRENT_TIMESTAMP WHERE section_key = $4`,
+          [idx + 1, user.id, user.name || user.email, normalized[idx]]
+        );
+      }
+
+      await logCmsActivity(client, user, {
+        entityType: 'homepage',
+        entityId: 'reorder',
+        action: 'reorder_sections',
+        summary: `Reordered ${normalized.length} homepage sections`,
+        ip,
+      });
+
+      const out = await client.query(`SELECT * FROM homepage_section_settings ORDER BY display_order ASC, section_key ASC`);
+      return out.rows;
+    });
+    invalidatePublicCaches();
+    return updated;
+  }
+
+  // =========================================================================
+  // HOMEPAGE CONFIGURATION DRAFT, PREVIEW, PUBLISH & VERSION RESTORE
+  // =========================================================================
+
+  static async getHomepageDraft() {
+    const [setRes, secRes] = await Promise.all([
+      db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`),
+      db.query(`SELECT * FROM homepage_section_settings ORDER BY display_order ASC, section_key ASC`),
+    ]);
+    const s = setRes.rows[0] || {};
+    const draftBundle = s.draft_homepage_bundle || {};
+    const orderedKeys = Array.isArray(draftBundle.orderedKeys) ? draftBundle.orderedKeys : null;
+    const orderMap = orderedKeys ? new Map(orderedKeys.map((k, idx) => [k, idx + 1])) : null;
+    const mergedSections = secRes.rows
+      .map((r) => this.mergeSectionDraft(r, orderMap))
+      .sort((a, b) => (a.display_order || 999) - (b.display_order || 999));
+
+    const effectiveSettings = {
+      ...s,
+      ...(draftBundle.settings || {}),
+      appearance_config: { ...(s.appearance_config || {}), ...(draftBundle.appearance_config || {}) },
+      footer_config: { ...(s.footer_config || {}), ...(draftBundle.footer_config || {}) },
+    };
+
+    const hasDraft =
+      s.homepage_draft_status === 'DRAFT' ||
+      Boolean(s.draft_homepage_bundle && Object.keys(s.draft_homepage_bundle).length > 0) ||
+      mergedSections.some((sec) => sec.has_draft);
+
+    return {
+      hasDraft,
+      homepageVersion: s.homepage_version || 1,
+      draftStatus: hasDraft ? 'DRAFT' : (s.homepage_draft_status || 'CLEAN'),
+      scheduledAt: s.homepage_scheduled_at || null,
+      settings: effectiveSettings,
+      sections: mergedSections,
+    };
+  }
+
+  static async getHomepagePreview() {
+    const [publicBoot, draftState] = await Promise.all([this.getPublicBootstrap(), this.getHomepageDraft()]);
+    const visibleDraftSections = (draftState.sections || []).filter((sec) => sec.is_visible !== false);
+    return {
+      ...publicBoot,
+      isPreview: true,
+      hasDraft: draftState.hasDraft,
+      homepageVersion: draftState.homepageVersion,
+      settings: formatBootstrapSettings(draftState.settings),
+      sections: visibleDraftSections,
+    };
+  }
+
+  static async saveHomepageDraft(payload, user, ip) {
+    const curRes = await db.query(`SELECT id, draft_homepage_bundle, homepage_version FROM college_settings ORDER BY id ASC LIMIT 1`);
+    if (curRes.rows.length === 0) throw ApiError.notFound('College settings missing');
+    const c = curRes.rows[0];
+    const prevBundle = c.draft_homepage_bundle || {};
+    const sanitized = sanitizeBuilderSections([payload])[0] || {};
+    const nextBundle = {
+      ...prevBundle,
+      settings: { ...(prevBundle.settings || {}), ...(sanitized.settings || {}) },
+      appearance_config: { ...(prevBundle.appearance_config || {}), ...(sanitized.appearance_config || {}) },
+      footer_config: { ...(prevBundle.footer_config || {}), ...(sanitized.footer_config || {}) },
+      ...(Array.isArray(sanitized.orderedKeys) ? { orderedKeys: sanitized.orderedKeys } : {}),
+    };
+
+    await db.query(
+      `UPDATE college_settings SET draft_homepage_bundle = $1, homepage_draft_status = 'DRAFT', updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+      [JSON.stringify(nextBundle), c.id]
+    );
+    await recordContentRevision(db, {
+      entityType: 'homepage_config',
+      entityId: String(c.id),
+      previousContent: prevBundle,
+      newContent: nextBundle,
+      versionNumber: c.homepage_version || 1,
+      summary: sanitized.change_note || 'Saved homepage draft changes',
+      user,
+    });
+    await logCmsActivity(db, user, { entityType: 'homepage', entityId: 'draft', action: 'save_draft', summary: 'Saved homepage configuration draft', ip });
+    return this.getHomepageDraft();
+  }
+
+  static async publishHomepage({ change_note = 'Published homepage update', scheduled_at = null } = {}, user, ip) {
+    const isScheduledFuture = scheduled_at && new Date(scheduled_at).getTime() > Date.now() + 5000;
+    const draftState = await this.getHomepageDraft();
+
+    const published = await withTransaction(async (client) => {
+      const s = draftState.settings;
+      const nextVersion = (Number(s.homepage_version) || 1) + 1;
+
+      if (isScheduledFuture) {
+        await client.query(
+          `INSERT INTO website_homepage_configurations
+           (name, status, version_number, is_active, sections_snapshot, theme_snapshot, settings_snapshot, footer_snapshot, change_note, created_by, created_by_name, scheduled_at)
+           VALUES ($1, 'SCHEDULED', $2, FALSE, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            `Homepage v${nextVersion} (Scheduled)`,
+            nextVersion,
+            JSON.stringify(draftState.sections),
+            JSON.stringify(s.appearance_config || {}),
+            JSON.stringify({ ...s, draft_homepage_bundle: undefined }),
+            JSON.stringify(s.footer_config || {}),
+            sanitizePlainText(change_note),
+            user.id,
+            user.name || user.email,
+            scheduled_at,
+          ]
+        );
+        await client.query(
+          `UPDATE college_settings SET homepage_draft_status = 'SCHEDULED', homepage_scheduled_at = $1 WHERE id = $2`,
+          [scheduled_at, s.id]
+        );
+        return { scheduled: true, version_number: nextVersion, scheduled_at };
+      }
+
+      // 1. Promote each section draft_snapshot + orderedKeys into live columns
+      for (let i = 0; i < draftState.sections.length; i++) {
+        const sec = draftState.sections[i];
+        await client.query(
+          `UPDATE homepage_section_settings
+           SET display_name = $1,
+               section_type = $2,
+               is_visible = $3,
+               display_order = $4,
+               heading = $5,
+               subheading = $6,
+               max_items = $7,
+               layout_style = $8,
+               section_config = $9,
+               style_config = $10,
+               draft_snapshot = NULL,
+               status = 'PUBLISHED',
+               updated_by = $11,
+               updated_by_name = $12,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE section_key = $13`,
+          [
+            sec.display_name,
+            sec.section_type || sec.section_key || 'custom',
+            sec.is_visible !== false,
+            i + 1,
+            sec.heading || null,
+            sec.subheading || null,
+            Number(sec.max_items) || 4,
+            sec.layout_style || 'grid',
+            JSON.stringify(sec.section_config || {}),
+            JSON.stringify(sec.style_config || {}),
+            user?.id || null,
+            user?.name || user?.email || 'Chairman CMS',
+            sec.section_key,
+          ]
+        );
+      }
+
+      // 2. Promote draft_homepage_bundle settings / appearance / footer into live college_settings
+      const appCfg = s.appearance_config || {};
+      const footCfg = s.footer_config || {};
+      await client.query(
+        `UPDATE college_settings
+         SET college_name = COALESCE($1, college_name),
+             short_name = COALESCE($2, short_name),
+             tagline = COALESCE($3, tagline),
+             estd_year = COALESCE($4, estd_year),
+             accreditation_text = COALESCE($5, accreditation_text),
+             email = COALESCE($6, email),
+             phone = COALESCE($7, phone),
+             admission_phone = COALESCE($8, admission_phone),
+             admission_email = COALESCE($9, admission_email),
+             office_hours = COALESCE($10, office_hours),
+             address = COALESCE($11, address),
+             campus_map_embed_url = COALESCE($12, campus_map_embed_url),
+             hero_title = COALESCE($13, hero_title),
+             hero_subtitle = COALESCE($14, hero_subtitle),
+             hero_cta_text = COALESCE($15, hero_cta_text),
+             hero_image_url = COALESCE($16, hero_image_url),
+             hero_video_url = COALESCE($17, hero_video_url),
+             about_text = COALESCE($18, about_text),
+             vision_text = COALESCE($19, vision_text),
+             mission_text = COALESCE($20, mission_text),
+             chairman_name = COALESCE($21, chairman_name),
+             chairman_message = COALESCE($22, chairman_message),
+             principal_name = COALESCE($23, principal_name),
+             principal_message = COALESCE($24, principal_message),
+             admissions_open = COALESCE($25, admissions_open),
+             show_toppers_on_homepage = COALESCE($26, show_toppers_on_homepage),
+             quick_stats = COALESCE($27, quick_stats),
+             facilities_showcase = COALESCE($28, facilities_showcase),
+             admissions_banner_config = COALESCE($29, admissions_banner_config),
+             footer_columns = COALESCE($30, footer_columns),
+             footer_text = COALESCE($31, footer_text),
+             social_links = COALESCE($32, social_links),
+             appearance_config = $33,
+             footer_config = $34,
+             primary_color = COALESCE($35, primary_color),
+             secondary_color = COALESCE($36, secondary_color),
+             accent_color = COALESCE($37, accent_color),
+             font_family = COALESCE($38, font_family),
+             draft_homepage_bundle = NULL,
+             homepage_version = $39,
+             homepage_draft_status = 'CLEAN',
+             homepage_scheduled_at = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $40`,
+        [
+          s.college_name || null,
+          s.short_name || null,
+          s.tagline || null,
+          s.estd_year || null,
+          s.accreditation_text || null,
+          s.email || null,
+          s.phone || null,
+          s.admission_phone || null,
+          s.admission_email || null,
+          s.office_hours || null,
+          s.address || null,
+          s.campus_map_embed_url || null,
+          s.hero_title || null,
+          s.hero_subtitle || null,
+          s.hero_cta_text || null,
+          s.hero_image_url || null,
+          s.hero_video_url || null,
+          s.about_text || null,
+          s.vision_text || null,
+          s.mission_text || null,
+          s.chairman_name || null,
+          s.chairman_message || null,
+          s.principal_name || null,
+          s.principal_message || null,
+          s.admissions_open !== undefined ? Boolean(s.admissions_open) : null,
+          s.show_toppers_on_homepage !== undefined ? Boolean(s.show_toppers_on_homepage) : null,
+          s.quick_stats ? JSON.stringify(s.quick_stats) : null,
+          s.facilities_showcase ? JSON.stringify(s.facilities_showcase) : null,
+          s.admissions_banner_config ? JSON.stringify(s.admissions_banner_config) : null,
+          s.footer_columns ? JSON.stringify(s.footer_columns) : null,
+          s.footer_text || null,
+          s.social_links ? JSON.stringify(s.social_links) : null,
+          JSON.stringify(appCfg),
+          JSON.stringify(footCfg),
+          appCfg.primaryColor || null,
+          appCfg.secondaryColor || null,
+          appCfg.accentColor || null,
+          appCfg.bodyFont || null,
+          nextVersion,
+          s.id,
+        ]
+      );
+
+      // 3. Record immutable snapshot in website_homepage_configurations
+      await client.query(`UPDATE website_homepage_configurations SET is_active = FALSE WHERE status = 'PUBLISHED'`);
+      const verRes = await client.query(
+        `INSERT INTO website_homepage_configurations
+         (name, status, version_number, is_active, sections_snapshot, theme_snapshot, settings_snapshot, footer_snapshot, change_note, created_by, created_by_name, published_by, published_by_name, published_at)
+         VALUES ($1, 'PUBLISHED', $2, TRUE, $3, $4, $5, $6, $7, $8, $9, $8, $9, CURRENT_TIMESTAMP)
+         RETURNING *`,
+        [
+          `Published Homepage v${nextVersion}`,
+          nextVersion,
+          JSON.stringify(draftState.sections.map((sec, idx) => ({ ...sec, display_order: idx + 1, draft_snapshot: null, status: 'PUBLISHED' }))),
+          JSON.stringify(appCfg),
+          JSON.stringify({ ...s, draft_homepage_bundle: undefined, homepage_version: nextVersion }),
+          JSON.stringify(footCfg),
+          sanitizePlainText(change_note),
+          user?.id || null,
+          user?.name || user?.email || 'Chairman CMS',
+        ]
+      );
+
+      await recordContentRevision(client, {
+        entityType: 'homepage_config',
+        entityId: verRes.rows[0].id,
+        previousContent: null,
+        newContent: { version_number: nextVersion, change_note },
+        versionNumber: nextVersion,
+        summary: change_note,
+        user,
+      });
+
+      await logCmsActivity(client, user, {
+        entityType: 'homepage',
+        entityId: verRes.rows[0].id,
+        action: 'publish_homepage',
+        summary: `Published Homepage Configuration v${nextVersion}: ${change_note}`,
+        ip,
+      });
+
+      return verRes.rows[0];
+    });
+
+    invalidatePublicCaches();
+    return published;
+  }
+
+  static async discardHomepageDraft(user, ip) {
+    await withTransaction(async (client) => {
+      await client.query(`UPDATE homepage_section_settings SET draft_snapshot = NULL WHERE draft_snapshot IS NOT NULL`);
+      await client.query(`DELETE FROM homepage_section_settings WHERE status = 'DRAFT'`);
+      await client.query(`UPDATE college_settings SET draft_homepage_bundle = NULL, homepage_draft_status = 'CLEAN', homepage_scheduled_at = NULL`);
+      await logCmsActivity(client, user, { entityType: 'homepage', entityId: 'draft', action: 'discard_draft', summary: 'Discarded unpublished homepage draft changes', ip });
+    });
+    return this.getHomepageDraft();
+  }
+
+  static async listHomepageVersions() {
+    const res = await db.query(
+      `SELECT id, name, status, version_number, is_active, change_note, created_by_name, published_by_name, published_at, scheduled_at, created_at
+       FROM website_homepage_configurations
+       ORDER BY version_number DESC, created_at DESC
+       LIMIT 50`
+    );
+    return res.rows;
+  }
+
+  static async restoreHomepageVersion(versionId, { publishNow = false } = {}, user, ip) {
+    const verRes = await db.query(`SELECT * FROM website_homepage_configurations WHERE id = $1`, [versionId]);
+    if (verRes.rows.length === 0) throw ApiError.notFound('Homepage version snapshot not found');
+    const ver = verRes.rows[0];
+
+    const restoredSections = Array.isArray(ver.sections_snapshot) ? ver.sections_snapshot : [];
+    const curSet = (await db.query(`SELECT id, homepage_version FROM college_settings ORDER BY id ASC LIMIT 1`)).rows[0];
+
+    await withTransaction(async (client) => {
+      // Clear current draft state cleanly and apply snapshot into draft (or live if publishNow)
+      for (const sec of restoredSections) {
+        const exists = await client.query(`SELECT id FROM homepage_section_settings WHERE section_key = $1`, [sec.section_key]);
+        if (exists.rows.length > 0) {
+          await client.query(
+            `UPDATE homepage_section_settings SET draft_snapshot = $1 WHERE section_key = $2`,
+            [
+              JSON.stringify({
+                display_name: sec.display_name,
+                section_type: sec.section_type || sec.section_key,
+                is_visible: sec.is_visible !== false,
+                display_order: sec.display_order || 1,
+                heading: sec.heading || null,
+                subheading: sec.subheading || null,
+                max_items: sec.max_items || 4,
+                layout_style: sec.layout_style || 'grid',
+                section_config: sec.section_config || {},
+                style_config: sec.style_config || {},
+              }),
+              sec.section_key,
+            ]
+          );
+        }
+      }
+
+      const snapSettings = ver.settings_snapshot || {};
+      const draftBundle = {
+        orderedKeys: restoredSections.map((s) => s.section_key),
+        appearance_config: ver.theme_snapshot || snapSettings.appearance_config || {},
+        footer_config: ver.footer_snapshot || snapSettings.footer_config || {},
+        settings: snapSettings,
+      };
+      await client.query(
+        `UPDATE college_settings SET draft_homepage_bundle = $1, homepage_draft_status = 'DRAFT' WHERE id = $2`,
+        [JSON.stringify(draftBundle), curSet.id]
+      );
+      await logCmsActivity(client, user, {
+        entityType: 'homepage',
+        entityId: versionId,
+        action: 'restore_version',
+        summary: `Restored homepage configuration v${ver.version_number} into draft`,
+        ip,
+      });
+    });
+
+    if (publishNow) {
+      return this.publishHomepage({ change_note: `Restored and published Homepage v${ver.version_number}` }, user, ip);
+    }
+    return this.getHomepageDraft();
+  }
+
+  static async listHomepageRevisions(limit = 100) {
+    const res = await db.query(
+      `SELECT * FROM website_content_revisions ORDER BY changed_at DESC LIMIT $1`,
+      [Math.min(200, parseInt(limit, 10) || 100)]
+    );
+    return res.rows;
+  }
+
+  static async reorderNavigationItems(orderedIds, user, ip) {
+    await withTransaction(async (client) => {
+      for (let i = 0; i < orderedIds.length; i++) {
+        await client.query(
+          `UPDATE website_navigation_items SET display_order = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+          [i + 1, orderedIds[i]]
+        );
+      }
+      await logCmsActivity(client, user, { entityType: 'navigation', entityId: 'reorder', action: 'reorder_navigation', summary: `Reordered ${orderedIds.length} navigation links`, ip });
+    });
+    invalidatePublicCaches();
+    return this.listNavigationItems();
   }
 
   static async listNavigationItems() {
@@ -982,8 +1672,8 @@ export class CmsService {
 
   static async createNavigationItem(data, user, ip) {
     const res = await db.query(
-      `INSERT INTO website_navigation_items (menu_location, parent_id, label, url, page_slug, description, target, badge_text, display_order, is_visible, is_cta, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `INSERT INTO website_navigation_items (menu_location, parent_id, label, url, page_slug, description, target, destination_type, badge_text, display_order, is_visible, is_cta, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
       [
         data.menu_location || 'header',
@@ -993,6 +1683,7 @@ export class CmsService {
         data.page_slug || null,
         data.description ? sanitizePlainText(data.description) : null,
         data.target || '_self',
+        data.destination_type || (String(data.url || '').startsWith('http') ? 'external' : String(data.url || '').startsWith('#') ? 'anchor' : 'internal'),
         data.badge_text ? sanitizePlainText(data.badge_text) : null,
         data.display_order || 0,
         data.is_visible !== false,
@@ -1011,10 +1702,10 @@ export class CmsService {
     const c = cur.rows[0];
     const res = await db.query(
       `UPDATE website_navigation_items
-       SET label = $1, url = $2, page_slug = $3, description = $4, target = $5,
-           badge_text = $6, display_order = $7, is_visible = $8, is_cta = $9,
-           parent_id = $10, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $11
+       SET label = $1, url = $2, page_slug = $3, description = $4, target = $5, destination_type = $6,
+           badge_text = $7, display_order = $8, is_visible = $9, is_cta = $10,
+           parent_id = $11, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $12
        RETURNING *`,
       [
         data.label ? sanitizePlainText(data.label) : c.label,
@@ -1022,6 +1713,7 @@ export class CmsService {
         data.page_slug !== undefined ? data.page_slug : c.page_slug,
         data.description !== undefined ? sanitizePlainText(data.description) : c.description,
         data.target || c.target,
+        data.destination_type || c.destination_type || 'internal',
         data.badge_text !== undefined ? data.badge_text : c.badge_text,
         data.display_order !== undefined ? data.display_order : c.display_order,
         data.is_visible !== undefined ? Boolean(data.is_visible) : c.is_visible,
@@ -1378,9 +2070,30 @@ export class CmsService {
   }
 
   static async updateWebsiteSettings(payload, user, ip) {
+    if (payload.save_as_draft) {
+      const { appearance_config, footer_config, save_as_draft, change_note, ...restSettings } = payload;
+      return this.saveHomepageDraft(
+        {
+          settings: restSettings,
+          appearance_config,
+          footer_config,
+          change_note: change_note || 'Saved settings/appearance draft',
+        },
+        user,
+        ip
+      );
+    }
+
     const curRes = await db.query(`SELECT * FROM college_settings ORDER BY id ASC LIMIT 1`);
     if (curRes.rows.length === 0) throw ApiError.notFound('College settings row missing');
     const c = curRes.rows[0];
+
+    const mergedApp = payload.appearance_config
+      ? { ...(c.appearance_config || {}), ...sanitizeBuilderSections([payload.appearance_config])[0] }
+      : null;
+    const mergedFooter = payload.footer_config
+      ? { ...(c.footer_config || {}), ...sanitizeBuilderSections([payload.footer_config])[0] }
+      : null;
 
     const res = await db.query(
       `UPDATE college_settings
@@ -1398,8 +2111,44 @@ export class CmsService {
            quick_stats = COALESCE($12, quick_stats),
            theme_config = COALESCE($13, theme_config),
            campus_map_embed_url = COALESCE($14, campus_map_embed_url),
+           college_name = COALESCE($15, college_name),
+           short_name = COALESCE($16, short_name),
+           tagline = COALESCE($17, tagline),
+           estd_year = COALESCE($18, estd_year),
+           accreditation_text = COALESCE($19, accreditation_text),
+           email = COALESCE($20, email),
+           phone = COALESCE($21, phone),
+           admission_phone = COALESCE($22, admission_phone),
+           admission_email = COALESCE($23, admission_email),
+           office_hours = COALESCE($24, office_hours),
+           address = COALESCE($25, address),
+           hero_title = COALESCE($26, hero_title),
+           hero_subtitle = COALESCE($27, hero_subtitle),
+           hero_cta_text = COALESCE($28, hero_cta_text),
+           hero_image_url = COALESCE($29, hero_image_url),
+           hero_video_url = COALESCE($30, hero_video_url),
+           about_text = COALESCE($31, about_text),
+           vision_text = COALESCE($32, vision_text),
+           mission_text = COALESCE($33, mission_text),
+           chairman_name = COALESCE($34, chairman_name),
+           chairman_message = COALESCE($35, chairman_message),
+           chairman_photo_url = COALESCE($36, chairman_photo_url),
+           principal_name = COALESCE($37, principal_name),
+           principal_message = COALESCE($38, principal_message),
+           principal_photo_url = COALESCE($39, principal_photo_url),
+           admissions_open = COALESCE($40, admissions_open),
+           admission_deadline = COALESCE($41, admission_deadline),
+           show_toppers_on_homepage = COALESCE($42, show_toppers_on_homepage),
+           homepage_hero_slides = COALESCE($43, homepage_hero_slides),
+           leadership_profiles = COALESCE($44, leadership_profiles),
+           appearance_config = COALESCE($45, appearance_config),
+           footer_config = COALESCE($46, footer_config),
+           primary_color = COALESCE($47, primary_color),
+           secondary_color = COALESCE($48, secondary_color),
+           accent_color = COALESCE($49, accent_color),
+           font_family = COALESCE($50, font_family),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $15
+       WHERE id = $51
        RETURNING *`,
       [
         payload.seo_default_title !== undefined ? sanitizePlainText(payload.seo_default_title) : null,
@@ -1408,18 +2157,63 @@ export class CmsService {
         payload.og_default_image_url !== undefined ? sanitizeSafeUrl(payload.og_default_image_url) : null,
         payload.robots_indexable !== undefined ? Boolean(payload.robots_indexable) : null,
         payload.google_analytics_id !== undefined ? sanitizePlainText(payload.google_analytics_id) : null,
-        payload.footer_columns ? JSON.stringify(payload.footer_columns) : null,
+        payload.footer_columns ? JSON.stringify(sanitizeBuilderSections(payload.footer_columns)) : null,
         payload.footer_text !== undefined ? sanitizePlainText(payload.footer_text) : null,
-        payload.social_links ? JSON.stringify(payload.social_links) : null,
-        payload.admissions_banner_config ? JSON.stringify(payload.admissions_banner_config) : null,
-        payload.facilities_showcase ? JSON.stringify(payload.facilities_showcase) : null,
-        payload.quick_stats ? JSON.stringify(payload.quick_stats) : null,
-        payload.theme_config ? JSON.stringify(payload.theme_config) : null,
+        payload.social_links ? JSON.stringify(sanitizeBuilderSections([payload.social_links])[0]) : null,
+        payload.admissions_banner_config ? JSON.stringify(sanitizeBuilderSections([payload.admissions_banner_config])[0]) : null,
+        payload.facilities_showcase ? JSON.stringify(sanitizeBuilderSections(payload.facilities_showcase)) : null,
+        payload.quick_stats ? JSON.stringify(sanitizeBuilderSections(payload.quick_stats)) : null,
+        payload.theme_config ? JSON.stringify(sanitizeBuilderSections([payload.theme_config])[0]) : null,
         payload.campus_map_embed_url !== undefined ? sanitizeSafeUrl(payload.campus_map_embed_url) : null,
+        payload.college_name !== undefined ? sanitizePlainText(payload.college_name) : null,
+        payload.short_name !== undefined ? sanitizePlainText(payload.short_name) : null,
+        payload.tagline !== undefined ? sanitizePlainText(payload.tagline) : null,
+        payload.estd_year !== undefined ? sanitizePlainText(payload.estd_year) : null,
+        payload.accreditation_text !== undefined ? sanitizePlainText(payload.accreditation_text) : null,
+        payload.email !== undefined ? sanitizePlainText(payload.email) : null,
+        payload.phone !== undefined ? sanitizePlainText(payload.phone) : null,
+        payload.admission_phone !== undefined ? sanitizePlainText(payload.admission_phone) : null,
+        payload.admission_email !== undefined ? sanitizePlainText(payload.admission_email) : null,
+        payload.office_hours !== undefined ? sanitizePlainText(payload.office_hours) : null,
+        payload.address !== undefined ? sanitizePlainText(payload.address) : null,
+        payload.hero_title !== undefined ? sanitizePlainText(payload.hero_title) : null,
+        payload.hero_subtitle !== undefined ? sanitizePlainText(payload.hero_subtitle) : null,
+        payload.hero_cta_text !== undefined ? sanitizePlainText(payload.hero_cta_text) : null,
+        payload.hero_image_url !== undefined ? sanitizeSafeUrl(payload.hero_image_url) : null,
+        payload.hero_video_url !== undefined ? sanitizeSafeUrl(payload.hero_video_url) : null,
+        payload.about_text !== undefined ? sanitizePlainText(payload.about_text) : null,
+        payload.vision_text !== undefined ? sanitizePlainText(payload.vision_text) : null,
+        payload.mission_text !== undefined ? sanitizePlainText(payload.mission_text) : null,
+        payload.chairman_name !== undefined ? sanitizePlainText(payload.chairman_name) : null,
+        payload.chairman_message !== undefined ? sanitizePlainText(payload.chairman_message) : null,
+        payload.chairman_photo_url !== undefined ? sanitizeSafeUrl(payload.chairman_photo_url) : null,
+        payload.principal_name !== undefined ? sanitizePlainText(payload.principal_name) : null,
+        payload.principal_message !== undefined ? sanitizePlainText(payload.principal_message) : null,
+        payload.principal_photo_url !== undefined ? sanitizeSafeUrl(payload.principal_photo_url) : null,
+        payload.admissions_open !== undefined ? Boolean(payload.admissions_open) : null,
+        payload.admission_deadline !== undefined ? sanitizePlainText(payload.admission_deadline) : null,
+        payload.show_toppers_on_homepage !== undefined ? Boolean(payload.show_toppers_on_homepage) : null,
+        payload.homepage_hero_slides ? JSON.stringify(sanitizeBuilderSections(payload.homepage_hero_slides)) : null,
+        payload.leadership_profiles ? JSON.stringify(sanitizeBuilderSections(payload.leadership_profiles)) : null,
+        mergedApp ? JSON.stringify(mergedApp) : null,
+        mergedFooter ? JSON.stringify(mergedFooter) : null,
+        mergedApp?.primaryColor || payload.primary_color || null,
+        mergedApp?.secondaryColor || payload.secondary_color || null,
+        mergedApp?.accentColor || payload.accent_color || null,
+        mergedApp?.bodyFont || payload.font_family || null,
         c.id,
       ]
     );
-    await logCmsActivity(db, user, { entityType: 'settings', entityId: c.id, action: 'update_website_settings', summary: 'Updated website SEO/footer/theme settings', ip });
+    await recordContentRevision(db, {
+      entityType: mergedApp ? 'theme' : mergedFooter ? 'footer' : 'settings',
+      entityId: String(c.id),
+      previousContent: { primary_color: c.primary_color, appearance_config: c.appearance_config, footer_config: c.footer_config },
+      newContent: { primary_color: res.rows[0].primary_color, appearance_config: res.rows[0].appearance_config, footer_config: res.rows[0].footer_config },
+      versionNumber: c.homepage_version || 1,
+      summary: payload.change_note || 'Updated website & homepage CMS settings',
+      user,
+    });
+    await logCmsActivity(db, user, { entityType: 'settings', entityId: c.id, action: 'update_website_settings', summary: 'Updated website & homepage CMS settings', ip });
     invalidatePublicCaches();
     return res.rows[0];
   }

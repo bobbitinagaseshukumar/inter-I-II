@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import apiClient from '../../../api/client';
 import { ChairmanHeader, ToastBanner } from '../ChairmanShared';
+import HomepageCmsStudio from './HomepageCmsStudio';
 
 const STATUS_BADGES = {
   DRAFT: 'bg-slate-100 text-slate-700 border-slate-300',
@@ -31,7 +32,7 @@ const STATUS_BADGES = {
   ARCHIVED: 'bg-rose-50 text-rose-700 border-rose-300',
 };
 
-export const CmsOverviewPagesBuilderWorkspace = ({ mode = 'dashboard' }) => {
+const CmsOverviewPagesBuilderInner = ({ mode = 'dashboard' }) => {
   const [notice, setNotice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
@@ -637,5 +638,8 @@ export const CmsOverviewPagesBuilderWorkspace = ({ mode = 'dashboard' }) => {
     </div>
   );
 };
+
+export const CmsOverviewPagesBuilderWorkspace = ({ mode = 'dashboard', ...rest }) =>
+  mode === 'homepage' ? <HomepageCmsStudio /> : <CmsOverviewPagesBuilderInner mode={mode} {...rest} />;
 
 export default CmsOverviewPagesBuilderWorkspace;

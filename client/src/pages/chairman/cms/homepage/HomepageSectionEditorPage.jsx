@@ -1,0 +1,557 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Plus, Rocket, Save, Trash2 } from 'lucide-react';
+import apiClient from '../../../../api/client';
+import { usePublicCms } from '../../../../context/PublicCmsContext';
+import { useSettings } from '../../../../context/SettingsContext';
+import { ChairmanHeader, ToastBanner, FilePickerButton } from '../../ChairmanShared';
+import HomepageDraftToolbar from './HomepageDraftToolbar';
+
+const META = {
+  hero: { title: 'Hero Section Editor', subtitle: 'Edit main headline, supporting text, primary/secondary buttons, campus photo, alignment, and highlights.' },
+  about: { title: 'College Introduction Editor', subtitle: 'Edit institutional introduction, vision & mission, leadership notes, campus photo, and value pillars.' },
+  stats: { title: 'Statistics Editor', subtitle: 'Add, edit, remove, reorder, and toggle institutional statistics displayed on the homepage.' },
+  branches: { title: 'Academic Programs Editor', subtitle: 'Configure homepage Academic Programs heading, layout, button text, and linked branches.' },
+  student_features: { title: 'Student Features / Why Choose Us Editor', subtitle: 'Edit Why Choose Us heading, description, CTA, and feature highlight cards.' },
+  facilities: { title: 'Campus Facilities Editor', subtitle: 'Manage independently editable Library, Laboratories, Classrooms, and Sports facility cards.' },
+  campus_life: { title: 'Campus Life Editor', subtitle: 'Edit featured campus spotlight image, clubs, activities, and student events links.' },
+  news: { title: 'News & Announcements Placement', subtitle: 'Configure how centralized News, Timetables, Exams, and Holidays display on the homepage.' },
+  achievements: { title: 'Achievements & Milestones Editor', subtitle: 'Configure verified toppers showcase, heading, and institutional milestone cards.' },
+  admissions_cta: { title: 'Admission Call-to-Action Editor', subtitle: 'Edit admissions banner heading, background, CTA button, and helpline details.' },
+  contact_cta: { title: 'Campus Visit Editor', subtitle: 'Edit Schedule Campus Visit heading, description, form title, and CTA button.' },
+  contact_info: { title: 'Contact Information Editor', subtitle: 'Edit official college address, phones, emails, office hours, and Google Maps link.' },
+};
+
+export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
+  const { sectionKey: paramKey } = useParams();
+  const effectiveKey = propKey || paramKey || 'hero';
+  const isContactInfoMode = effectiveKey === 'contact_info';
+  const dbSectionKey = isContactInfoMode ? 'contact_cta' : effectiveKey;
+
+  const { refresh: refreshPublic } = usePublicCms();
+  const { refreshSettings } = useSettings();
+
+  const [draftState, setDraftState] = useState(null);
+  const [section, setSection] = useState(null);
+  const [settingsForm, setSettingsForm] = useState({});
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiClient.get('/cms/homepage/draft');
+      const d = res?.data || {};
+      setDraftState(d);
+      const sec = (d.sections || []).find((s) => s.section_key === dbSectionKey) || null;
+      setSection(
+        sec
+          ? {
+              ...sec,
+              section_config: { ...(sec.section_config || {}) },
+              style_config: { ...(sec.style_config || {}) },
+            }
+          : null
+      );
+      setSettingsForm(d.settings || {});
+      setDirty(false);
+    } catch (err) {
+      setNotice({ type: 'error', message: err?.message || 'Unable to load section editor' });
+    } finally {
+      setLoading(false);
+    }
+  }, [dbSectionKey]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
+
+  const setSec = (patch) => {
+    setDirty(true);
+    setSection((prev) => ({ ...(prev || {}), ...patch }));
+  };
+
+  const setCfg = (patch) => {
+    setDirty(true);
+    setSection((prev) => ({
+      ...(prev || {}),
+      section_config: { ...(prev?.section_config || {}), ...patch },
+    }));
+  };
+
+  const setStyle = (patch) => {
+    setDirty(true);
+    setSection((prev) => ({
+      ...(prev || {}),
+      style_config: { ...(prev?.style_config || {}), ...patch },
+    }));
+  };
+
+  const setGlobal = (patch) => {
+    setDirty(true);
+    setSettingsForm((prev) => ({ ...prev, ...patch }));
+  };
+
+  const saveChanges = async (publishNow = false) => {
+    setSaving(true);
+    try {
+      const saveAsDraft = !publishNow;
+      if (section) {
+        await apiClient.patch(`/cms/homepage-sections/${dbSectionKey}`, {
+          display_name: section.display_name,
+          is_visible: section.is_visible,
+          heading: section.heading,
+          subheading: section.subheading,
+          max_items: Number(section.max_items) || 4,
+          layout_style: section.layout_style || 'grid',
+          section_config: section.section_config || {},
+          style_config: section.style_config || {},
+          save_as_draft: saveAsDraft,
+        });
+      }
+
+      // Persist coupled college_settings fields safely (Draft or Live)
+      const settingsPayload = {
+        save_as_draft: saveAsDraft,
+        ...(dbSectionKey === 'hero'
+          ? {
+              hero_title: settingsForm.hero_title,
+              hero_subtitle: settingsForm.hero_subtitle,
+              hero_cta_text: settingsForm.hero_cta_text,
+              hero_image_url: settingsForm.hero_image_url,
+            }
+          : {}),
+        ...(dbSectionKey === 'about'
+          ? {
+              about_text: settingsForm.about_text,
+              vision_text: settingsForm.vision_text,
+              mission_text: settingsForm.mission_text,
+              chairman_name: settingsForm.chairman_name,
+              chairman_message: settingsForm.chairman_message,
+              principal_name: settingsForm.principal_name,
+              principal_message: settingsForm.principal_message,
+            }
+          : {}),
+        ...(dbSectionKey === 'stats' ? { quick_stats: settingsForm.quick_stats || [] } : {}),
+        ...(dbSectionKey === 'facilities' ? { facilities_showcase: settingsForm.facilities_showcase || [] } : {}),
+        ...(dbSectionKey === 'achievements' ? { show_toppers_on_homepage: settingsForm.show_toppers_on_homepage !== false } : {}),
+        ...(dbSectionKey === 'admissions_cta'
+          ? {
+              admissions_banner_config: settingsForm.admissions_banner_config || {},
+              admission_phone: settingsForm.admission_phone,
+              admission_email: settingsForm.admission_email,
+            }
+          : {}),
+        ...(dbSectionKey === 'contact_cta'
+          ? {
+              college_name: settingsForm.college_name,
+              address: settingsForm.address,
+              phone: settingsForm.phone,
+              email: settingsForm.email,
+              office_hours: settingsForm.office_hours,
+              campus_map_embed_url: settingsForm.campus_map_embed_url,
+            }
+          : {}),
+      };
+
+      await apiClient.patch('/cms/settings', settingsPayload);
+      if (publishNow) {
+        await Promise.all([refreshPublic?.(), refreshSettings?.()]);
+      }
+      setNotice({
+        type: 'success',
+        message: publishNow ? 'Changes saved and published live!' : 'Draft saved. Preview before publishing live.',
+      });
+      await loadData();
+    } catch (err) {
+      setNotice({ type: 'error', message: err?.response?.data?.message || err?.message || 'Save failed' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const info = META[effectiveKey] || {
+    title: section?.display_name || 'Custom Homepage Section Editor',
+    subtitle: 'Configure section heading, content blocks, styling, and visibility.',
+  };
+  const cfg = section?.section_config || {};
+  const styleCfg = section?.style_config || {};
+
+  return (
+    <div className="space-y-6">
+      <ChairmanHeader
+        eyebrow="Website Management • Dedicated Section Editor"
+        title={info.title}
+        subtitle={info.subtitle}
+        actions={
+          <Link
+            to="/admin/website/homepage/sections"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Section Manager
+          </Link>
+        }
+      />
+      {notice && <ToastBanner notice={notice} onDismiss={() => setNotice(null)} onClear={() => setNotice(null)} />}
+      <HomepageDraftToolbar draftState={draftState} onRefresh={loadData} onNotice={setNotice} hasUnsavedLocal={dirty} />
+
+      {loading ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">Loading editor...</div>
+      ) : !section && !isContactInfoMode ? (
+        <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center text-xs text-rose-700">Section "{effectiveKey}" not found.</div>
+      ) : (
+        <div className="space-y-6 text-xs">
+          {/* Core Section Heading & Visibility */}
+          {section && !isContactInfoMode && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-bold text-slate-900">Heading, Subheading & Visibility</h2>
+                <label className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                  <input type="checkbox" checked={section.is_visible !== false} onChange={(e) => setSec({ is_visible: e.target.checked })} />
+                  <span>Visible on Public Homepage</span>
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Eyebrow Label</label>
+                  <input value={cfg.eyebrow || ''} onChange={(e) => setCfg({ eyebrow: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="font-semibold text-slate-700 block mb-1">Main Heading</label>
+                  <input value={section.heading || ''} onChange={(e) => setSec({ heading: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="font-semibold text-slate-700 block mb-1">Supporting Description / Subheading</label>
+                  <textarea rows={2} value={section.subheading || ''} onChange={(e) => setSec({ subheading: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Max Displayed Items</label>
+                  <input type="number" min={1} max={24} value={section.max_items || 4} onChange={(e) => setSec({ max_items: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Layout Template</label>
+                  <select value={section.layout_style || 'grid'} onChange={(e) => setSec({ layout_style: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                    <option value="split">Split</option>
+                    <option value="grid">Grid</option>
+                    <option value="banner">Banner</option>
+                    <option value="list">List</option>
+                    <option value="carousel">Carousel</option>
+                    <option value="ticker">Ticker</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* HERO SPECIFIC */}
+          {dbSectionKey === 'hero' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h2 className="text-sm font-bold text-slate-900">Hero Buttons, Media Placement & Trust Highlights</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Primary Button Text</label>
+                  <input value={cfg.primaryCtaLabel || settingsForm.hero_cta_text || ''} onChange={(e) => { setCfg({ primaryCtaLabel: e.target.value }); setGlobal({ hero_cta_text: e.target.value }); }} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Primary Destination URL</label>
+                  <input value={cfg.primaryCtaUrl || '/admissions'} onChange={(e) => setCfg({ primaryCtaUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Secondary Button Text</label>
+                  <input value={cfg.secondaryCtaLabel || ''} onChange={(e) => setCfg({ secondaryCtaLabel: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Secondary Destination URL</label>
+                  <input value={cfg.secondaryCtaUrl || '#about'} onChange={(e) => setCfg({ secondaryCtaUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2 flex items-end gap-2">
+                  <div className="flex-1">
+                    <label className="font-semibold text-slate-700 block mb-1">Hero Campus Image URL</label>
+                    <input value={cfg.imageUrl || settingsForm.hero_image_url || ''} onChange={(e) => { setCfg({ imageUrl: e.target.value }); setGlobal({ hero_image_url: e.target.value }); }} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                  </div>
+                  <FilePickerButton label="Upload Hero Media" accept="image/*" onFileLoaded={(r) => { if (r?.dataUrl) { setCfg({ imageUrl: r.dataUrl }); setGlobal({ hero_image_url: r.dataUrl }); } }} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Image Position</label>
+                    <select value={cfg.imagePosition || 'right'} onChange={(e) => setCfg({ imagePosition: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                      <option value="right">Right</option>
+                      <option value="left">Left</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Image Crop</label>
+                    <select value={cfg.imageCrop || 'cover'} onChange={(e) => setCfg({ imageCrop: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                      <option value="cover">Cover</option>
+                      <option value="contain">Contain</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Default Hero Fallback Headline</label>
+                  <input value={settingsForm.hero_title || ''} onChange={(e) => setGlobal({ hero_title: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Badge Text</label>
+                  <input value={cfg.badgeText || ''} onChange={(e) => setCfg({ badgeText: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+              </div>
+              <label className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                <input type="checkbox" checked={Boolean(cfg.preferSectionContent)} onChange={(e) => setCfg({ preferSectionContent: e.target.checked })} />
+                <span>Always use this Hero Section heading/CTA instead of Hero Banners carousel</span>
+              </label>
+            </div>
+          )}
+
+          {/* COLLEGE INTRODUCTION (ABOUT) */}
+          {dbSectionKey === 'about' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h2 className="text-sm font-bold text-slate-900">College Narrative, Vision, Leadership & Photo</h2>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="flex-1">
+                  <label className="font-semibold text-slate-700 block mb-1">College Photograph URL</label>
+                  <input value={cfg.imageUrl || ''} onChange={(e) => setCfg({ imageUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <FilePickerButton label="Upload Photo" accept="image/*" onFileLoaded={(r) => r?.dataUrl && setCfg({ imageUrl: r.dataUrl })} />
+                <select value={cfg.imagePosition || 'left'} onChange={(e) => setCfg({ imagePosition: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                  <option value="left">Photo Left</option>
+                  <option value="right">Photo Right</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">About Text</label>
+                  <textarea rows={3} value={settingsForm.about_text || ''} onChange={(e) => setGlobal({ about_text: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Extra Supporting Paragraph</label>
+                  <textarea rows={3} value={cfg.extraParagraph || ''} onChange={(e) => setCfg({ extraParagraph: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Vision Statement</label>
+                  <textarea rows={2} value={settingsForm.vision_text || ''} onChange={(e) => setGlobal({ vision_text: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Mission Statement</label>
+                  <textarea rows={2} value={settingsForm.mission_text || ''} onChange={(e) => setGlobal({ mission_text: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Learn More CTA Label</label>
+                  <input value={cfg.ctaLabel || ''} onChange={(e) => setCfg({ ctaLabel: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Learn More URL</label>
+                  <input value={cfg.ctaUrl || '/about'} onChange={(e) => setCfg({ ctaUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STATISTICS */}
+          {dbSectionKey === 'stats' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">Verified Institutional Statistics</h2>
+                <button
+                  type="button"
+                  onClick={() => setGlobal({ quick_stats: [...(settingsForm.quick_stats || []), { value: '100%', label: 'Verified Metric', prefix: '', suffix: '' }] })}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Statistic
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {(settingsForm.quick_stats || []).map((st, idx) => (
+                  <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-slate-700">Statistic #{idx + 1}</span>
+                      <button type="button" onClick={() => setGlobal({ quick_stats: settingsForm.quick_stats.filter((_, i) => i !== idx) })} className="text-rose-600"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input placeholder="Prefix" value={st.prefix || ''} onChange={(e) => { const next = [...settingsForm.quick_stats]; next[idx] = { ...st, prefix: e.target.value }; setGlobal({ quick_stats: next }); }} className="px-2 py-1.5 rounded border border-slate-200 bg-white" />
+                      <input placeholder="Value" value={st.value || ''} onChange={(e) => { const next = [...settingsForm.quick_stats]; next[idx] = { ...st, value: e.target.value }; setGlobal({ quick_stats: next }); }} className="px-2 py-1.5 rounded border border-slate-200 bg-white font-bold" />
+                      <input placeholder="Suffix" value={st.suffix || ''} onChange={(e) => { const next = [...settingsForm.quick_stats]; next[idx] = { ...st, suffix: e.target.value }; setGlobal({ quick_stats: next }); }} className="px-2 py-1.5 rounded border border-slate-200 bg-white" />
+                    </div>
+                    <input placeholder="Label" value={st.label || ''} onChange={(e) => { const next = [...settingsForm.quick_stats]; next[idx] = { ...st, label: e.target.value }; setGlobal({ quick_stats: next }); }} className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* STUDENT FEATURES / CAMPUS LIFE / CUSTOM CARDS */}
+          {(dbSectionKey === 'student_features' || dbSectionKey === 'campus_life' || section?.section_type === 'custom') && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              {dbSectionKey === 'campus_life' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-slate-100">
+                  <input placeholder="Featured Campus Life Title" value={cfg.featuredTitle || ''} onChange={(e) => setCfg({ featuredTitle: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                  <div className="flex gap-2">
+                    <input placeholder="Featured Image URL" value={cfg.featuredImageUrl || ''} onChange={(e) => setCfg({ featuredImageUrl: e.target.value })} className="flex-1 px-3 py-2 rounded-lg border border-slate-200" />
+                    <FilePickerButton label="Upload" accept="image/*" onFileLoaded={(r) => r?.dataUrl && setCfg({ featuredImageUrl: r.dataUrl })} />
+                  </div>
+                  <textarea rows={2} placeholder="Featured Description" value={cfg.featuredDescription || ''} onChange={(e) => setCfg({ featuredDescription: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200" />
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">Editable Section Cards</h2>
+                <button
+                  type="button"
+                  onClick={() => setCfg({ cards: [...(cfg.cards || []), { title: 'New Highlight', description: '', linkUrl: '' }] })}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Card
+                </button>
+              </div>
+              {(cfg.cards || []).map((c, idx) => (
+                <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                  <input placeholder="Card Title" value={c.title || ''} onChange={(e) => { const next = [...cfg.cards]; next[idx] = { ...c, title: e.target.value }; setCfg({ cards: next }); }} className="px-2.5 py-1.5 rounded border border-slate-200 bg-white font-semibold" />
+                  <input placeholder="Description" value={c.description || ''} onChange={(e) => { const next = [...cfg.cards]; next[idx] = { ...c, description: e.target.value }; setCfg({ cards: next }); }} className="px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                  <div className="flex gap-2">
+                    <input placeholder="Link URL" value={c.linkUrl || ''} onChange={(e) => { const next = [...cfg.cards]; next[idx] = { ...c, linkUrl: e.target.value }; setCfg({ cards: next }); }} className="flex-1 px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                    <button type="button" onClick={() => setCfg({ cards: cfg.cards.filter((_, i) => i !== idx) })} className="text-rose-600 px-2"><Trash2 className="w-3.5 h-3.5" /></button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* FACILITIES */}
+          {dbSectionKey === 'facilities' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">Campus Facilities Showcase Cards</h2>
+                <button
+                  type="button"
+                  onClick={() => setGlobal({ facilities_showcase: [...(settingsForm.facilities_showcase || []), { title: 'New Facility', category: 'Laboratories', metric: '', description: '', imageUrl: '', isVisible: true }] })}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Facility
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(settingsForm.facilities_showcase || []).map((fac, idx) => (
+                  <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold">Facility #{idx + 1}</span>
+                      <button type="button" onClick={() => setGlobal({ facilities_showcase: settingsForm.facilities_showcase.filter((_, i) => i !== idx) })} className="text-rose-600"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </div>
+                    <input placeholder="Title" value={fac.title || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, title: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white font-semibold" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input placeholder="Category" value={fac.category || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, category: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                      <input placeholder="Metric Badge" value={fac.metric || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, metric: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                    </div>
+                    <input placeholder="Image URL" value={fac.imageUrl || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, imageUrl: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                    <textarea rows={2} placeholder="Description" value={fac.description || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, description: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ADMISSIONS CTA */}
+          {dbSectionKey === 'admissions_cta' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h2 className="text-sm font-bold text-slate-900">Admissions Banner & Helpline Details</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input placeholder="Badge Label" value={settingsForm.admissions_banner_config?.badge || ''} onChange={(e) => setGlobal({ admissions_banner_config: { ...(settingsForm.admissions_banner_config || {}), badge: e.target.value } })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Primary CTA Label" value={cfg.ctaLabel || ''} onChange={(e) => setCfg({ ctaLabel: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Admissions Phone" value={settingsForm.admission_phone || ''} onChange={(e) => setGlobal({ admission_phone: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Admissions Email" value={settingsForm.admission_email || ''} onChange={(e) => setGlobal({ admission_email: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
+            </div>
+          )}
+
+          {/* CONTACT INFO / CAMPUS VISIT */}
+          {dbSectionKey === 'contact_cta' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h2 className="text-sm font-bold text-slate-900">Campus Contact Info & Visit Request Form</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input placeholder="Official College Name" value={settingsForm.college_name || ''} onChange={(e) => setGlobal({ college_name: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Campus Phone" value={settingsForm.phone || ''} onChange={(e) => setGlobal({ phone: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Official Email" value={settingsForm.email || ''} onChange={(e) => setGlobal({ email: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Office Hours" value={settingsForm.office_hours || ''} onChange={(e) => setGlobal({ office_hours: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Full Address" value={settingsForm.address || ''} onChange={(e) => setGlobal({ address: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200" />
+                <input placeholder="Google Maps Embed / Directions URL" value={settingsForm.campus_map_embed_url || ''} onChange={(e) => setGlobal({ campus_map_embed_url: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
+            </div>
+          )}
+
+          {/* ACHIEVEMENTS */}
+          {dbSectionKey === 'achievements' && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <label className="inline-flex items-center gap-2 font-semibold text-slate-800">
+                <input type="checkbox" checked={settingsForm.show_toppers_on_homepage !== false} onChange={(e) => setGlobal({ show_toppers_on_homepage: e.target.checked })} />
+                <span>Display Verified Toppers & Hall of Fame on Homepage</span>
+              </label>
+            </div>
+          )}
+
+          {/* SECTION STYLING & LAYOUT */}
+          {section && !isContactInfoMode && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h2 className="text-sm font-bold text-slate-900">Section Styling, Colors & Alignment</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Background Color</label>
+                  <input type="text" placeholder="e.g. #FFFFFF" value={styleCfg.backgroundColor || ''} onChange={(e) => setStyle({ backgroundColor: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Heading Color</label>
+                  <input type="text" placeholder="e.g. #171717" value={styleCfg.headingColor || ''} onChange={(e) => setStyle({ headingColor: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Text Color</label>
+                  <input type="text" placeholder="e.g. #626A73" value={styleCfg.textColor || ''} onChange={(e) => setStyle({ textColor: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono" />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Text Alignment</label>
+                  <select value={styleCfg.textAlign || 'left'} onChange={(e) => setStyle({ textAlign: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-3 pt-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => saveChanges(false)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 font-semibold text-slate-800 disabled:opacity-50"
+            >
+              <Save className="w-4 h-4" /> Save as Draft
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => saveChanges(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 font-semibold text-white disabled:opacity-50"
+            >
+              <Rocket className="w-4 h-4" /> Save & Publish Live
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default HomepageSectionEditorPage;
