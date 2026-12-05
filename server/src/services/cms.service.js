@@ -137,14 +137,17 @@ export class CmsService {
   // =========================================================================
 
   static async promoteDueScheduledHomepage() {
-    const dueRes = await db.query(
-      `SELECT id FROM website_homepage_configurations
-       WHERE status = 'SCHEDULED' AND scheduled_at IS NOT NULL AND scheduled_at <= NOW()
-       ORDER BY scheduled_at ASC LIMIT 1`
-    ).catch(() => ({ rows: [] }));
-    if (dueRes.rows.length > 0) {
-      await this.restoreHomepageVersion(dueRes.rows[0].id, { publishNow: true }, { id: null, name: 'Scheduler', role: 'system' }, null).catch(() => {});
-    }
+    return cache.wrap('public:cms:sched-check', 30_000, async () => {
+      const dueRes = await db.query(
+        `SELECT id FROM website_homepage_configurations
+         WHERE status = 'SCHEDULED' AND scheduled_at IS NOT NULL AND scheduled_at <= NOW()
+         ORDER BY scheduled_at ASC LIMIT 1`
+      ).catch(() => ({ rows: [] }));
+      if (dueRes.rows.length > 0) {
+        await this.restoreHomepageVersion(dueRes.rows[0].id, { publishNow: true }, { id: null, name: 'Scheduler', role: 'system' }, null).catch(() => {});
+      }
+      return true;
+    });
   }
 
   static async getPublicBootstrap() {
