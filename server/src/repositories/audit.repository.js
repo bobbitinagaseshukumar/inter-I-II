@@ -1,11 +1,12 @@
+import crypto from 'crypto';
 import { db } from '../database/index.js';
 import { BaseRepository } from './base.repository.js';
 
 /**
  * Centralized Append-Only Audit Repository
  * Writes immutable records carrying actor identity, role, action, module,
- * record ID, previous/new snapshots, IP/User-Agent, and X-Request-Id correlation.
- * Database triggers prevent UPDATE/DELETE on audit_logs & admin_audit_logs.
+ * record ID, previous/new snapshots, IP/User-Agent, X-Request-Id correlation,
+ * and SHA-256 tamper-evident hash-chaining across sequential audit_logs entries.
  */
 class AuditRepositoryClass extends BaseRepository {
   constructor() {
@@ -31,14 +32,30 @@ class AuditRepositoryClass extends BaseRepository {
     const runner = this.resolveRunner(client);
     const safeEntityId = entityId !== null && entityId !== undefined ? String(entityId) : null;
 
+    let prevHash = 'GENESIS';
+    try {
+      const lastRes = await runner.query(
+        `SELECT entry_hash FROM audit_logs WHERE entry_hash IS NOT NULL ORDER BY created_at DESC LIMIT 1`
+      );
+      if (lastRes.rows[0]?.entry_hash) prevHash = lastRes.rows[0].entry_hash;
+    } catch {
+      prevHash = 'GENESIS';
+    }
+    const chainTs = new Date().toISOString();
+    const entryHash = crypto
+      .createHash('sha256')
+      .update(`${prevHash}|${action}|${module}|${entityType}|${safeEntityId || ''}|${userId || ''}|${requestId || ''}|${chainTs}`)
+      .digest('hex');
+
     const tasks = [
       runner
         .query(
           `INSERT INTO audit_logs (
              user_id, actor_role, module, request_id,
              action, entity_type, entity_id,
-             ip_address, user_agent, old_values, new_values
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+             ip_address, user_agent, old_values, new_values,
+             previous_hash, entry_hash
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
           [
             userId || null,
             actorRole || 'system',
@@ -51,6 +68,8 @@ class AuditRepositoryClass extends BaseRepository {
             userAgent || null,
             previousValues ? JSON.stringify(previousValues) : null,
             newValues ? JSON.stringify(newValues) : null,
+            prevHash,
+            entryHash,
           ]
         )
         .catch(() => null),

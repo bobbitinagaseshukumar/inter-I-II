@@ -65,11 +65,24 @@ export const authenticateToken = async (req, res, next) => {
         }
         if (decoded.sid) {
           const tokRes = await db.query(
-            `SELECT is_revoked FROM user_tokens WHERE session_id = $1 AND user_id = $2 LIMIT 1`,
+            `SELECT is_revoked, last_active_at FROM user_tokens WHERE session_id = $1 AND user_id = $2 LIMIT 1`,
             [decoded.sid, decoded.id]
           ).catch(() => ({ rows: [] }));
-          if (tokRes.rows[0]?.is_revoked) {
+          const sessRow = tokRes.rows[0];
+          if (sessRow?.is_revoked) {
             return next(ApiError.unauthorized('This session has been revoked. Please sign in again.', 'SESSION_REVOKED'));
+          }
+          if (sessRow?.last_active_at) {
+            const polCached = cache.get('sec_enforced_policies');
+            const idleLimitMin = Number(polCached?.sessionMaxIdleMinutes || 240);
+            const idleMs = Date.now() - new Date(sessRow.last_active_at).getTime();
+            if (idleLimitMin > 0 && idleMs > idleLimitMin * 60 * 1000) {
+              await db.query(`UPDATE user_tokens SET is_revoked = TRUE, logout_at = CURRENT_TIMESTAMP WHERE session_id = $1`, [decoded.sid]).catch(() => {});
+              return next(ApiError.unauthorized('Session timed out due to inactivity.', 'SESSION_IDLE_EXPIRED'));
+            }
+            if (idleMs > 60_000) {
+              db.query(`UPDATE user_tokens SET last_active_at = CURRENT_TIMESTAMP WHERE session_id = $1`, [decoded.sid]).catch(() => {});
+            }
           }
         }
         decoded.role = liveUser.role_name || decoded.role;

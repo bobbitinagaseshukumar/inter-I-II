@@ -37,6 +37,7 @@ import portalRoutes from './portalRoutes.js';
 import controlCenterRoutes from './controlCenterRoutes.js';
 import systemAdminRoutes from './systemAdminRoutes.js';
 import { userNotificationRouter, adminNotificationRouter } from './notificationSystemRoutes.js';
+import { userSecurityRouter, adminSecurityRouter } from './securityCenterRoutes.js';
 
 const router = Router();
 
@@ -80,6 +81,8 @@ router.use('/control-center', controlCenterRoutes);
 router.use('/system-admin', systemAdminRoutes);
 router.use('/notifications', userNotificationRouter);
 router.use('/admin/notifications', adminNotificationRouter);
+router.use('/security/me', userSecurityRouter);
+router.use('/admin/security', adminSecurityRouter);
 router.use('/academic-documents', academicDocumentRoutes);
 router.use('/homework', academicDocumentRoutes);
 

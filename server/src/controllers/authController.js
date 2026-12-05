@@ -5,12 +5,12 @@ import { db } from '../database/index.js';
 
 export const login = async (req, res, next) => {
   try {
-    const { email, password, role } = req.body;
+    const { email, identifier, password, role } = req.body;
     const ipAddress = req.ip || req.headers['x-forwarded-for'];
     const userAgent = req.headers['user-agent'];
 
     const result = await AuthService.login({
-      identifier: email,
+      identifier: identifier || email,
       password,
       role,
       ipAddress,

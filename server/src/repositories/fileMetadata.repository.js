@@ -17,8 +17,8 @@ class FileMetadataRepositoryClass extends BaseRepository {
       `INSERT INTO file_metadata (
          bucket_name, storage_key, public_url, original_filename, mime_type,
          file_size_bytes, checksum_sha256, domain, entity_type, entity_id,
-         access_level, uploaded_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         access_level, uploaded_by, signature_verified, scan_status, data_classification
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
        RETURNING *`,
       [
         data.bucket_name,
@@ -33,14 +33,24 @@ class FileMetadataRepositoryClass extends BaseRepository {
         data.entity_id ? String(data.entity_id) : null,
         data.access_level || 'authenticated',
         data.uploaded_by || null,
+        Boolean(data.signature_verified),
+        data.scan_status || 'not_scanned',
+        data.data_classification || 'confidential',
       ]
     );
     return res.rows[0];
   }
 
-  async listByDomain({ domain = null, entityType = null, entityId = null, page = 1, limit = 30 } = {}) {
+  async listByDomain({ domain = null, entityType = null, entityId = null, actor = null, page = 1, limit = 30 } = {}) {
     const conds = ['is_deleted = FALSE'];
     const params = [];
+    const actorRole = String(actor?.role || '').toLowerCase();
+    const isPrivileged = ['chairman', 'super_admin', 'principal', 'admin_staff', 'accountant'].includes(actorRole);
+
+    if (actor && !isPrivileged) {
+      params.push(actor.id || actor.userId || null);
+      conds.push(`(access_level = 'public' OR uploaded_by = $${params.length})`);
+    }
     if (domain) {
       params.push(domain);
       conds.push(`domain = $${params.length}`);

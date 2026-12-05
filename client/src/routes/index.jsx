@@ -199,6 +199,10 @@ const NotificationOverviewCenterPage = lazy(() => import('../pages/admin/notific
 const NotificationComposerTemplatesPage = lazy(() => import('../pages/admin/notifications/NotificationComposerTemplatesPage'));
 const NotificationRulesRemindersPage = lazy(() => import('../pages/admin/notifications/NotificationRulesRemindersPage'));
 const NotificationJobsAutomationPage = lazy(() => import('../pages/admin/notifications/NotificationJobsAutomationPage'));
+const SecurityOverviewPoliciesPage = lazy(() => import('../pages/admin/security/SecurityOverviewPoliciesPage'));
+const SecuritySessionsAccessAuditPage = lazy(() => import('../pages/admin/security/SecuritySessionsAccessAuditPage'));
+const SecurityIncidentsVulnsPage = lazy(() => import('../pages/admin/security/SecurityIncidentsVulnsPage'));
+const SecurityBackupRecoveryReportsPage = lazy(() => import('../pages/admin/security/SecurityBackupRecoveryReportsPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -1107,6 +1111,45 @@ export const AppRouter = () => {
             <Route path="/admin/notifications/preferences" element={<NotificationRulesRemindersPage mode="preferences" />} />
             <Route path="/admin/notifications/settings" element={<NotificationRulesRemindersPage mode="settings" />} />
             <Route path="/admin/notifications/audit" element={<NotificationOverviewCenterPage mode="audit" />} />
+
+            {/* 0D. Prompt 29 Complete Security, Data Protection, Audit, Backup Verification & DR (36 Dedicated Routes) */}
+            <Route path="/admin/security" element={<SecurityOverviewPoliciesPage mode="overview" />} />
+            <Route path="/admin/security/overview" element={<SecurityOverviewPoliciesPage mode="overview" />} />
+            <Route path="/admin/security/dashboard" element={<SecurityOverviewPoliciesPage mode="dashboard" />} />
+            <Route path="/admin/security/policies" element={<SecurityOverviewPoliciesPage mode="policies" />} />
+            <Route path="/admin/security/rbac-audit" element={<SecurityOverviewPoliciesPage mode="rbac-audit" />} />
+            <Route path="/admin/security/users" element={<SecurityOverviewPoliciesPage mode="users" />} />
+            <Route path="/admin/security/authentication" element={<SecurityOverviewPoliciesPage mode="authentication" />} />
+            <Route path="/admin/security/password-policies" element={<SecurityOverviewPoliciesPage mode="password-policies" />} />
+            <Route path="/admin/security/mfa" element={<SecurityOverviewPoliciesPage mode="mfa" />} />
+            <Route path="/admin/security/login-activity" element={<SecuritySessionsAccessAuditPage mode="login-activity" />} />
+            <Route path="/admin/security/failed-logins" element={<SecuritySessionsAccessAuditPage mode="failed-logins" />} />
+            <Route path="/admin/security/sessions" element={<SecuritySessionsAccessAuditPage mode="sessions" />} />
+            <Route path="/admin/security/devices" element={<SecuritySessionsAccessAuditPage mode="devices" />} />
+            <Route path="/admin/security/suspicious-activity" element={<SecuritySessionsAccessAuditPage mode="suspicious-activity" />} />
+            <Route path="/admin/security/api-security" element={<SecuritySessionsAccessAuditPage mode="api-security" />} />
+            <Route path="/admin/security/database-security" element={<SecuritySessionsAccessAuditPage mode="database-security" />} />
+            <Route path="/admin/security/data-access" element={<SecuritySessionsAccessAuditPage mode="data-access" />} />
+            <Route path="/admin/security/data-protection" element={<SecuritySessionsAccessAuditPage mode="data-protection" />} />
+            <Route path="/admin/security/file-security" element={<SecuritySessionsAccessAuditPage mode="file-security" />} />
+            <Route path="/admin/security/encryption" element={<SecuritySessionsAccessAuditPage mode="encryption" />} />
+            <Route path="/admin/security/retention" element={<SecuritySessionsAccessAuditPage mode="retention" />} />
+            <Route path="/admin/security/exports" element={<SecuritySessionsAccessAuditPage mode="exports" />} />
+            <Route path="/admin/security/privacy" element={<SecuritySessionsAccessAuditPage mode="privacy" />} />
+            <Route path="/admin/security/audit-logs" element={<SecuritySessionsAccessAuditPage mode="audit-logs" />} />
+            <Route path="/admin/security/incidents" element={<SecurityIncidentsVulnsPage mode="incidents" />} />
+            <Route path="/admin/security/incident-response" element={<SecurityIncidentsVulnsPage mode="incident-response" />} />
+            <Route path="/admin/security/vulnerabilities" element={<SecurityIncidentsVulnsPage mode="vulnerabilities" />} />
+            <Route path="/admin/security/dependencies" element={<SecurityIncidentsVulnsPage mode="dependencies" />} />
+            <Route path="/admin/security/backups" element={<SecurityBackupRecoveryReportsPage mode="backups" />} />
+            <Route path="/admin/security/backup-verification" element={<SecurityBackupRecoveryReportsPage mode="backup-verification" />} />
+            <Route path="/admin/security/restore-testing" element={<SecurityBackupRecoveryReportsPage mode="restore-testing" />} />
+            <Route path="/admin/security/disaster-recovery" element={<SecurityBackupRecoveryReportsPage mode="disaster-recovery" />} />
+            <Route path="/admin/security/recovery-history" element={<SecurityBackupRecoveryReportsPage mode="recovery-history" />} />
+            <Route path="/admin/security/reports" element={<SecurityBackupRecoveryReportsPage mode="reports" />} />
+            <Route path="/admin/security/compliance" element={<SecurityOverviewPoliciesPage mode="compliance" />} />
+            <Route path="/admin/security/settings" element={<SecurityOverviewPoliciesPage mode="settings" />} />
+            <Route path="/admin/security/config-history" element={<SecurityOverviewPoliciesPage mode="config-history" />} />
 
             {/* Super Admin fallback */}
             <Route path="/dashboard/super-admin" element={<ChairmanExecutiveDashboard mode="overview" />} />

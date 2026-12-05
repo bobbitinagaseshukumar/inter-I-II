@@ -16,6 +16,7 @@ export class StorageController {
       domain: req.query.domain,
       entityType: req.query.entity_type,
       entityId: req.query.entity_id,
+      actor: req.user,
       page: req.query.page,
       limit: req.query.limit,
     });
@@ -23,7 +24,10 @@ export class StorageController {
   });
 
   static getOne = asyncHandler(async (req, res) => {
-    const file = await StorageService.getFileById(req.params.id, req.user);
+    const file = await StorageService.getFileById(req.params.id, req.user, {
+      requestId: req.id,
+      ipAddress: req.ip,
+    });
     return ApiResponse.success(res, file, 'File metadata retrieved.');
   });
 

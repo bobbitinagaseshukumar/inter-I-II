@@ -31,7 +31,9 @@ export const errorHandler = (err, req, res, next) => {
   // Fallback to internal error if not an ApiError instance
   if (!(error instanceof ApiError)) {
     const statusCode = err.statusCode || 500;
-    const message = err.message || 'An unexpected internal error occurred';
+    const message = env.isProduction && statusCode >= 500
+      ? 'An unexpected internal server error occurred.'
+      : (err.message || 'An unexpected internal error occurred');
     error = new ApiError(statusCode, message, 'INTERNAL_SERVER_ERROR');
   }
 

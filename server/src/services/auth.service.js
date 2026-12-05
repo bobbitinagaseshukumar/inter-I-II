@@ -7,6 +7,39 @@ import { ApiError } from '../utils/apiError.js';
 import { validatePassword } from '../utils/passwordPolicy.js';
 import { sendTransactionalEmail } from './email.service.js';
 import { ROLES } from '../config/roles.js';
+import { cache } from '../utils/cache.js';
+
+async function getEnforcedAuthPolicies() {
+  const cached = cache.get('sec_enforced_policies');
+  if (cached) return cached;
+  const defaults = {
+    maxFailedAttempts: 5,
+    lockoutDurationMinutes: 30,
+    privilegedMfaRequired: true,
+    sessionMaxIdleMinutes: 240,
+  };
+  if (!db.pool) return defaults;
+  try {
+    const res = await db.query(
+      `SELECT policy_key, rules_json, is_enforced FROM security_policies WHERE policy_key IN ('account_lockout', 'authentication_hardening')`
+    );
+    for (const row of res.rows) {
+      if (!row.is_enforced || !row.rules_json) continue;
+      if (row.policy_key === 'account_lockout') {
+        if (row.rules_json.max_failed_attempts) defaults.maxFailedAttempts = Number(row.rules_json.max_failed_attempts);
+        if (row.rules_json.lockout_duration_minutes) defaults.lockoutDurationMinutes = Number(row.rules_json.lockout_duration_minutes);
+      }
+      if (row.policy_key === 'authentication_hardening') {
+        if (typeof row.rules_json.privileged_mfa_required === 'boolean') defaults.privilegedMfaRequired = row.rules_json.privileged_mfa_required;
+        if (row.rules_json.session_max_idle_minutes) defaults.sessionMaxIdleMinutes = Number(row.rules_json.session_max_idle_minutes);
+      }
+    }
+    cache.set('sec_enforced_policies', defaults, 30_000);
+  } catch {
+    // Use safe defaults before migration 049
+  }
+  return defaults;
+}
 
 // Development mock accounts fallback for zero-network testing
 const DEV_MOCK_ACCOUNTS = {
@@ -244,8 +277,8 @@ export class AuthService {
       }
     }
 
-    // Fallback in standalone development
-    if (!user && DEV_MOCK_ACCOUNTS[cleanIdentifier]) {
+    // Fallback only in offline standalone development (never when DB connected or production)
+    if (!user && !env.isProduction && !db.pool && DEV_MOCK_ACCOUNTS[cleanIdentifier]) {
       const dev = DEV_MOCK_ACCOUNTS[cleanIdentifier];
       user = {
         id: dev.id,
@@ -333,16 +366,17 @@ export class AuthService {
       throw ApiError.forbidden('Your account is currently suspended. Please contact institutional administration.');
     }
 
-    // Verify Password
+    // Verify Password against enforced lockout policy
+    const policy = await getEnforcedAuthPolicies();
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
       const failedCount = (user.failed_login_attempts || 0) + 1;
       let shouldLock = false;
       let lockUntil = null;
 
-      if (failedCount >= 5) {
+      if (failedCount >= policy.maxFailedAttempts) {
         shouldLock = true;
-        lockUntil = new Date(Date.now() + 30 * 60 * 1000); // Lock for 30 minutes
+        lockUntil = new Date(Date.now() + policy.lockoutDurationMinutes * 60 * 1000);
       }
 
       if (db.pool) {
@@ -393,11 +427,15 @@ export class AuthService {
       };
     }
 
-    // Check MFA requirement for Chairman and Principal
-    const requiresMfa = (user.role === 'chairman' || user.role === 'principal' || user.mfa_enabled);
+    // Check MFA requirement for privileged accounts and MFA-enrolled users
+    const requiresMfa = Boolean(
+      user.mfa_enabled || (policy.privilegedMfaRequired && (user.role === 'chairman' || user.role === 'principal'))
+    );
     if (requiresMfa) {
-      // Preset school portal OTP to 123456 for immediate verification & review
-      const otp = '123456';
+      const otp =
+        !env.isProduction && process.env.ALLOW_DEV_DEMO_OTP === 'true'
+          ? '123456'
+          : crypto.randomInt(100000, 999999).toString();
       const otpHashed = hashToken(otp);
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
@@ -520,7 +558,7 @@ export class AuthService {
       }
     }
 
-    if (!user && DEV_MOCK_ACCOUNTS[cleanEmail]) {
+    if (!user && !env.isProduction && !db.pool && DEV_MOCK_ACCOUNTS[cleanEmail]) {
       const dev = DEV_MOCK_ACCOUNTS[cleanEmail];
       user = {
         id: dev.id,
@@ -667,10 +705,10 @@ export class AuthService {
       if (res.rows.length > 0) user = res.rows[0];
     }
 
-    if (!user) {
-      // Check dev mock
+    if (!user && !env.isProduction && !db.pool) {
+      // Offline dev mock only
       const dev = Object.values(DEV_MOCK_ACCOUNTS).find((a) => a.id === decoded.userId);
-      if (dev && (otp === '123456' || otp === '202627')) {
+      if (dev && process.env.ALLOW_DEV_DEMO_OTP === 'true' && otp === '123456') {
         user = {
           id: dev.id,
           email: dev.email,
@@ -686,20 +724,41 @@ export class AuthService {
       throw ApiError.unauthorized('Invalid verification session.');
     }
 
-    // Verify database OTP if present (also allow present portal preset OTP '123456')
+    // Verify single-use cryptographic OTP hash or hashed MFA recovery code (never expose/log plaintext OTP)
     const cleanOtp = otp.trim();
-    const isPresetOtp = cleanOtp === '123456';
+    let verified = false;
     if (user.mfa_otp_hash) {
-      if (!isPresetOtp && user.mfa_otp_hash !== otpHashed) {
-        throw ApiError.unauthorized('Invalid verification code entered.');
+      if (user.mfa_otp_hash === otpHashed) {
+        if (user.mfa_otp_expires_at && new Date(user.mfa_otp_expires_at) < new Date()) {
+          throw ApiError.unauthorized('Verification code has expired. Please log in again.');
+        }
+        verified = true;
       }
-      if (!isPresetOtp && user.mfa_otp_expires_at && new Date(user.mfa_otp_expires_at) < new Date()) {
-        throw ApiError.unauthorized('Verification code has expired. Please log in again.');
-      }
-      // Consume OTP
-      if (db.pool) {
-        await db.query(`UPDATE users SET mfa_otp_hash = NULL, mfa_otp_expires_at = NULL WHERE id = $1`, [user.id]);
-      }
+    }
+
+    if (!verified && db.pool) {
+      // Support hashed single-use MFA recovery codes
+      const rcHash = hashToken(`${user.id}:${cleanOtp.toUpperCase()}`);
+      const rcRes = await db.query(
+        `UPDATE mfa_recovery_codes SET used_at = CURRENT_TIMESTAMP
+         WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL RETURNING id`,
+        [user.id, rcHash]
+      );
+      if (rcRes.rows.length > 0) verified = true;
+    }
+
+    if (!verified) {
+      await this.logSecurityEvent({
+        userId: user.id,
+        eventType: 'MFA_FAILED',
+        ipAddress,
+        userAgent,
+      });
+      throw ApiError.unauthorized('Invalid or expired MFA verification code.');
+    }
+
+    if (db.pool) {
+      await db.query(`UPDATE users SET mfa_otp_hash = NULL, mfa_otp_expires_at = NULL WHERE id = $1`, [user.id]);
     }
 
     const tokens = generateTokens(user);
@@ -845,8 +904,7 @@ export class AuthService {
       if (res.rows.length > 0) tokenRecord = res.rows[0];
     }
 
-    // In local dev testing without remote DB
-    if (!tokenRecord && token === 'demo-reset-token') {
+    if (!tokenRecord && !env.isProduction && !db.pool && token === 'demo-reset-token') {
       tokenRecord = {
         id: 'mock-token-id',
         user_id: 'f8d1e2a3-0000-4000-a000-000000000002',
@@ -873,13 +931,14 @@ export class AuthService {
     if (db.pool) {
       await db.query(
         `UPDATE users
-         SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, force_password_reset = FALSE, is_locked = FALSE, failed_login_attempts = 0
+         SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, force_password_reset = FALSE,
+             is_locked = FALSE, failed_login_attempts = 0, session_invalidated_at = CURRENT_TIMESTAMP
          WHERE id = $2`,
         [newPasswordHash, tokenRecord.user_id]
       );
       await db.query(`UPDATE password_reset_tokens SET is_used = TRUE, used_at = CURRENT_TIMESTAMP WHERE id = $1`, [tokenRecord.id]);
-      // Invalidate active user tokens
-      await db.query(`UPDATE user_tokens SET is_revoked = TRUE WHERE user_id = $1`, [tokenRecord.user_id]);
+      await db.query(`UPDATE user_tokens SET is_revoked = TRUE, logout_at = CURRENT_TIMESTAMP WHERE user_id = $1`, [tokenRecord.user_id]);
+      cache.del(`auth_user_${tokenRecord.user_id}`);
     }
 
     // Send confirmation email

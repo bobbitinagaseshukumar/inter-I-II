@@ -178,7 +178,7 @@ async function runFoundationIntegrationTests() {
     });
     assert(badMime.status === 400, `Unsupported MIME file rejected with 400 (Got: ${badMime.status})`);
 
-    const sampleB64 = Buffer.from('PDF-TEST-HEADER-OK').toString('base64');
+    const sampleB64 = Buffer.from('%PDF-1.4-TEST-HEADER-OK').toString('base64');
     const uploaded = await reqJson(baseUrl, '/storage/upload', {
       method: 'POST',
       token: chairmanToken,
