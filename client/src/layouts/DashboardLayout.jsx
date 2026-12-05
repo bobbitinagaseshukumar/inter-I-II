@@ -4,6 +4,7 @@ import { DashboardSidebar } from '../components/layout/DashboardSidebar';
 import { DashboardTopbar } from '../components/layout/DashboardTopbar';
 import { useAuth } from '../context/AuthContext';
 import { getNavigationForRole } from '../config/navigation.config';
+import SeoHead from '../components/seo/SeoHead';
 
 /**
  * Global Authenticated Enterprise ERP Shell
@@ -44,6 +45,13 @@ export const DashboardLayout = ({
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+      <SeoHead
+        forceNoIndex
+        seoMeta={{
+          title: `${role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')} Workspace | College Portal`,
+          isPrivate: true,
+        }}
+      />
       <DashboardSidebar
         role={role}
         isCollapsed={isCollapsed}

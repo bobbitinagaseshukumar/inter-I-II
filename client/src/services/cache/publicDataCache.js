@@ -234,6 +234,10 @@ class BoundedPublicCache {
         this.invalidatePrefix('/public/pages');
         changed = true;
       }
+      if (prev.seoVersion && prev.seoVersion !== v.seoVersion) {
+        this.invalidatePrefix('/public/seo-meta');
+        changed = true;
+      }
 
       this.versions = v;
       this._persistToSessionStorage();

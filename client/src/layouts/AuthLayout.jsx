@@ -1,13 +1,18 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
+import SeoHead from '../components/seo/SeoHead';
 
 /**
  * Clean Authentication Flow Outlet
- * Allows auth views (LoginPage, ForgotPasswordPage, ResetPasswordPage)
- * to render full-bleed, responsive layouts with their own dedicated design surfaces.
+ * Enforces noindex/nofollow so login/reset routes stay strictly excluded from search engines.
  */
 export const AuthLayout = () => {
-  return <Outlet />;
+  return (
+    <>
+      <SeoHead forceNoIndex seoMeta={{ title: 'Portal Login | College Portal', isPrivate: true }} />
+      <Outlet />
+    </>
+  );
 };
 
 export default AuthLayout;

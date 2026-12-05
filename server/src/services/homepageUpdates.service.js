@@ -127,15 +127,17 @@ export class HomepageUpdateCacheService {
       const res = await db.query(
         `SELECT COALESCE(updates_content_version, 1)::bigint AS updates_version,
                 COALESCE(bootstrap_content_version, 1)::bigint AS bootstrap_version,
-                COALESCE(theme_content_version, 1)::bigint AS theme_version
+                COALESCE(theme_content_version, 1)::bigint AS theme_version,
+                COALESCE(seo_content_version, 1)::bigint AS seo_version
          FROM college_settings ORDER BY id ASC LIMIT 1`
       );
-      const row = res.rows[0] || { updates_version: 1, bootstrap_version: 1, theme_version: 1 };
+      const row = res.rows[0] || { updates_version: 1, bootstrap_version: 1, theme_version: 1, seo_version: 1 };
       return {
         updatesVersion: Number(row.updates_version),
         bootstrapVersion: Number(row.bootstrap_version),
         themeVersion: Number(row.theme_version),
-        combinedVersion: `${row.bootstrap_version}.${row.updates_version}.${row.theme_version}`,
+        seoVersion: Number(row.seo_version),
+        combinedVersion: `${row.bootstrap_version}.${row.updates_version}.${row.theme_version}.${row.seo_version}`,
       };
     });
   }

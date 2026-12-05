@@ -84,12 +84,6 @@ export const PublicCmsProvider = ({ children }) => {
     };
   }, [refresh]);
 
-  useDocumentSeo({
-    title: bootstrap?.settings?.seoDefaultTitle || bootstrap?.settings?.collegeName,
-    description: bootstrap?.settings?.seoDefaultDescription,
-    noIndex: bootstrap?.settings?.robotsIndexable === false,
-  });
-
   return (
     <PublicCmsContext.Provider
       value={{

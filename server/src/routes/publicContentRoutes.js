@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { PublicContentController } from '../controllers/publicContentController.js';
 import { CmsController } from '../controllers/cmsController.js';
 import { HomepageUpdatesController } from '../controllers/homepageUpdatesController.js';
+import { SeoController } from '../controllers/seoController.js';
 import { validateRequest } from '../middleware/validate.js';
 import { contactEnquiryLimiter } from '../middleware/rateLimiter.js';
 import { publicContactEnquirySchema } from '../validators/cms.schemas.js';
@@ -34,10 +35,12 @@ router.post('/documents/:slug/download', CmsController.recordDocumentDownload);
 // Public Contact / Enquiry Submission (rate limited + validated)
 router.post('/contact', contactEnquiryLimiter, validateRequest(publicContactEnquirySchema), CmsController.submitContactEnquiry);
 
-// SEO Sitemap, Robots & Redirect Resolver
+// SEO Metadata, Crawler HTML, Sitemap, Robots & Redirect Resolver
+router.get('/seo-meta', SeoController.getPublicSeoMeta);
+router.get('/seo-html', SeoController.getPublicSeoHtml);
 router.get('/redirect-check', CmsController.resolveRedirect);
-router.get('/sitemap.xml', CmsController.getSitemapXml);
-router.get('/robots.txt', CmsController.getRobotsTxt);
+router.get('/sitemap.xml', SeoController.getSitemapXml);
+router.get('/robots.txt', SeoController.getRobotsTxt);
 
 // Specific content collections (Publications Engine)
 router.get('/news', PublicContentController.listNews);

@@ -219,6 +219,10 @@ const UpdatesOverviewAndAnalyticsPage = lazy(() => import('../pages/chairman/cms
 const UpdatesDirectoryPage = lazy(() => import('../pages/chairman/cms/updates/UpdatesDirectoryPage'));
 const UpdateCreateEditPage = lazy(() => import('../pages/chairman/cms/updates/UpdateCreateEditPage'));
 const TickerAndPlacementStudioPage = lazy(() => import('../pages/chairman/cms/updates/TickerAndPlacementStudioPage'));
+const SeoOverviewAndAuditPage = lazy(() => import('../pages/chairman/cms/seo/SeoOverviewAndAuditPage'));
+const SeoGlobalAndTechnicalPage = lazy(() => import('../pages/chairman/cms/seo/SeoGlobalAndTechnicalPage'));
+const SeoPageAndContentEditorPage = lazy(() => import('../pages/chairman/cms/seo/SeoPageAndContentEditorPage'));
+const SeoPreviewAndSocialStudioPage = lazy(() => import('../pages/chairman/cms/seo/SeoPreviewAndSocialStudioPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -1067,7 +1071,28 @@ export const AppRouter = () => {
             <Route path="/admin/website/updates/history" element={<UpdatesOverviewAndAnalyticsPage mode="history" />} />
             <Route path="/admin/website/updates/analytics" element={<UpdatesOverviewAndAnalyticsPage mode="analytics" />} />
             <Route path="/admin/website/updates/settings" element={<UpdatesOverviewAndAnalyticsPage mode="settings" />} />
-            <Route path="/admin/website/seo" element={<CmsNavSeoEnquiriesWorkspace mode="seo" />} />
+            <Route path="/admin/website/seo" element={<SeoOverviewAndAuditPage mode="overview" />} />
+            <Route path="/admin/website/seo/overview" element={<SeoOverviewAndAuditPage mode="overview" />} />
+            <Route path="/admin/website/seo/global" element={<SeoGlobalAndTechnicalPage mode="global" />} />
+            <Route path="/admin/website/seo/homepage" element={<SeoPageAndContentEditorPage mode="homepage" />} />
+            <Route path="/admin/website/seo/pages" element={<SeoPageAndContentEditorPage mode="pages" />} />
+            <Route path="/admin/website/seo/content" element={<SeoPageAndContentEditorPage mode="content" />} />
+            <Route path="/admin/website/seo/preview" element={<SeoPreviewAndSocialStudioPage mode="search-preview" />} />
+            <Route path="/admin/website/seo/social" element={<SeoPreviewAndSocialStudioPage mode="social" />} />
+            <Route path="/admin/website/seo/open-graph" element={<SeoPreviewAndSocialStudioPage mode="open-graph" />} />
+            <Route path="/admin/website/seo/twitter" element={<SeoPreviewAndSocialStudioPage mode="twitter" />} />
+            <Route path="/admin/website/seo/structured-data" element={<SeoPreviewAndSocialStudioPage mode="structured-data" />} />
+            <Route path="/admin/website/seo/sitemap" element={<SeoGlobalAndTechnicalPage mode="sitemap" />} />
+            <Route path="/admin/website/seo/robots" element={<SeoGlobalAndTechnicalPage mode="robots" />} />
+            <Route path="/admin/website/seo/canonical" element={<SeoGlobalAndTechnicalPage mode="canonical" />} />
+            <Route path="/admin/website/seo/redirects" element={<SeoGlobalAndTechnicalPage mode="redirects" />} />
+            <Route path="/admin/website/seo/indexing" element={<SeoPageAndContentEditorPage mode="indexing" />} />
+            <Route path="/admin/website/seo/broken-links" element={<SeoOverviewAndAuditPage mode="broken-links" />} />
+            <Route path="/admin/website/seo/audit" element={<SeoOverviewAndAuditPage mode="audit" />} />
+            <Route path="/admin/website/seo/reports" element={<SeoOverviewAndAuditPage mode="reports" />} />
+            <Route path="/admin/website/seo/search-console" element={<SeoGlobalAndTechnicalPage mode="search-console" />} />
+            <Route path="/admin/website/seo/history" element={<SeoOverviewAndAuditPage mode="history" />} />
+            <Route path="/admin/website/seo/settings" element={<SeoGlobalAndTechnicalPage mode="settings" />} />
             <Route path="/admin/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
             <Route path="/admin/website/forms" element={<CmsNavSeoEnquiriesWorkspace mode="forms" />} />
             <Route path="/admin/website/footer" element={<FooterEditorPage />} />
