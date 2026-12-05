@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, ExternalLink, Mail, MapPin, Phone } from 'lucide-r
 import { Button } from '../../ui/Button/Button';
 import apiClient from '../../../api/client';
 import { resolveMediaUrl } from '../../media/mediaUtils';
+import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
 
 export const AdmissionCTASection = ({ section, liveSettings }) => {
   const cfg = section?.section_config || {};
@@ -220,7 +221,9 @@ export const CustomSection = ({ section }) => {
   const cfg = section?.section_config || {};
   const styleCfg = section?.style_config || {};
   const align = styleCfg.textAlign === 'center' ? 'text-center mx-auto' : '';
-  const items = Array.isArray(cfg.items) ? cfg.items : [];
+  const items = Array.isArray(cfg.cards) && cfg.cards.length > 0 ? cfg.cards : Array.isArray(cfg.items) ? cfg.items : [];
+  const hasImage = Boolean(cfg.imageUrl || cfg.imageMedia?.url);
+  const imgLeft = cfg.imagePosition === 'left';
 
   return (
     <section
@@ -232,29 +235,43 @@ export const CustomSection = ({ section }) => {
         borderColor: 'var(--cms-border-color, #E8EAED)',
       }}
     >
-      <div className="mx-auto px-4 sm:px-6 lg:px-8 space-y-6" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
-        <div className={`max-w-3xl space-y-3 ${align}`}>
-          {cfg.eyebrow && (
-            <span className="text-xs font-semibold uppercase tracking-wider block" style={{ color: 'var(--cms-accent, #2563EB)' }}>
-              {cfg.eyebrow}
-            </span>
-          )}
-          {section?.heading && (
-            <h2 className="text-3xl font-bold tracking-tight" style={{ color: styleCfg.headingColor || 'var(--cms-heading-color, #171717)' }}>
-              {section.heading}
-            </h2>
-          )}
-          {section?.subheading && <p className="text-sm leading-relaxed">{section.subheading}</p>}
-          {cfg.body && <div className="text-sm leading-relaxed whitespace-pre-line">{cfg.body}</div>}
-          {cfg.ctaLabel && (
-            <div className="pt-2">
-              <Link
-                to={cfg.ctaUrl || '/admissions'}
-                className="inline-flex items-center px-5 py-2.5 text-xs font-semibold"
-                style={{ backgroundColor: 'var(--cms-btn-bg, #2563EB)', color: 'var(--cms-btn-text, #FFFFFF)', borderRadius: 'var(--cms-btn-radius, 8px)' }}
-              >
-                {cfg.ctaLabel}
-              </Link>
+      <div className="mx-auto px-4 sm:px-6 lg:px-8 space-y-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
+        <div className={hasImage ? 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-center' : ''}>
+          <div className={`${hasImage ? `lg:col-span-7 ${imgLeft ? 'lg:order-2' : ''}` : `max-w-3xl ${align}`} space-y-3`}>
+            {cfg.eyebrow && (
+              <span className="text-xs font-semibold uppercase tracking-wider block" style={{ color: 'var(--cms-accent, #2563EB)' }}>
+                {cfg.eyebrow}
+              </span>
+            )}
+            {section?.heading && (
+              <h2 className="text-3xl font-bold tracking-tight" style={{ color: styleCfg.headingColor || 'var(--cms-heading-color, #171717)' }}>
+                {section.heading}
+              </h2>
+            )}
+            {section?.subheading && <p className="text-sm leading-relaxed">{section.subheading}</p>}
+            {cfg.body && <div className="text-sm leading-relaxed whitespace-pre-line">{cfg.body}</div>}
+            {cfg.ctaLabel && (
+              <div className="pt-2">
+                <Link
+                  to={cfg.ctaUrl || '/admissions'}
+                  className="inline-flex items-center px-5 py-2.5 text-xs font-semibold"
+                  style={{ backgroundColor: 'var(--cms-btn-bg, #2563EB)', color: 'var(--cms-btn-text, #FFFFFF)', borderRadius: 'var(--cms-btn-radius, 8px)' }}
+                >
+                  {cfg.ctaLabel}
+                </Link>
+              </div>
+            )}
+          </div>
+          {hasImage && (
+            <div className={`lg:col-span-5 ${imgLeft ? 'lg:order-1' : ''}`}>
+              <div className="overflow-hidden border bg-[#F7F8FA]" style={{ borderRadius: 'var(--cms-card-radius, 16px)', borderColor: 'var(--cms-border-color, #E8EAED)' }}>
+                <ResponsiveCmsImage
+                  src={cfg.imageUrl}
+                  media={cfg.imageMedia}
+                  alt={section?.heading || section?.display_name || 'Section media'}
+                  className="w-full h-72 sm:h-80 object-cover"
+                />
+              </div>
             </div>
           )}
         </div>
@@ -264,6 +281,11 @@ export const CustomSection = ({ section }) => {
               <div key={idx} className="p-5 bg-white border border-[#E8EAED]" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
                 {item.title && <h3 className="text-sm font-bold text-[#171717]">{item.title}</h3>}
                 {item.description && <p className="text-xs text-[#626A73] mt-1">{item.description}</p>}
+                {item.linkUrl && (
+                  <Link to={item.linkUrl} className="inline-block mt-2 text-xs font-semibold hover:underline" style={{ color: 'var(--cms-link-color, #2563EB)' }}>
+                    Learn More →
+                  </Link>
+                )}
               </div>
             ))}
           </div>

@@ -861,10 +861,15 @@ export class MediaLibraryService {
       return { ...v, variants: vars, variantUrls: this.buildVariantMap(vars) };
     });
     const currentVersion = versions.find((v) => v.id === asset.current_version_id) || versions[0] || null;
+    const primaryStorageKey = currentVersion?.storage_key || asset.storage_key;
+    const storageHealthy = primaryStorageKey
+      ? await StorageService.mediaObjectExists(primaryStorageKey)
+      : Boolean(asset.url);
 
     return {
       ...asset,
       media_url: asset.url,
+      storageHealthy,
       currentVersion,
       variantUrls: currentVersion?.variantUrls || {},
       versions,

@@ -214,6 +214,12 @@ export const MediaDetailsAndEditorPage = ({ mode = 'details' }) => {
                 <div><strong>Format / Size:</strong> {asset.mime_type} • {formatBytes(asset.file_size_bytes)}</div>
                 <div><strong>Dimensions:</strong> {asset.width || '?'} x {asset.height || '?'} px</div>
                 <div><strong>Uploaded By:</strong> {asset.uploaded_by_name || 'Admin'}</div>
+                <div>
+                  <strong>Storage Verification:</strong>{' '}
+                  <span className={asset.storageHealthy !== false ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}>
+                    {asset.storageHealthy !== false ? 'Verified on Storage' : 'Missing Binary Object'}
+                  </span>
+                </div>
                 <div className="truncate"><strong>SHA-256:</strong> <code className="text-[10px]">{asset.checksum || 'N/A'}</code></div>
               </div>
             </div>

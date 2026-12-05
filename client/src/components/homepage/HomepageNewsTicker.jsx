@@ -173,9 +173,15 @@ export const HomepageNewsTicker = ({
                     0% { transform: translateX(0%); }
                     100% { transform: translateX(-50%); }
                   }
+                  @media (prefers-reduced-motion: reduce) {
+                    .apex-marquee-track {
+                      animation: none !important;
+                      transform: none !important;
+                    }
+                  }
                 `}</style>
                 <div
-                  className="flex items-center gap-8 w-max"
+                  className="apex-marquee-track flex items-center gap-8 w-max"
                   style={
                     scrollingActive
                       ? { animation: `apexMarqueeScroll ${speedSec}s linear infinite` }

@@ -1134,6 +1134,26 @@ export class CmsService {
     if (curRes.rows.length === 0) throw ApiError.notFound('Homepage section not found');
     const current = curRes.rows[0];
 
+    if (payload.expected_version !== undefined && payload.expected_version !== null) {
+      const setVer = (await db.query(`SELECT homepage_version FROM college_settings ORDER BY id ASC LIMIT 1`)).rows[0]?.homepage_version || 1;
+      if (Number(payload.expected_version) !== Number(setVer)) {
+        throw ApiError.conflict(
+          `Another administrator published a newer homepage version (v${setVer}). Please reload before saving section "${sectionKey}".`,
+          'CONCURRENT_MODIFICATION_CONFLICT'
+        );
+      }
+    }
+    if (payload.expected_draft_updated_at && current.updated_at) {
+      const expectedMs = new Date(payload.expected_draft_updated_at).getTime();
+      const actualMs = new Date(current.updated_at).getTime();
+      if (Number.isFinite(expectedMs) && actualMs > expectedMs + 1000) {
+        throw ApiError.conflict(
+          `Section "${sectionKey}" was modified by another administrator since you opened it. Please refresh to merge changes.`,
+          'CONCURRENT_MODIFICATION_CONFLICT'
+        );
+      }
+    }
+
     const cleanConfig =
       payload.section_config !== undefined && payload.section_config !== null
         ? sanitizeBuilderSections([payload.section_config])[0]
@@ -1307,6 +1327,7 @@ export class CmsService {
     return {
       hasDraft,
       homepageVersion: s.homepage_version || 1,
+      draftUpdatedAt: s.updated_at || null,
       draftStatus: hasDraft ? 'DRAFT' : (s.homepage_draft_status || 'CLEAN'),
       scheduledAt: s.homepage_scheduled_at || null,
       settings: effectiveSettings,
@@ -1328,9 +1349,25 @@ export class CmsService {
   }
 
   static async saveHomepageDraft(payload, user, ip) {
-    const curRes = await db.query(`SELECT id, draft_homepage_bundle, homepage_version FROM college_settings ORDER BY id ASC LIMIT 1`);
+    const curRes = await db.query(`SELECT id, draft_homepage_bundle, homepage_version, updated_at FROM college_settings ORDER BY id ASC LIMIT 1`);
     if (curRes.rows.length === 0) throw ApiError.notFound('College settings missing');
     const c = curRes.rows[0];
+    if (payload.expected_version !== undefined && payload.expected_version !== null && Number(payload.expected_version) !== Number(c.homepage_version || 1)) {
+      throw ApiError.conflict(
+        `Homepage version changed to v${c.homepage_version}. Reload the editor before saving your draft.`,
+        'CONCURRENT_MODIFICATION_CONFLICT'
+      );
+    }
+    if (payload.expected_draft_updated_at && c.updated_at) {
+      const expectedMs = new Date(payload.expected_draft_updated_at).getTime();
+      const actualMs = new Date(c.updated_at).getTime();
+      if (Number.isFinite(expectedMs) && actualMs > expectedMs + 1000) {
+        throw ApiError.conflict(
+          'Another administrator saved newer draft changes. Reload before overwriting.',
+          'CONCURRENT_MODIFICATION_CONFLICT'
+        );
+      }
+    }
     const prevBundle = c.draft_homepage_bundle || {};
     const sanitized = sanitizeBuilderSections([payload])[0] || {};
     const nextBundle = {
@@ -1358,9 +1395,15 @@ export class CmsService {
     return this.getHomepageDraft();
   }
 
-  static async publishHomepage({ change_note = 'Published homepage update', scheduled_at = null } = {}, user, ip) {
+  static async publishHomepage({ change_note = 'Published homepage update', scheduled_at = null, expected_version = null } = {}, user, ip) {
     const isScheduledFuture = scheduled_at && new Date(scheduled_at).getTime() > Date.now() + 5000;
     const draftState = await this.getHomepageDraft();
+    if (expected_version !== undefined && expected_version !== null && Number(expected_version) !== Number(draftState.homepageVersion || 1)) {
+      throw ApiError.conflict(
+        `Homepage already updated to v${draftState.homepageVersion} by another administrator. Refresh draft preview before publishing.`,
+        'CONCURRENT_MODIFICATION_CONFLICT'
+      );
+    }
 
     const published = await withTransaction(async (client) => {
       const s = draftState.settings;

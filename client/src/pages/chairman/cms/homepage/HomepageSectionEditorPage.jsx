@@ -7,6 +7,7 @@ import { useSettings } from '../../../../context/SettingsContext';
 import { ChairmanHeader, ToastBanner, FilePickerButton } from '../../ChairmanShared';
 import HomepageDraftToolbar from './HomepageDraftToolbar';
 import MediaPickerModal from '../../../../components/media/MediaPickerModal';
+import { resolveMediaUrl } from '../../../../components/media/mediaUtils';
 
 const META = {
   hero: { title: 'Hero Section Editor', subtitle: 'Edit main headline, supporting text, primary/secondary buttons, campus photo, alignment, and highlights.' },
@@ -121,6 +122,8 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
           section_config: section.section_config || {},
           style_config: section.style_config || {},
           save_as_draft: saveAsDraft,
+          expected_version: draftState?.homepageVersion,
+          expected_draft_updated_at: section.updated_at,
         });
       }
 
@@ -281,6 +284,9 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2 flex items-end gap-2">
+                  {(cfg.imageUrl || settingsForm.hero_image_url) && (
+                    <img src={resolveMediaUrl(cfg.imageUrl || settingsForm.hero_image_url)} alt="Hero thumbnail" className="w-12 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                  )}
                   <div className="flex-1">
                     <label className="font-semibold text-slate-700 block mb-1">Hero Campus Image URL</label>
                     <input value={cfg.imageUrl || settingsForm.hero_image_url || ''} onChange={(e) => { setCfg({ imageUrl: e.target.value }); setGlobal({ hero_image_url: e.target.value }); }} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
@@ -346,6 +352,9 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
             <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
               <h2 className="text-sm font-bold text-slate-900">College Narrative, Vision, Leadership & Photo</h2>
               <div className="flex flex-wrap items-end gap-2">
+                {cfg.imageUrl && (
+                  <img src={resolveMediaUrl(cfg.imageUrl)} alt="Intro thumbnail" className="w-12 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                )}
                 <div className="flex-1">
                   <label className="font-semibold text-slate-700 block mb-1">College Photograph URL</label>
                   <input value={cfg.imageUrl || ''} onChange={(e) => setCfg({ imageUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
@@ -457,7 +466,9 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900">Editable Section Cards</h2>
+                <h2 className="text-sm font-bold text-slate-900">
+                  {section?.section_type === 'custom' ? 'Custom Section Content, Image, CTA & Cards' : 'Editable Section Cards'}
+                </h2>
                 <button
                   type="button"
                   onClick={() => setCfg({ cards: [...(cfg.cards || []), { title: 'New Highlight', description: '', linkUrl: '' }] })}
@@ -466,6 +477,59 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
                   <Plus className="w-3.5 h-3.5" /> Add Card
                 </button>
               </div>
+              {section?.section_type === 'custom' && (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Paragraph Body Text</label>
+                    <textarea
+                      rows={3}
+                      placeholder="Write detailed section narrative text..."
+                      value={cfg.body || ''}
+                      onChange={(e) => setCfg({ body: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">Button Label</label>
+                      <input value={cfg.ctaLabel || ''} placeholder="e.g. Learn More" onChange={(e) => setCfg({ ctaLabel: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white" />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">Button Destination URL</label>
+                      <input value={cfg.ctaUrl || ''} placeholder="/admissions" onChange={(e) => setCfg({ ctaUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white" />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">Image Side</label>
+                      <select value={cfg.imagePosition || 'right'} onChange={(e) => setCfg({ imagePosition: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                        <option value="right">Image Right</option>
+                        <option value="left">Image Left</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    {cfg.imageUrl && (
+                      <img src={resolveMediaUrl(cfg.imageUrl)} alt="Section preview" className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0" />
+                    )}
+                    <div className="flex-1">
+                      <label className="font-semibold text-slate-700 block mb-1">Section Image URL</label>
+                      <input value={cfg.imageUrl || ''} placeholder="https://... or Media Library asset" onChange={(e) => setCfg({ imageUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMediaModal({
+                          sectionKey: dbSectionKey,
+                          fieldKey: 'imageUrl',
+                          onApply: (picked) => setCfg({ imageUrl: picked.url, imageMedia: picked }),
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" /> Media Library / Crop
+                    </button>
+                  </div>
+                </div>
+              )}
               {(cfg.cards || []).map((c, idx) => (
                 <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                   <input placeholder="Card Title" value={c.title || ''} onChange={(e) => { const next = [...cfg.cards]; next[idx] = { ...c, title: e.target.value }; setCfg({ cards: next }); }} className="px-2.5 py-1.5 rounded border border-slate-200 bg-white font-semibold" />

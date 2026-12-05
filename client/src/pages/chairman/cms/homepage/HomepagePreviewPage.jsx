@@ -7,7 +7,7 @@ import HomepageRenderer from '../../../../components/homepage/HomepageRenderer';
 import HomepageDraftToolbar from './HomepageDraftToolbar';
 
 export const HomepagePreviewPage = () => {
-  const { bundle } = usePublicCms();
+  const { bundle, homepageUpdates } = usePublicCms();
   const [viewport, setViewport] = useState('desktop'); // 'desktop' | 'tablet' | 'mobile'
   const [selectedKey, setSelectedKey] = useState('all');
   const [previewBoot, setPreviewBoot] = useState(null);
@@ -104,7 +104,7 @@ export const HomepagePreviewPage = () => {
             className="bg-white rounded-xl border border-slate-300 shadow-lg overflow-hidden transition-all"
             style={{ width: widthStyle, minWidth: viewport === 'desktop' ? '100%' : widthStyle }}
           >
-            <HomepageRenderer bootstrap={filteredBootstrap} bundle={bundle} isPreview />
+            <HomepageRenderer bootstrap={filteredBootstrap} bundle={bundle} homepageUpdates={homepageUpdates} isPreview />
           </div>
         )}
       </div>

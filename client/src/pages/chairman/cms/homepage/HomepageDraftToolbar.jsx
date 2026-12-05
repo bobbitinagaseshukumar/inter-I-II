@@ -13,7 +13,10 @@ export const HomepageDraftToolbar = ({ draftState, onRefresh, onNotice, hasUnsav
   const handlePublish = async () => {
     setBusy(true);
     try {
-      await apiClient.post('/cms/homepage/publish', { change_note: 'Published via Chairman Website Management' });
+      await apiClient.post('/cms/homepage/publish', {
+        change_note: 'Published via Chairman Website Management',
+        expected_version: draftState?.homepageVersion,
+      });
       await Promise.all([onRefresh?.(), refreshPublic?.(), refreshSettings?.()]);
       onNotice?.({ type: 'success', message: 'Draft changes published live to the public college homepage.' });
     } catch (err) {

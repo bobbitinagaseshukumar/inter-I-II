@@ -150,6 +150,8 @@ export const cmsHomepageSectionUpdateSchema = z.object({
     style_config: z.record(z.any()).optional(),
     save_as_draft: z.boolean().optional(),
     change_note: z.string().max(400).optional(),
+    expected_version: z.coerce.number().int().optional().nullable(),
+    expected_draft_updated_at: z.string().optional().nullable(),
   }),
 });
 
@@ -181,6 +183,8 @@ export const cmsHomepagePublishSchema = z.object({
   body: z.object({
     change_note: z.string().max(400).optional(),
     scheduled_at: z.string().datetime().optional().nullable(),
+    expected_version: z.coerce.number().int().optional().nullable(),
+    expected_draft_updated_at: z.string().optional().nullable(),
   }).optional().default({}),
 });
 

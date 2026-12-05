@@ -347,6 +347,17 @@ export class StorageService {
     }
   }
 
+  static async mediaObjectExists(storageKey) {
+    if (!storageKey) return false;
+    try {
+      const fullPath = this.resolveSafeStoragePath(storageKey);
+      const st = await fs.stat(fullPath);
+      return st.isFile() && st.size > 0;
+    } catch {
+      return false;
+    }
+  }
+
   static async deleteMediaObject(storageKey) {
     if (!storageKey) return false;
     try {

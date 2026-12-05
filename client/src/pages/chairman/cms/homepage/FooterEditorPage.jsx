@@ -6,6 +6,7 @@ import { useSettings } from '../../../../context/SettingsContext';
 import { ChairmanHeader, ToastBanner, FilePickerButton } from '../../ChairmanShared';
 import HomepageDraftToolbar from './HomepageDraftToolbar';
 import MediaPickerModal from '../../../../components/media/MediaPickerModal';
+import { resolveMediaUrl } from '../../../../components/media/mediaUtils';
 
 export const FooterEditorPage = () => {
   const { refresh: refreshPublic } = usePublicCms();
@@ -147,6 +148,9 @@ export const FooterEditorPage = () => {
                 />
               </div>
               <div className="sm:col-span-2 flex items-end gap-2">
+                {form.footer_config.footerLogoUrl && (
+                  <img src={resolveMediaUrl(form.footer_config.footerLogoUrl)} alt="Footer logo preview" className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+                )}
                 <div className="flex-1">
                   <label className="font-semibold text-slate-700 block mb-1">Footer Logo URL</label>
                   <input
