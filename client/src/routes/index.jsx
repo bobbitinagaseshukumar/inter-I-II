@@ -223,6 +223,10 @@ const SeoOverviewAndAuditPage = lazy(() => import('../pages/chairman/cms/seo/Seo
 const SeoGlobalAndTechnicalPage = lazy(() => import('../pages/chairman/cms/seo/SeoGlobalAndTechnicalPage'));
 const SeoPageAndContentEditorPage = lazy(() => import('../pages/chairman/cms/seo/SeoPageAndContentEditorPage'));
 const SeoPreviewAndSocialStudioPage = lazy(() => import('../pages/chairman/cms/seo/SeoPreviewAndSocialStudioPage'));
+const EnquiryOverviewAndReportsPage = lazy(() => import('../pages/chairman/cms/enquiries/EnquiryOverviewAndReportsPage'));
+const EnquiryDirectoryPage = lazy(() => import('../pages/chairman/cms/enquiries/EnquiryDirectoryPage'));
+const EnquiryDetailWorkspacePage = lazy(() => import('../pages/chairman/cms/enquiries/EnquiryDetailWorkspacePage'));
+const EnquiryBuilderAndConfigPage = lazy(() => import('../pages/chairman/cms/enquiries/EnquiryBuilderAndConfigPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -1106,8 +1110,38 @@ export const AppRouter = () => {
             <Route path="/admin/website/seo/search-console" element={<SeoGlobalAndTechnicalPage mode="search-console" />} />
             <Route path="/admin/website/seo/history" element={<SeoOverviewAndAuditPage mode="history" />} />
             <Route path="/admin/website/seo/settings" element={<SeoGlobalAndTechnicalPage mode="settings" />} />
-            <Route path="/admin/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
-            <Route path="/admin/website/forms" element={<CmsNavSeoEnquiriesWorkspace mode="forms" />} />
+            <Route path="/admin/website/enquiries/overview" element={<EnquiryOverviewAndReportsPage mode="overview" />} />
+            <Route path="/admin/website/enquiries/all" element={<EnquiryDirectoryPage queue="all" />} />
+            <Route path="/admin/website/enquiries/contact" element={<EnquiryDirectoryPage queue="contact" />} />
+            <Route path="/admin/website/enquiries/admissions" element={<EnquiryDirectoryPage queue="admission" />} />
+            <Route path="/admin/website/enquiries/academic" element={<EnquiryDirectoryPage queue="academic" />} />
+            <Route path="/admin/website/enquiries/parent" element={<EnquiryDirectoryPage queue="parent" />} />
+            <Route path="/admin/website/enquiries/visits" element={<EnquiryDirectoryPage queue="visit" />} />
+            <Route path="/admin/website/enquiries/callbacks" element={<EnquiryDirectoryPage queue="callback" />} />
+            <Route path="/admin/website/enquiries/general" element={<EnquiryDirectoryPage queue="general" />} />
+            <Route path="/admin/website/enquiries/pending" element={<EnquiryDirectoryPage queue="pending" />} />
+            <Route path="/admin/website/enquiries/new" element={<EnquiryDirectoryPage queue="new" />} />
+            <Route path="/admin/website/enquiries/assigned" element={<EnquiryDirectoryPage queue="assigned" />} />
+            <Route path="/admin/website/enquiries/in-progress" element={<EnquiryDirectoryPage queue="in_progress" />} />
+            <Route path="/admin/website/enquiries/waiting" element={<EnquiryDirectoryPage queue="waiting_for_response" />} />
+            <Route path="/admin/website/enquiries/resolved" element={<EnquiryDirectoryPage queue="resolved" />} />
+            <Route path="/admin/website/enquiries/closed" element={<EnquiryDirectoryPage queue="closed" />} />
+            <Route path="/admin/website/enquiries/spam" element={<EnquiryDirectoryPage queue="spam" />} />
+            <Route path="/admin/website/enquiries/details" element={<EnquiryDetailWorkspacePage mode="detail" />} />
+            <Route path="/admin/website/enquiries/assignment" element={<EnquiryDirectoryPage queue="assignment" />} />
+            <Route path="/admin/website/enquiries/followups" element={<EnquiryDirectoryPage queue="followups" />} />
+            <Route path="/admin/website/enquiries/notes" element={<EnquiryDetailWorkspacePage mode="notes" />} />
+            <Route path="/admin/website/enquiries/responses" element={<EnquiryDetailWorkspacePage mode="responses" />} />
+            <Route path="/admin/website/enquiries/templates" element={<EnquiryBuilderAndConfigPage mode="templates" />} />
+            <Route path="/admin/website/enquiries/form-builder" element={<EnquiryBuilderAndConfigPage mode="form-builder" />} />
+            <Route path="/admin/website/enquiries/categories" element={<EnquiryBuilderAndConfigPage mode="categories" />} />
+            <Route path="/admin/website/enquiries/sources" element={<EnquiryOverviewAndReportsPage mode="sources" />} />
+            <Route path="/admin/website/enquiries/reports" element={<EnquiryOverviewAndReportsPage mode="reports" />} />
+            <Route path="/admin/website/enquiries/settings" element={<EnquiryBuilderAndConfigPage mode="settings" />} />
+            <Route path="/admin/website/enquiries/activity" element={<EnquiryOverviewAndReportsPage mode="activity" />} />
+            <Route path="/admin/website/enquiries/:id" element={<EnquiryDetailWorkspacePage mode="detail" />} />
+            <Route path="/admin/website/contact" element={<EnquiryDirectoryPage queue="all" />} />
+            <Route path="/admin/website/forms" element={<EnquiryBuilderAndConfigPage mode="form-builder" />} />
             <Route path="/admin/website/footer" element={<FooterEditorPage />} />
             <Route path="/admin/website/appearance" element={<GlobalAppearanceEditorPage />} />
             <Route path="/admin/website/analytics" element={<CmsNavSeoEnquiriesWorkspace mode="analytics" />} />

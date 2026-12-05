@@ -6,6 +6,12 @@ import apiClient from '../../../api/client';
 import { resolveMediaUrl } from '../../media/mediaUtils';
 import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
 import SectionShell from './SectionShell';
+import {
+  AdmissionEnquiryForm,
+  CallbackRequestForm,
+  CampusVisitRequestForm,
+  ContactMessageForm,
+} from '../../public/PublicEnquiryForms';
 
 export const AdmissionCTASection = ({ section, liveSettings }) => {
   const cfg = section?.section_config || {};
@@ -177,46 +183,28 @@ export const ContactSection = ({ section, liveSettings, branches, isPreview = fa
             </div>
           </div>
 
-          <div className="lg:col-span-7 p-6 sm:p-8 border border-[#E8EAED] bg-white shadow-xs" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
-            <h3 className="text-base font-bold text-[#171717]">{cfg.formTitle || 'Schedule a Campus Tour'}</h3>
-            <p className="text-xs text-[#626A73] mt-1 mb-6">
-              {cfg.formSubtitle || 'Our admissions coordinator will contact you to confirm your visit slot.'}
-            </p>
-            {visitSubmitted ? (
-              <div className="p-5 rounded-lg bg-emerald-50 border border-emerald-200 text-center space-y-1.5">
-                <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                <h4 className="text-sm font-bold text-emerald-900">Tour Request Received</h4>
-                <p className="text-xs text-emerald-700">
-                  Reference Code: <span className="font-mono font-bold">{visitSubmitted}</span>
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {visitError && <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">{visitError}</div>}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <input type="text" required placeholder="Student / Parent Name *" value={visitForm.name} onChange={(e) => setVisitForm({ ...visitForm, name: e.target.value })} className="w-full px-3.5 py-2.5 rounded-lg border border-[#E8EAED] text-xs" />
-                  <input type="tel" required placeholder="Phone Number *" value={visitForm.phone} onChange={(e) => setVisitForm({ ...visitForm, phone: e.target.value })} className="w-full px-3.5 py-2.5 rounded-lg border border-[#E8EAED] text-xs" />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <select value={visitForm.stream} onChange={(e) => setVisitForm({ ...visitForm, stream: e.target.value })} className="w-full px-3.5 py-2.5 rounded-lg border border-[#E8EAED] text-xs bg-white">
-                    {(branches?.length ? branches : [{ id: 'mpc', code: 'MPC', name: 'Mathematics, Physics & Chemistry' }]).map((br) => (
-                      <option key={br.id} value={`${br.code} (${br.name})`}>{br.code} — {br.name}</option>
-                    ))}
-                  </select>
-                  <input type="date" value={visitForm.visitDate} onChange={(e) => setVisitForm({ ...visitForm, visitDate: e.target.value })} className="w-full px-3.5 py-2.5 rounded-lg border border-[#E8EAED] text-xs bg-white" />
-                </div>
-                <Button
-                  type="submit"
-                  disabled={visitSubmitting}
-                  size="md"
-                  style={{ backgroundColor: 'var(--cms-btn-bg, #2563EB)', color: 'var(--cms-btn-text, #FFFFFF)', borderRadius: 'var(--cms-btn-radius, 8px)' }}
-                  className="font-medium text-xs px-6 py-2.5"
-                >
-                  {visitSubmitting ? 'Submitting...' : cfg.ctaLabel || 'Confirm Tour Request'}
-                </Button>
-              </form>
-            )}
-          </div>
+          {cfg.showForm !== false && (
+            <div className="lg:col-span-7 p-6 sm:p-8 border border-[#E8EAED] bg-white shadow-xs" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
+              <h3 className="text-base font-bold text-[#171717]">{cfg.formTitle || 'Connect With Admissions & Campus Desk'}</h3>
+              <p className="text-xs text-[#626A73] mt-1 mb-6">
+                {cfg.formSubtitle || 'All submissions receive a reference number and are routed to authorized administrative staff.'}
+              </p>
+              {cfg.formMode === 'admission' ? (
+                <AdmissionEnquiryForm sourcePage="/" buttonLabel={cfg.ctaLabel || 'Submit Admission Enquiry'} isPreview={isPreview} />
+              ) : cfg.formMode === 'callback' ? (
+                <CallbackRequestForm sourcePage="/" buttonLabel={cfg.ctaLabel || 'Request Callback'} isPreview={isPreview} />
+              ) : cfg.formMode === 'contact' || cfg.formMode === 'general' ? (
+                <ContactMessageForm
+                  sourcePage="/"
+                  defaultCategory={cfg.formMode === 'general' ? 'general' : 'admission'}
+                  buttonLabel={cfg.ctaLabel || 'Submit Enquiry'}
+                  isPreview={isPreview}
+                />
+              ) : (
+                <CampusVisitRequestForm sourcePage="/" buttonLabel={cfg.ctaLabel || 'Request Campus Tour'} isPreview={isPreview} />
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

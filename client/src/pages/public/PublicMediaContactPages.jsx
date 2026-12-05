@@ -4,8 +4,10 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Clock,
   Download,
   FileText,
+  Globe,
   Image as ImageIcon,
   Mail,
   MapPin,
@@ -15,6 +17,14 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import {
+  AdmissionEnquiryForm,
+  CallbackRequestForm,
+  CampusVisitRequestForm,
+  ContactMessageForm,
+  DynamicCustomEnquiryForm,
+  usePublicEnquiryConfig,
+} from '../../components/public/PublicEnquiryForms';
 import { apiClient } from '../../services/api/apiClient';
 import { usePublicCms, useDocumentSeo } from '../../context/PublicCmsContext';
 import { fetchCachedPublic, getPublicCachedSnapshot } from '../../services/cache/publicDataCache';
@@ -392,136 +402,97 @@ export const PublicDownloadsPage = () => {
 };
 
 export const PublicContactPage = () => {
-  useDocumentSeo({ title: 'Contact Us & Campus Enquiry Desk | College Portal' });
   const { bootstrap } = usePublicCms();
+  const enquiryConfig = usePublicEnquiryConfig();
   const s = bootstrap?.settings || {};
+  const [activeFormTab, setActiveFormTab] = useState('contact');
+  const customForms = (enquiryConfig?.forms || []).filter((f) => f.form_type === 'custom');
+  const activeCustomForm = customForms.find((f) => `custom:${f.form_key}` === activeFormTab);
 
-  const [form, setForm] = useState({
-    full_name: '',
-    email: '',
-    phone: '',
-    enquiry_type: 'admission',
-    branch_interested: 'MPC',
-    subject: '',
-    message: '',
+  useDocumentSeo({
+    title: `Contact ${s.shortName || s.collegeName || 'College'} | Address, Enquiry & Campus Visit`,
+    description: 'Contact the college office, submit an admission enquiry, schedule a campus visit, or request an administrative callback.',
   });
-  const [submitting, setSubmitting] = useState(false);
-  const [submittedRef, setSubmittedRef] = useState('');
-  const [error, setError] = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError('');
-    try {
-      const res = await apiClient.post('/public/contact', form);
-      setSubmittedRef(res?.data?.reference_number || 'RECEIVED');
-      setForm({ full_name: '', email: '', phone: '', enquiry_type: 'admission', branch_interested: 'MPC', subject: '', message: '' });
-    } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Unable to submit enquiry. Please verify fields and retry.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const social = s.socialLinks || {};
 
   return (
     <div className="bg-slate-50/40 min-h-[75vh] py-10">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-5 space-y-5">
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <h1 className="text-2xl font-extrabold text-slate-900">Contact Admissions & Campus Office</h1>
-            <p className="text-sm text-slate-600">Reach our administrative desk for admission guidance, campus tours, or official records.</p>
+            <h1 className="text-2xl font-extrabold text-slate-900">Contact {s.shortName || s.collegeName || 'Our College'}</h1>
+            <p className="text-sm text-slate-600">
+              Official campus desk for general questions, admissions guidance, guided tours, and parent communication.
+            </p>
             <div className="space-y-3 pt-2 text-sm text-slate-700">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-blue-600 shrink-0 mt-1" />
-                <span>{s.address || 'College Road, Vidya Nagar'}</span>
+                <span>{s.collegeName ? `${s.collegeName}, ` : ''}{s.address || 'Campus Main Road'}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>{s.admissionPhone || s.phone || '+91 98765 43210'}</span>
+                <span>{s.admissionPhone || s.phone}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>{s.admissionEmail || s.email || 'admissions@collegeportal.edu'}</span>
+                <span>{s.admissionEmail || s.email}</span>
               </div>
+              {s.officeHours && (
+                <div className="flex items-center gap-2.5">
+                  <Clock className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>{s.officeHours}</span>
+                </div>
+              )}
             </div>
+
+            {Object.values(social).some(Boolean) && (
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap gap-3 text-xs">
+                {Object.entries(social).filter(([, u]) => Boolean(u)).map(([net, url]) => (
+                  <a key={net} href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 hover:bg-blue-50 text-slate-700 capitalize font-semibold">
+                    <Globe className="w-3 h-3" /> {net}
+                  </a>
+                ))}
+              </div>
+            )}
+
             {s.campusMapEmbedUrl && (
-              <div className="rounded-xl overflow-hidden border border-slate-200 h-56 mt-4">
-                <iframe title="Campus Location" src={s.campusMapEmbedUrl} className="w-full h-full border-0" loading="lazy" />
+              <div className="pt-2">
+                <a href={s.campusMapEmbedUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-blue-600 hover:underline">
+                  Open Directions &amp; Campus Map →
+                </a>
               </div>
             )}
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs">
-          <h2 className="text-xl font-bold text-slate-900 mb-1">Send an Enquiry</h2>
-          <p className="text-xs text-slate-500 mb-6">Your enquiry is saved directly to the college office inbox with a tracking reference number.</p>
-
-          {submittedRef ? (
-            <div className="p-6 rounded-xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
-              <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-              <h3 className="text-base font-bold text-emerald-900">Enquiry Submitted</h3>
-              <p className="text-sm text-emerald-800">
-                Reference Code: <span className="font-mono font-bold">{submittedRef}</span>
-              </p>
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5">
+          <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-slate-100">
+            {[
+              { id: 'contact', label: 'Contact Form' },
+              { id: 'admission', label: 'Admission Enquiry' },
+              { id: 'visit', label: 'Campus Visit Request' },
+              { id: 'callback', label: 'Callback Request' },
+              ...customForms.map((f) => ({ id: `custom:${f.form_key}`, label: f.form_name })),
+            ].map((tab) => (
               <button
+                key={tab.id}
                 type="button"
-                onClick={() => setSubmittedRef('')}
-                className="mt-2 px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+                onClick={() => setActiveFormTab(tab.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                  activeFormTab === tab.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                Submit Another Enquiry
+                {tab.label}
               </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">{error}</div>}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Full Name *</label>
-                  <input required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Email *</label>
-                  <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Phone *</label>
-                  <input required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Enquiry Type</label>
-                  <select value={form.enquiry_type} onChange={(e) => setForm({ ...form, enquiry_type: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white">
-                    <option value="admission">Admission</option>
-                    <option value="academic">Academic</option>
-                    <option value="fee">Fee / Scholarship</option>
-                    <option value="callback">Request Callback</option>
-                    <option value="general">General</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Branch</label>
-                  <input value={form.branch_interested} onChange={(e) => setForm({ ...form, branch_interested: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Subject *</label>
-                <input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Message *</label>
-                <textarea rows={4} required value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-60"
-              >
-                <Send className="w-4 h-4" /> {submitting ? 'Submitting...' : 'Submit Enquiry'}
-              </button>
-            </form>
-          )}
+            ))}
+          </div>
+
+          {activeFormTab === 'contact' && <ContactMessageForm sourcePage="/contact" />}
+          {activeFormTab === 'admission' && <AdmissionEnquiryForm sourcePage="/contact" />}
+          {activeFormTab === 'visit' && <CampusVisitRequestForm sourcePage="/contact" />}
+          {activeFormTab === 'callback' && <CallbackRequestForm sourcePage="/contact" />}
+          {activeCustomForm && <DynamicCustomEnquiryForm formDef={activeCustomForm} sourcePage="/contact" />}
         </div>
       </div>
     </div>

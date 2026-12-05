@@ -3,6 +3,7 @@ import { ApiError } from '../utils/apiError.js';
 import { sanitizeRichHtml, sanitizePlainText, sanitizeSafeUrl, sanitizeBuilderSections } from '../utils/htmlSanitizer.js';
 import { cache } from '../utils/cache.js';
 import { HomepageExpansionService, HOMEPAGE_SECTION_TYPES_REGISTRY } from './homepageExpansion.service.js';
+import { EnquiryService } from './enquiry.service.js';
 
 function invalidatePublicCaches() {
   try {
@@ -526,46 +527,7 @@ export class CmsService {
   }
 
   static async submitContactEnquiry(payload, meta = {}) {
-    const referenceNumber = `ENQ-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
-    const fullName = sanitizePlainText(payload.full_name);
-    const email = sanitizePlainText(payload.email);
-    const phone = sanitizePlainText(payload.phone);
-    const subject = sanitizePlainText(payload.subject);
-    const message = sanitizePlainText(payload.message);
-
-    const res = await db.query(
-      `INSERT INTO website_contact_enquiries
-        (reference_number, full_name, email, phone, enquiry_type, branch_interested, academic_year_interested, subject, message, status, source_ip, user_agent)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new', $10, $11)
-       RETURNING id, reference_number, full_name, enquiry_type, subject, status, created_at`,
-      [
-        referenceNumber,
-        fullName,
-        email,
-        phone,
-        payload.enquiry_type || 'general',
-        payload.branch_interested ? sanitizePlainText(payload.branch_interested) : null,
-        payload.academic_year_interested ? sanitizePlainText(payload.academic_year_interested) : null,
-        subject,
-        message,
-        meta.ip || null,
-        meta.userAgent ? String(meta.userAgent).slice(0, 300) : null,
-      ]
-    );
-
-    // Best-effort notification to Chairman / Principal if notifications table exists
-    try {
-      await db.query(
-        `INSERT INTO notifications (user_id, title, message, type, link)
-         SELECT id, $1, $2, 'enquiry', '/admin/website/contact'
-         FROM users WHERE role_id IN (SELECT id FROM roles WHERE LOWER(name) IN ('chairman', 'principal', 'super_admin')) AND is_active = TRUE LIMIT 5`,
-        [`New Website Enquiry (${referenceNumber})`, `${fullName} submitted an enquiry: ${subject}`]
-      );
-    } catch {
-      // Notifications table schema mismatch or unavailable is non-fatal
-    }
-
-    return res.rows[0];
+    return EnquiryService.submitPublicEnquiry({ ...payload, consent: payload.consent !== false }, meta);
   }
 
   static async resolveRedirect(fromPath) {

@@ -634,8 +634,25 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
           {/* CONTACT INFO / CAMPUS VISIT */}
           {dbSectionKey === 'contact_cta' && (
             <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-              <h2 className="text-sm font-bold text-slate-900">Campus Contact Info & Visit Request Form</h2>
+              <h2 className="text-sm font-bold text-slate-900">Campus Contact Info &amp; Homepage Form Selector</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Homepage Form Mode</label>
+                  <select value={cfg.formMode || 'visit'} onChange={(e) => setCfg({ formMode: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                    <option value="visit">Campus Visit Request Form</option>
+                    <option value="contact">Compact Contact Enquiry Form</option>
+                    <option value="general">General Enquiry Form</option>
+                    <option value="admission">Admission Lead Enquiry Form</option>
+                    <option value="callback">Callback Request Form</option>
+                  </select>
+                </div>
+                <div className="flex items-end">
+                  <label className="inline-flex items-center gap-2 font-semibold text-slate-800 pb-2">
+                    <input type="checkbox" checked={cfg.showForm !== false} onChange={(e) => setCfg({ showForm: e.target.checked })} />
+                    <span>Show Enquiry Form on Homepage</span>
+                  </label>
+                </div>
+                <input placeholder="Submit Button Label" value={cfg.ctaLabel || ''} onChange={(e) => setCfg({ ctaLabel: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
                 <input placeholder="Official College Name" value={settingsForm.college_name || ''} onChange={(e) => setGlobal({ college_name: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
                 <input placeholder="Campus Phone" value={settingsForm.phone || ''} onChange={(e) => setGlobal({ phone: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
                 <input placeholder="Official Email" value={settingsForm.email || ''} onChange={(e) => setGlobal({ email: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />

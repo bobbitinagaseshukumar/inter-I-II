@@ -3,6 +3,7 @@ import { PublicContentController } from '../controllers/publicContentController.
 import { CmsController } from '../controllers/cmsController.js';
 import { HomepageUpdatesController } from '../controllers/homepageUpdatesController.js';
 import { SeoController } from '../controllers/seoController.js';
+import { EnquiryController } from '../controllers/enquiryController.js';
 import { validateRequest } from '../middleware/validate.js';
 import { contactEnquiryLimiter } from '../middleware/rateLimiter.js';
 import { publicContactEnquirySchema } from '../validators/cms.schemas.js';
@@ -32,7 +33,9 @@ router.get('/gallery/:slug', CmsController.getPublicGalleryAlbum);
 router.get('/documents', CmsController.listPublicDocuments);
 router.post('/documents/:slug/download', CmsController.recordDocumentDownload);
 
-// Public Contact / Enquiry & Newsletter Subscription (rate limited + validated)
+// Public Contact / Enquiry, Admission Lead, Campus Visit, Callback & Newsletter (rate limited)
+router.get('/enquiries/config', EnquiryController.getPublicFormsConfig);
+router.post('/enquiries/submit', contactEnquiryLimiter, EnquiryController.submitPublicEnquiry);
 router.post('/contact', contactEnquiryLimiter, validateRequest(publicContactEnquirySchema), CmsController.submitContactEnquiry);
 router.post('/newsletter/subscribe', contactEnquiryLimiter, CmsController.subscribeNewsletter);
 router.post('/newsletter/unsubscribe', contactEnquiryLimiter, CmsController.unsubscribeNewsletter);
