@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Rocket, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Plus, Rocket, Save, Trash2 } from 'lucide-react';
 import apiClient from '../../../../api/client';
 import { usePublicCms } from '../../../../context/PublicCmsContext';
 import { useSettings } from '../../../../context/SettingsContext';
 import { ChairmanHeader, ToastBanner, FilePickerButton } from '../../ChairmanShared';
 import HomepageDraftToolbar from './HomepageDraftToolbar';
+import MediaPickerModal from '../../../../components/media/MediaPickerModal';
 
 const META = {
   hero: { title: 'Hero Section Editor', subtitle: 'Edit main headline, supporting text, primary/secondary buttons, campus photo, alignment, and highlights.' },
@@ -38,6 +39,7 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null);
+  const [mediaModal, setMediaModal] = useState(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -283,7 +285,27 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
                     <label className="font-semibold text-slate-700 block mb-1">Hero Campus Image URL</label>
                     <input value={cfg.imageUrl || settingsForm.hero_image_url || ''} onChange={(e) => { setCfg({ imageUrl: e.target.value }); setGlobal({ hero_image_url: e.target.value }); }} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
                   </div>
-                  <FilePickerButton label="Upload Hero Media" accept="image/*" onFileLoaded={(r) => { if (r?.dataUrl) { setCfg({ imageUrl: r.dataUrl }); setGlobal({ hero_image_url: r.dataUrl }); } }} />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMediaModal({
+                        sectionKey: 'hero',
+                        fieldKey: 'imageUrl',
+                        onApply: (picked) => {
+                          setCfg({
+                            imageUrl: picked.url,
+                            imageMedia: picked,
+                            imageCrop: picked.fitMode || 'cover',
+                          });
+                          setGlobal({ hero_image_url: picked.url });
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" /> Media Library / Crop
+                  </button>
+                  <FilePickerButton label="Quick File" accept="image/*" onFileLoaded={(r) => { if (r?.dataUrl) { setCfg({ imageUrl: r.dataUrl }); setGlobal({ hero_image_url: r.dataUrl }); } }} />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -328,7 +350,20 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
                   <label className="font-semibold text-slate-700 block mb-1">College Photograph URL</label>
                   <input value={cfg.imageUrl || ''} onChange={(e) => setCfg({ imageUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
                 </div>
-                <FilePickerButton label="Upload Photo" accept="image/*" onFileLoaded={(r) => r?.dataUrl && setCfg({ imageUrl: r.dataUrl })} />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMediaModal({
+                      sectionKey: 'about',
+                      fieldKey: 'imageUrl',
+                      onApply: (picked) => setCfg({ imageUrl: picked.url, imageMedia: picked }),
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" /> Media Library / Crop
+                </button>
+                <FilePickerButton label="Quick File" accept="image/*" onFileLoaded={(r) => r?.dataUrl && setCfg({ imageUrl: r.dataUrl })} />
                 <select value={cfg.imagePosition || 'left'} onChange={(e) => setCfg({ imagePosition: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200 bg-white">
                   <option value="left">Photo Left</option>
                   <option value="right">Photo Right</option>
@@ -403,7 +438,20 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
                   <input placeholder="Featured Campus Life Title" value={cfg.featuredTitle || ''} onChange={(e) => setCfg({ featuredTitle: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-200" />
                   <div className="flex gap-2">
                     <input placeholder="Featured Image URL" value={cfg.featuredImageUrl || ''} onChange={(e) => setCfg({ featuredImageUrl: e.target.value })} className="flex-1 px-3 py-2 rounded-lg border border-slate-200" />
-                    <FilePickerButton label="Upload" accept="image/*" onFileLoaded={(r) => r?.dataUrl && setCfg({ featuredImageUrl: r.dataUrl })} />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMediaModal({
+                          sectionKey: 'campus_life',
+                          fieldKey: 'featuredImageUrl',
+                          onApply: (picked) => setCfg({ featuredImageUrl: picked.url, featuredImageMedia: picked }),
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" /> Media Library
+                    </button>
+                    <FilePickerButton label="Quick" accept="image/*" onFileLoaded={(r) => r?.dataUrl && setCfg({ featuredImageUrl: r.dataUrl })} />
                   </div>
                   <textarea rows={2} placeholder="Featured Description" value={cfg.featuredDescription || ''} onChange={(e) => setCfg({ featuredDescription: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200" />
                 </div>
@@ -456,7 +504,27 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
                       <input placeholder="Category" value={fac.category || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, category: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
                       <input placeholder="Metric Badge" value={fac.metric || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, metric: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
                     </div>
-                    <input placeholder="Image URL" value={fac.imageUrl || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, imageUrl: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                    <div className="flex gap-1.5">
+                      <input placeholder="Image URL" value={fac.imageUrl || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, imageUrl: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="flex-1 px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMediaModal({
+                            sectionKey: 'facilities',
+                            fieldKey: 'imageUrl',
+                            entityId: String(idx),
+                            onApply: (picked) => {
+                              const n = [...settingsForm.facilities_showcase];
+                              n[idx] = { ...fac, imageUrl: picked.url, imageMedia: picked };
+                              setGlobal({ facilities_showcase: n });
+                            },
+                          })
+                        }
+                        className="px-2.5 py-1.5 rounded bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                      >
+                        Pick / Crop
+                      </button>
+                    </div>
                     <textarea rows={2} placeholder="Description" value={fac.description || ''} onChange={(e) => { const n = [...settingsForm.facilities_showcase]; n[idx] = { ...fac, description: e.target.value }; setGlobal({ facilities_showcase: n }); }} className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white" />
                   </div>
                 ))}
@@ -550,6 +618,18 @@ export const HomepageSectionEditorPage = ({ sectionKey: propKey }) => {
           </div>
         </div>
       )}
+
+      <MediaPickerModal
+        open={Boolean(mediaModal)}
+        onClose={() => setMediaModal(null)}
+        sectionKey={mediaModal?.sectionKey || dbSectionKey}
+        fieldKey={mediaModal?.fieldKey || 'imageUrl'}
+        entityId={mediaModal?.entityId || null}
+        onSelectMedia={(picked) => {
+          mediaModal?.onApply?.(picked);
+          setNotice({ type: 'success', message: 'Image selected from Media Library. Save Draft or Publish to update.' });
+        }}
+      />
     </div>
   );
 };

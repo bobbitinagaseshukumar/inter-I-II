@@ -33,3 +33,4 @@ Thumbs.db
 # Storage / uploads temporary directory
 uploads/*
 !uploads/.gitkeep
+server/storage/

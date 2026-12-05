@@ -210,6 +210,11 @@ const HomepagePreviewPage = lazy(() => import('../pages/chairman/cms/homepage/Ho
 const HomepageVersionsHistoryPage = lazy(() => import('../pages/chairman/cms/homepage/HomepageVersionsHistoryPage'));
 const GlobalAppearanceEditorPage = lazy(() => import('../pages/chairman/cms/homepage/GlobalAppearanceEditorPage'));
 const FooterEditorPage = lazy(() => import('../pages/chairman/cms/homepage/FooterEditorPage'));
+const MediaOverviewPage = lazy(() => import('../pages/chairman/cms/media/MediaOverviewPage'));
+const MediaGalleryBrowserPage = lazy(() => import('../pages/chairman/cms/media/MediaGalleryBrowserPage'));
+const MediaUploadWorkspacePage = lazy(() => import('../pages/chairman/cms/media/MediaUploadWorkspacePage'));
+const MediaDetailsAndEditorPage = lazy(() => import('../pages/chairman/cms/media/MediaDetailsAndEditorPage'));
+const MediaAuditAndFailedPage = lazy(() => import('../pages/chairman/cms/media/MediaAuditAndFailedPage'));
 const NotFoundPage = lazy(() => import('./NotFoundPage'));
 
 export const AppRouter = () => {
@@ -1018,7 +1023,24 @@ export const AppRouter = () => {
             <Route path="/admin/website/faculty" element={<CmsMediaGalleryBranchesWorkspace mode="faculty" />} />
             <Route path="/admin/website/branches" element={<CmsMediaGalleryBranchesWorkspace mode="branches" />} />
             <Route path="/admin/website/downloads" element={<CmsMediaGalleryBranchesWorkspace mode="downloads" />} />
-            <Route path="/admin/website/media" element={<ChairmanWebsiteControlPage mode="media-library" />} />
+            <Route path="/admin/website/media" element={<MediaOverviewPage mode="overview" />} />
+            <Route path="/admin/website/media/overview" element={<MediaOverviewPage mode="overview" />} />
+            <Route path="/admin/website/media/all" element={<MediaGalleryBrowserPage mode="all" />} />
+            <Route path="/admin/website/media/upload" element={<MediaUploadWorkspacePage />} />
+            <Route path="/admin/website/media/homepage" element={<MediaGalleryBrowserPage mode="homepage" />} />
+            <Route path="/admin/website/media/categories" element={<MediaGalleryBrowserPage mode="categories" />} />
+            <Route path="/admin/website/media/details" element={<MediaDetailsAndEditorPage mode="details" />} />
+            <Route path="/admin/website/media/details/:id" element={<MediaDetailsAndEditorPage mode="details" />} />
+            <Route path="/admin/website/media/editor" element={<MediaDetailsAndEditorPage mode="editor" />} />
+            <Route path="/admin/website/media/editor/:id" element={<MediaDetailsAndEditorPage mode="editor" />} />
+            <Route path="/admin/website/media/crop" element={<MediaDetailsAndEditorPage mode="crop" />} />
+            <Route path="/admin/website/media/crop/:id" element={<MediaDetailsAndEditorPage mode="crop" />} />
+            <Route path="/admin/website/media/replacements" element={<MediaAuditAndFailedPage mode="replacements" />} />
+            <Route path="/admin/website/media/unused" element={<MediaGalleryBrowserPage mode="unused" />} />
+            <Route path="/admin/website/media/storage" element={<MediaOverviewPage mode="storage" />} />
+            <Route path="/admin/website/media/failed" element={<MediaAuditAndFailedPage mode="failed" />} />
+            <Route path="/admin/website/media/settings" element={<MediaOverviewPage mode="settings" />} />
+            <Route path="/admin/website/media/activity" element={<MediaAuditAndFailedPage mode="activity" />} />
             <Route path="/admin/website/seo" element={<CmsNavSeoEnquiriesWorkspace mode="seo" />} />
             <Route path="/admin/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />
             <Route path="/admin/website/forms" element={<CmsNavSeoEnquiriesWorkspace mode="forms" />} />
@@ -1030,7 +1052,7 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/website/homepage" element={<HomepageOverviewPage />} />
             <Route path="/dashboard/chairman/website/college-info" element={<ChairmanWebsiteControlPage mode="college-info" />} />
             <Route path="/dashboard/chairman/website/branches" element={<CmsMediaGalleryBranchesWorkspace mode="branches" />} />
-            <Route path="/dashboard/chairman/website/media-library" element={<ChairmanWebsiteControlPage mode="media-library" />} />
+            <Route path="/dashboard/chairman/website/media-library" element={<MediaOverviewPage mode="overview" />} />
             <Route path="/dashboard/chairman/website/footer" element={<FooterEditorPage />} />
             <Route path="/dashboard/chairman/website/reviews" element={<ChairmanWebsiteControlPage mode="reviews" />} />
             <Route path="/dashboard/chairman/website/contact" element={<CmsNavSeoEnquiriesWorkspace mode="contact" />} />

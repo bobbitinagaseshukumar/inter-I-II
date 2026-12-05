@@ -35,7 +35,9 @@ app.use(requestLogger);
 // 5. Response compression
 app.use(compression());
 
-// 6. Body parsing with strict size limits
+// 6. Body parsing with dedicated media upload limits + strict global bounds
+app.use(`${env.API_PREFIX}/media/upload`, express.json({ limit: '22mb' }));
+app.use(`${env.API_PREFIX}/media/upload-raw`, express.raw({ type: ['image/*', 'application/octet-stream'], limit: '16mb' }));
 app.use(express.json({ limit: securityConfig.bodyLimits.json }));
 app.use(express.urlencoded({ extended: true, limit: securityConfig.bodyLimits.urlencoded }));
 

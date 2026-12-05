@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Button } from '../../ui/Button/Button';
+import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
 
 export const AnnouncementBarSection = ({ section, bootstrap, bundle }) => {
   const bars = Array.isArray(bootstrap?.announcementBars) ? bootstrap.announcementBars : [];
@@ -56,6 +57,7 @@ export const HeroSection = ({ section, bootstrap, liveSettings }) => {
         title: cfg.overrideTitle || b.title || section?.heading || liveSettings.heroTitle,
         subtitle: cfg.overrideSubtitle || b.subtitle || section?.subheading || liveSettings.heroSubtitle,
         imageUrl: cfg.imageUrl || b.image_url || liveSettings.heroImageUrl,
+        imageMedia: cfg.imageUrl ? cfg.imageMedia : null,
         primaryCtaLabel: cfg.primaryCtaLabel || b.cta_text || liveSettings.heroCtaText || 'Explore Admissions',
         primaryCtaUrl: cfg.primaryCtaUrl || b.cta_url || '/admissions',
         secondaryCtaLabel: cfg.secondaryCtaLabel || b.secondary_cta_text || 'Discover Our Campus',
@@ -69,6 +71,7 @@ export const HeroSection = ({ section, bootstrap, liveSettings }) => {
         title: section?.heading || liveSettings.heroTitle || 'Building Knowledge. Shaping Futures.',
         subtitle: section?.subheading || liveSettings.heroSubtitle,
         imageUrl: cfg.imageUrl || liveSettings.heroImageUrl,
+        imageMedia: cfg.imageMedia || null,
         primaryCtaLabel: cfg.primaryCtaLabel || liveSettings.heroCtaText || 'Explore Admissions',
         primaryCtaUrl: cfg.primaryCtaUrl || '/admissions',
         secondaryCtaLabel: cfg.secondaryCtaLabel || 'Discover Our Campus',
@@ -174,11 +177,13 @@ export const HeroSection = ({ section, bootstrap, liveSettings }) => {
 
           <div className={`lg:col-span-5 relative ${imagePosition === 'left' ? 'lg:order-1' : ''}`}>
             <div className="relative overflow-hidden border shadow-sm bg-[#F7F8FA]" style={{ borderRadius: 'var(--cms-card-radius, 16px)', borderColor: 'var(--cms-border-color, #E8EAED)' }}>
-              <img
+              <ResponsiveCmsImage
                 src={activeSlide.imageUrl}
+                media={activeSlide.imageMedia}
+                imageSettings={cfg.imageCrop ? { fitMode: cfg.imageCrop } : null}
                 alt={`${liveSettings.collegeName} Campus`}
                 className="w-full h-[420px] sm:h-[460px]"
-                style={{ objectFit: cfg.imageCrop || 'cover' }}
+                priority={true}
               />
               {heroSlides.length > 1 && (
                 <div className="absolute top-3 right-3 flex items-center gap-1.5">

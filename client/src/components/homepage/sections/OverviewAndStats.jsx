@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, FlaskConical, HeartHandshake, Target, Users } from 'lucide-react';
 import { Button } from '../../ui/Button/Button';
+import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
 
 export const StatisticsSection = ({ section, liveSettings }) => {
   const cfg = section?.section_config || {};
@@ -75,8 +76,9 @@ export const CollegeIntroSection = ({ section, liveSettings }) => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className={`lg:col-span-5 ${imgLeft ? '' : 'lg:order-2'}`}>
             <div className="overflow-hidden border bg-[#F7F8FA]" style={{ borderRadius: 'var(--cms-card-radius, 16px)', borderColor: 'var(--cms-border-color, #E8EAED)' }}>
-              <img
+              <ResponsiveCmsImage
                 src={cfg.imageUrl || 'https://images.unsplash.com/photo-1562774053-701939374585?w=900&auto=format&fit=crop&q=80'}
+                media={cfg.imageMedia}
                 alt={`${liveSettings.collegeName} Architecture`}
                 className="w-full h-[400px] sm:h-[440px] object-cover"
               />

@@ -1548,6 +1548,14 @@ export class CmsService {
         user,
       });
 
+      await client.query(`
+        UPDATE website_media_usage
+        SET is_published = TRUE,
+            entity_type = CASE WHEN entity_type = 'homepage_draft' THEN 'homepage_section' ELSE entity_type END,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE entity_type IN ('homepage_draft', 'homepage_section', 'footer') AND is_published = FALSE
+      `).catch(() => {});
+
       await logCmsActivity(client, user, {
         entityType: 'homepage',
         entityId: verRes.rows[0].id,
@@ -1565,6 +1573,7 @@ export class CmsService {
 
   static async discardHomepageDraft(user, ip) {
     await withTransaction(async (client) => {
+      await client.query(`DELETE FROM website_media_usage WHERE entity_type = 'homepage_draft' AND is_published = FALSE`).catch(() => {});
       await client.query(`UPDATE homepage_section_settings SET draft_snapshot = NULL WHERE draft_snapshot IS NOT NULL`);
       await client.query(`DELETE FROM homepage_section_settings WHERE status = 'DRAFT'`);
       await client.query(`UPDATE college_settings SET draft_homepage_bundle = NULL, homepage_draft_status = 'CLEAN', homepage_scheduled_at = NULL`);

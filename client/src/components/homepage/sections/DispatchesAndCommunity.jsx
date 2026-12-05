@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Award, Bell, Star } from 'lucide-react';
+import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
 
 export const NoticesSection = ({ section, bundle, onOpenPublication }) => {
   const limit = Math.max(1, Number(section?.max_items) || 6);
@@ -143,7 +144,7 @@ export const NewsSection = ({ section, visibleSections, bundle, onOpenPublicatio
                 <div>
                   {art.featured_image_url && (
                     <div className="h-44 overflow-hidden bg-slate-100">
-                      <img src={art.featured_image_url} alt={art.title} className="w-full h-full object-cover" />
+                      <ResponsiveCmsImage src={art.featured_image_url} alt={art.title} className="w-full h-full object-cover" />
                     </div>
                   )}
                   <div className="p-5 space-y-2">
@@ -236,7 +237,7 @@ export const GallerySection = ({ section, bootstrap, bundle, liveSettings }) => 
           {galleryItems.map((item) => (
             <div key={item.id} className="overflow-hidden border bg-white shadow-xs group" style={{ borderRadius: 'var(--cms-card-radius, 12px)', borderColor: 'var(--cms-border-color, #E8EAED)' }}>
               <div className="h-44 overflow-hidden bg-slate-100">
-                <img
+                <ResponsiveCmsImage
                   src={item.media_url || 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800&auto=format&fit=crop&q=80'}
                   alt={item.alt_text || item.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -297,7 +298,7 @@ export const AchievementsSection = ({ section, bundle, liveSettings }) => {
             <div key={ach.id || idx} className="bg-white border border-slate-200 p-4 shadow-2xs text-center" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
               <div className="w-20 h-20 mx-auto rounded-full overflow-hidden border-2 border-blue-500 mb-3 bg-slate-100 flex items-center justify-center">
                 {ach.photo_url ? (
-                  <img src={ach.photo_url} alt={ach.recipient_name || ach.title} className="w-full h-full object-cover" />
+                  <ResponsiveCmsImage src={ach.photo_url} alt={ach.recipient_name || ach.title} className="w-full h-full object-cover" />
                 ) : (
                   <Award className="w-8 h-8 text-blue-600" />
                 )}

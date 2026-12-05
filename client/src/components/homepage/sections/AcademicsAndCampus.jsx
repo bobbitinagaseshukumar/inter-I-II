@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar, Check } from 'lucide-react';
+import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
 
 const FALLBACK_PROGRAMS = [
   {
@@ -100,8 +101,9 @@ export const AcademicProgramsSection = ({ section, bootstrap, bundle }) => {
               >
                 <div>
                   <div className="relative h-48 overflow-hidden bg-neutral-100">
-                    <img
+                    <ResponsiveCmsImage
                       src={br.imageUrl || br.image || preset?.image || 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&auto=format&fit=crop&q=80'}
+                      media={br.imageMedia}
                       alt={br.display_name || br.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
@@ -199,7 +201,7 @@ export const FeaturedFacultySection = ({ section, bootstrap }) => {
             >
               <div className="w-12 h-12 rounded-xl bg-blue-50 font-bold flex items-center justify-center shrink-0 overflow-hidden" style={{ color: 'var(--cms-accent, #2563EB)' }}>
                 {f.photo_url ? (
-                  <img src={f.photo_url} alt={`${f.first_name} ${f.last_name}`} className="w-full h-full object-cover" />
+                  <ResponsiveCmsImage src={f.photo_url} alt={`${f.first_name} ${f.last_name}`} className="w-full h-full object-cover" />
                 ) : (
                   `${f.first_name?.[0] || ''}${f.last_name?.[0] || ''}`
                 )}
@@ -286,8 +288,9 @@ export const FacilitiesSection = ({ section, liveSettings }) => {
             >
               <div>
                 <div className="relative h-48 overflow-hidden bg-neutral-100">
-                  <img
+                  <ResponsiveCmsImage
                     src={facility.imageUrl || facility.image || FACILITY_IMAGE_POOL[idx % FACILITY_IMAGE_POOL.length]}
+                    media={facility.imageMedia}
                     alt={facility.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
@@ -351,8 +354,9 @@ export const CampusLifeSection = ({ section, bundle, onOpenPublication }) => {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
           <div className="md:col-span-7 overflow-hidden border bg-white shadow-xs flex flex-col justify-between" style={{ borderRadius: 'var(--cms-card-radius, 16px)', borderColor: 'var(--cms-border-color, #E8EAED)' }}>
             <div className="relative h-64 sm:h-72 overflow-hidden bg-neutral-100">
-              <img
+              <ResponsiveCmsImage
                 src={cfg.featuredImageUrl || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1000&auto=format&fit=crop&q=80'}
+                media={cfg.featuredImageMedia}
                 alt={cfg.featuredTitle || 'Campus Student Life'}
                 className="w-full h-full object-cover"
               />

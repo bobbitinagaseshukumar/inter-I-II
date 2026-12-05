@@ -1,10 +1,16 @@
 import crypto from 'crypto';
+import fs from 'fs/promises';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
 import { db } from '../database/index.js';
 import { ApiError } from '../utils/apiError.js';
 import { FileMetadataRepository, AuditRepository } from '../repositories/index.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_MEDIA_STORAGE_DIR = path.resolve(__dirname, '../../storage/media');
 
 const ALLOWED_MIME_TYPES = new Set([
   'image/jpeg',
@@ -62,6 +68,10 @@ function verifyBufferMagicBytes(buffer, mimeType) {
   if (mimeType === 'image/jpeg') return hex4.startsWith('ffd8ff');
   if (mimeType === 'image/gif') return ascii4 === 'GIF8';
   if (mimeType === 'image/webp') return ascii4 === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+  if (mimeType === 'image/avif') {
+    const ftyp = buffer.subarray(4, 12).toString('ascii');
+    return ftyp.startsWith('ftypavif') || ftyp.startsWith('ftypavis') || ftyp.startsWith('ftypmif1');
+  }
   if (mimeType === 'application/pdf') return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
   if (
     mimeType.includes('zip') ||
@@ -282,6 +292,111 @@ export class StorageService {
       ipAddress: meta.ipAddress,
     });
     return archived;
+  }
+
+  // =========================================================================
+  // WEBSITE MEDIA OBJECT STORAGE ADAPTER (NO SUPABASE STORAGE USED)
+  // =========================================================================
+
+  static getMediaStorageRoot() {
+    return process.env.MEDIA_STORAGE_DIR
+      ? path.resolve(process.env.MEDIA_STORAGE_DIR)
+      : DEFAULT_MEDIA_STORAGE_DIR;
+  }
+
+  static getStorageEnvironmentInfo() {
+    const s3Configured = Boolean(process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
+    const persistentDiskMounted = Boolean(process.env.MEDIA_STORAGE_DIR);
+    return {
+      provider: s3Configured ? 's3_compatible' : persistentDiskMounted ? 'persistent_disk' : 'local_disk',
+      bucket: env.STORAGE_BUCKET || 'college-assets',
+      storageRoot: this.getMediaStorageRoot(),
+      permanentInProduction: s3Configured || persistentDiskMounted,
+      deploymentRequirement: s3Configured || persistentDiskMounted
+        ? 'Persistent storage path/bucket configured.'
+        : 'Render container disk is ephemeral across deploys. Mount a Render Persistent Disk (MEDIA_STORAGE_DIR) or configure S3-compatible bucket env vars for permanent retention in production.',
+    };
+  }
+
+  static resolveSafeStoragePath(storageKey) {
+    const root = this.getMediaStorageRoot();
+    const cleaned = String(storageKey || '').replace(/^\/+/, '').replace(/\\/g, '/');
+    if (!cleaned || cleaned.includes('..')) {
+      throw ApiError.badRequest('Invalid storage key', 'INVALID_STORAGE_KEY');
+    }
+    const resolved = path.resolve(root, cleaned);
+    if (!resolved.startsWith(root)) {
+      throw ApiError.badRequest('Path traversal blocked', 'INVALID_STORAGE_KEY');
+    }
+    return resolved;
+  }
+
+  static async writeMediaObject(storageKey, buffer) {
+    const fullPath = this.resolveSafeStoragePath(storageKey);
+    await fs.mkdir(path.dirname(fullPath), { recursive: true });
+    await fs.writeFile(fullPath, buffer);
+    return { storageKey, byteSize: buffer.length };
+  }
+
+  static async readMediaObject(storageKey) {
+    const fullPath = this.resolveSafeStoragePath(storageKey);
+    try {
+      return await fs.readFile(fullPath);
+    } catch {
+      return null;
+    }
+  }
+
+  static async deleteMediaObject(storageKey) {
+    if (!storageKey) return false;
+    try {
+      const fullPath = this.resolveSafeStoragePath(storageKey);
+      await fs.unlink(fullPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  static verifyImageMagicBytes(buffer, mimeType) {
+    return verifyBufferMagicBytes(buffer, mimeType);
+  }
+
+  static sanitizeSvgBuffer(buffer) {
+    const raw = buffer.toString('utf8');
+    if (!/<svg[\s>]/i.test(raw)) {
+      throw ApiError.badRequest('Invalid SVG markup: missing <svg> root element.', 'INVALID_SVG_CONTENT');
+    }
+    if (/<\s*(script|foreignObject|iframe|object|embed|applet|meta|link|base)\b/i.test(raw)) {
+      throw ApiError.badRequest('SVG contains disallowed active/executable tags.', 'UNSAFE_SVG_BLOCKED');
+    }
+    if (/\son[a-z]+\s*=/i.test(raw) || /(?:javascript|vbscript|data\s*:\s*text\/html):/i.test(raw)) {
+      throw ApiError.badRequest('SVG contains disallowed inline handlers or script URIs.', 'UNSAFE_SVG_BLOCKED');
+    }
+    return Buffer.from(raw.replace(/<\?xml-stylesheet[\s\S]*?\?>/gi, '').trim(), 'utf8');
+  }
+
+  static signPrivateMediaUrl(storageKey, ttlSeconds = 300) {
+    const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+    const sig = crypto
+      .createHmac('sha256', env.JWT_SECRET)
+      .update(`${storageKey}:${exp}`)
+      .digest('hex');
+    return `/api/v1/media/serve/${encodeURIComponent(storageKey)}?exp=${exp}&sig=${sig}`;
+  }
+
+  static verifySignedMediaUrl(storageKey, exp, sig) {
+    const expNum = Number(exp);
+    if (!expNum || !sig || expNum < Math.floor(Date.now() / 1000)) return false;
+    const expected = crypto
+      .createHmac('sha256', env.JWT_SECRET)
+      .update(`${storageKey}:${expNum}`)
+      .digest('hex');
+    try {
+      return crypto.timingSafeEqual(Buffer.from(String(sig)), Buffer.from(expected));
+    } catch {
+      return false;
+    }
   }
 }
 

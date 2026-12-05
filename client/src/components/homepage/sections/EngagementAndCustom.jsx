@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, Clock, ExternalLink, Mail, MapPin, Phone } from 'lucide-react';
 import { Button } from '../../ui/Button/Button';
 import apiClient from '../../../api/client';
+import { resolveMediaUrl } from '../../media/mediaUtils';
 
 export const AdmissionCTASection = ({ section, liveSettings }) => {
   const cfg = section?.section_config || {};
@@ -24,7 +25,9 @@ export const AdmissionCTASection = ({ section, liveSettings }) => {
           style={{
             borderRadius: 'var(--cms-card-radius, 16px)',
             borderColor: 'var(--cms-border-color, #E8EAED)',
-            backgroundImage: cfg.backgroundImage ? `url(${cfg.backgroundImage})` : undefined,
+            backgroundImage: cfg.backgroundImage ? `url(${resolveMediaUrl(cfg.backgroundImage)})` : undefined,
+            backgroundSize: cfg.backgroundImageMedia?.fitMode || 'cover',
+            backgroundPosition: cfg.backgroundImageMedia?.focalPoint ? `${cfg.backgroundImageMedia.focalPoint.x}% ${cfg.backgroundImageMedia.focalPoint.y}%` : 'center',
           }}
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">

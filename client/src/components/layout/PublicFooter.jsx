@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { GraduationCap, Mail, MapPin, Phone, ArrowUp, Clock, ShieldCheck, Award } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { usePublicCms } from '../../context/PublicCmsContext';
+import ResponsiveCmsImage from '../media/ResponsiveCmsImage';
 
 const DEFAULT_FOOTER_COLUMNS = [
   {
@@ -58,7 +59,12 @@ export const PublicFooter = () => {
           <div className="space-y-4">
             <div className="flex items-center space-x-2.5">
               {footerLogoUrl ? (
-                <img src={footerLogoUrl} alt={collegeName} className="w-9 h-9 rounded-lg object-cover border border-[#E8EAED]" />
+                <ResponsiveCmsImage
+                  src={footerLogoUrl}
+                  media={footCfg.footerLogoMedia}
+                  alt={collegeName}
+                  className="w-9 h-9 rounded-lg object-cover border border-[#E8EAED]"
+                />
               ) : (
                 <div className="w-9 h-9 rounded-lg bg-[#2563EB]/10 flex items-center justify-center text-[#2563EB] border border-[#2563EB]/20">
                   <GraduationCap className="w-5 h-5" />

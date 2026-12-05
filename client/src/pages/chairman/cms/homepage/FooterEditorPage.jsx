@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Plus, Rocket, Save, Trash2 } from 'lucide-react';
+import { Image as ImageIcon, Plus, Rocket, Save, Trash2 } from 'lucide-react';
 import apiClient from '../../../../api/client';
 import { usePublicCms } from '../../../../context/PublicCmsContext';
 import { useSettings } from '../../../../context/SettingsContext';
 import { ChairmanHeader, ToastBanner, FilePickerButton } from '../../ChairmanShared';
 import HomepageDraftToolbar from './HomepageDraftToolbar';
+import MediaPickerModal from '../../../../components/media/MediaPickerModal';
 
 export const FooterEditorPage = () => {
   const { refresh: refreshPublic } = usePublicCms();
@@ -33,6 +34,7 @@ export const FooterEditorPage = () => {
   });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null);
 
@@ -153,8 +155,15 @@ export const FooterEditorPage = () => {
                     className="w-full px-3 py-2 rounded-lg border border-slate-200"
                   />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setMediaOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" /> Media Library
+                </button>
                 <FilePickerButton
-                  label="Upload Logo"
+                  label="Quick File"
                   accept="image/*"
                   onFileLoaded={(r) => r?.dataUrl && patchForm({ footer_config: { ...form.footer_config, footerLogoUrl: r.dataUrl } })}
                 />
@@ -311,6 +320,23 @@ export const FooterEditorPage = () => {
           </div>
         </div>
       )}
+
+      <MediaPickerModal
+        open={mediaOpen}
+        onClose={() => setMediaOpen(false)}
+        sectionKey="footer"
+        fieldKey="footerLogoUrl"
+        title="Select or Crop Footer Brand Logo"
+        onSelectMedia={(picked) =>
+          patchForm({
+            footer_config: {
+              ...form.footer_config,
+              footerLogoUrl: picked.url,
+              footerLogoMedia: picked,
+            },
+          })
+        }
+      />
     </div>
   );
 };
