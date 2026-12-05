@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button/Button';
 import apiClient from '../../../api/client';
 import { resolveMediaUrl } from '../../media/mediaUtils';
 import ResponsiveCmsImage from '../../media/ResponsiveCmsImage';
+import { sanitizeRichHtml } from '../../../utils/htmlSanitizer';
 import SectionShell from './SectionShell';
 import {
   AdmissionEnquiryForm,
@@ -233,7 +234,7 @@ function renderCustomBlock(block, idx, { bootstrap, bundle }) {
     case 'paragraph':
       return (
         <div key={block.id || idx} style={wrapperStyle} className="text-sm leading-relaxed max-w-4xl">
-          {c.html ? <div dangerouslySetInnerHTML={{ __html: c.html }} /> : <p className="whitespace-pre-line">{c.text || ''}</p>}
+          {c.html ? <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(c.html) }} /> : <p className="whitespace-pre-line">{c.text || ''}</p>}
         </div>
       );
     case 'image':

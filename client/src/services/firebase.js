@@ -1,17 +1,8 @@
 /**
- * Firebase Client Initialization & Authentication Service
- * Credentials are read safely from Vite environment variables (VITE_FIREBASE_*).
+ * Lazy-Loaded Firebase Client Initialization & Google Authentication Service
+ * Loads the ~156KB Firebase SDK only when Google OAuth is actually triggered,
+ * keeping initial public website loads fast and avoiding unconsented third-party analytics pings.
  */
-
-import { initializeApp, getApps } from 'firebase/app';
-import { getAnalytics, isSupported } from 'firebase/analytics';
-import {
-  getAuth,
-  signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
-  GoogleAuthProvider,
-} from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -24,53 +15,38 @@ const firebaseConfig = {
 };
 
 let app = null;
-let analytics = null;
 let auth = null;
 let googleProvider = null;
 
-// Initialize Firebase only if API key is provided
-if (firebaseConfig.apiKey) {
-  try {
-    app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+async function ensureFirebaseAuth() {
+  if (!firebaseConfig.apiKey) return null;
+  if (auth && googleProvider) return { app, auth, googleProvider };
 
-    // Initialize Auth & Google Provider
-    try {
-      auth = getAuth(app);
-      googleProvider = new GoogleAuthProvider();
-      googleProvider.setCustomParameters({
-        prompt: 'select_account',
-      });
-    } catch (authErr) {
-      console.warn('Firebase Auth initialization warning:', authErr.message);
-    }
+  const [{ initializeApp, getApps }, { getAuth, GoogleAuthProvider }] = await Promise.all([
+    import('firebase/app'),
+    import('firebase/auth'),
+  ]);
 
-    // Initialize analytics in browser environments where supported
-    if (typeof window !== 'undefined') {
-      isSupported()
-        .then((supported) => {
-          if (supported && app) {
-            analytics = getAnalytics(app);
-          }
-        })
-        .catch(() => {
-          // Analytics optional or blocked by ad-blocker
-        });
-    }
-  } catch (err) {
-    console.warn('Firebase initialization warning:', err.message);
-  }
+  app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+  auth = getAuth(app);
+  googleProvider = new GoogleAuthProvider();
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
+  return { app, auth, googleProvider };
 }
 
 /**
  * Genuine Google Sign-In with automatic popup and fallback to redirect
  */
 export const signInWithGoogleAuth = async () => {
-  if (!auth || !googleProvider) {
+  const ctx = await ensureFirebaseAuth();
+  if (!ctx?.auth || !ctx?.googleProvider) {
     throw new Error('Google Authentication service is currently unconfigured. Please contact administration.');
   }
 
+  const { signInWithPopup, signInWithRedirect } = await import('firebase/auth');
+
   try {
-    const result = await signInWithPopup(auth, googleProvider);
+    const result = await signInWithPopup(ctx.auth, ctx.googleProvider);
     const user = result.user;
     const idToken = await user.getIdToken();
     return {
@@ -81,8 +57,7 @@ export const signInWithGoogleAuth = async () => {
     };
   } catch (err) {
     if (err.code === 'auth/popup-blocked') {
-      // Fallback to full page redirect if browser blocks popups
-      await signInWithRedirect(auth, googleProvider);
+      await signInWithRedirect(ctx.auth, ctx.googleProvider);
       return null;
     }
     if (err.code === 'auth/popup-closed-by-user') {
@@ -96,12 +71,14 @@ export const signInWithGoogleAuth = async () => {
 };
 
 /**
- * Check for pending redirect result on page load
+ * Check for pending redirect result when on Login page
  */
 export const checkGoogleRedirectResult = async () => {
-  if (!auth) return null;
   try {
-    const result = await getRedirectResult(auth);
+    const ctx = await ensureFirebaseAuth();
+    if (!ctx?.auth) return null;
+    const { getRedirectResult } = await import('firebase/auth');
+    const result = await getRedirectResult(ctx.auth);
     if (result && result.user) {
       const idToken = await result.user.getIdToken();
       return {
@@ -117,5 +94,5 @@ export const checkGoogleRedirectResult = async () => {
   return null;
 };
 
-export { app, analytics, auth, googleProvider, firebaseConfig };
-export default app;
+export { firebaseConfig };
+export default { signInWithGoogleAuth, checkGoogleRedirectResult, firebaseConfig };

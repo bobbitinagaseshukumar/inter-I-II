@@ -193,7 +193,7 @@ export class ChairmanControlController {
 
   static async deleteMediaAsset(req, res, next) {
     try {
-      const data = await ChairmanControlService.deleteMediaAsset(req.params.id);
+      const data = await ChairmanControlService.deleteMediaAsset(req.params.id, req.user);
       return ApiResponse.success(res, data, 'Media asset removed');
     } catch (err) {
       next(err);
@@ -258,7 +258,11 @@ export class ChairmanControlController {
 
   static async listCustomModuleRecords(req, res, next) {
     try {
-      const data = await ChairmanControlService.listCustomModuleRecords(req.params.slug, req.query.include_archived === 'true');
+      const data = await ChairmanControlService.listCustomModuleRecords(
+        req.params.slug,
+        req.query.include_archived === 'true',
+        req.user
+      );
       return ApiResponse.success(res, data, 'Custom module records loaded');
     } catch (err) {
       next(err);
@@ -276,7 +280,7 @@ export class ChairmanControlController {
 
   static async updateCustomModuleRecord(req, res, next) {
     try {
-      const data = await ChairmanControlService.updateCustomModuleRecord(req.params.recordId, req.body);
+      const data = await ChairmanControlService.updateCustomModuleRecord(req.params.recordId, req.body, req.user);
       return ApiResponse.success(res, data, 'Record updated');
     } catch (err) {
       next(err);

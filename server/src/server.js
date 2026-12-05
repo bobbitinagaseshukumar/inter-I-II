@@ -4,6 +4,7 @@ import { appConfig } from './config/appConfig.js';
 import { logger } from './utils/logger.js';
 import { db } from './database/index.js';
 import { ScheduledJobService } from './services/notifications/notificationAutomation.service.js';
+import { HomepageUpdateSchedulingService } from './services/homepageUpdates.service.js';
 
 // 1. Validate environment configuration
 const envValidation = validateEnv();
@@ -73,6 +74,7 @@ const gracefulShutdown = (signal) => {
     clearInterval(notificationSchedulerTimer);
     notificationSchedulerTimer = null;
   }
+  HomepageUpdateSchedulingService.stopScheduler();
 
   logger.info(`Received ${signal}. Initiating graceful server termination...`);
 

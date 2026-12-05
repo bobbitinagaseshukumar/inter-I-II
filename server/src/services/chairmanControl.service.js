@@ -3,6 +3,7 @@ import { db, withTransaction } from '../database/index.js';
 import { ApiError } from '../utils/apiError.js';
 import { sendTransactionalEmail } from './email.service.js';
 import { SuperadminService } from './superadmin.service.js';
+import { MediaLibraryService } from './mediaLibrary.service.js';
 import { cache } from '../utils/cache.js';
 import { AuditRepository } from '../repositories/index.js';
 
@@ -1031,9 +1032,8 @@ export class ChairmanControlService {
     return res.rows[0];
   }
 
-  static async deleteMediaAsset(id) {
-    await db.query(`DELETE FROM media_assets WHERE id = $1`, [id]);
-    return { deleted: true, id };
+  static async deleteMediaAsset(id, actor = null) {
+    return MediaLibraryService.safeDeleteMedia(id, { force: false }, actor);
   }
 
   // =========================================================================
@@ -1238,10 +1238,19 @@ export class ChairmanControlService {
     return { ...row, select_options: Array.isArray(row.options_json) ? row.options_json.join(', ') : '' };
   }
 
-  static async listCustomModuleRecords(slug, includeArchived = false) {
+  static assertCustomModuleAccess(mod, actor) {
+    const role = String(actor?.role || '').toLowerCase();
+    if (['chairman', 'super_admin'].includes(role)) return;
+    const allowed = Array.isArray(mod?.allowed_roles) ? mod.allowed_roles.map((r) => String(r).toLowerCase()) : [];
+    if (allowed.length > 0 && allowed.includes(role)) return;
+    throw ApiError.forbidden('You do not have permission to access this custom module.');
+  }
+
+  static async listCustomModuleRecords(slug, includeArchived = false, actor = null) {
     const modRes = await db.query(`SELECT * FROM custom_modules WHERE slug = $1 AND is_active = TRUE`, [slug]);
     if (modRes.rows.length === 0) throw ApiError.notFound('Custom module not found.');
     const mod = modRes.rows[0];
+    this.assertCustomModuleAccess(mod, actor);
 
     const [fieldsRes, recRes] = await Promise.all([
       db.query(`SELECT * FROM custom_module_fields WHERE module_id = $1 ORDER BY sort_order ASC`, [mod.id]),
@@ -1266,6 +1275,7 @@ export class ChairmanControlService {
     const modRes = await db.query(`SELECT * FROM custom_modules WHERE slug = $1 AND is_active = TRUE`, [slug]);
     if (modRes.rows.length === 0) throw ApiError.notFound('Custom module not found.');
     const mod = modRes.rows[0];
+    this.assertCustomModuleAccess(mod, actor);
 
     const fieldsRes = await db.query(`SELECT * FROM custom_module_fields WHERE module_id = $1`, [mod.id]);
     for (const f of fieldsRes.rows) {
@@ -1283,7 +1293,17 @@ export class ChairmanControlService {
     return { ...r, record_data: r.data_json };
   }
 
-  static async updateCustomModuleRecord(recordId, payload) {
+  static async updateCustomModuleRecord(recordId, payload, actor = null) {
+    const recRes = await db.query(
+      `SELECT r.id, m.allowed_roles
+       FROM custom_module_records r
+       JOIN custom_modules m ON m.id = r.module_id
+       WHERE r.id = $1`,
+      [recordId]
+    );
+    if (recRes.rows.length === 0) throw ApiError.notFound('Record not found.');
+    this.assertCustomModuleAccess({ allowed_roles: recRes.rows[0].allowed_roles }, actor);
+
     const res = await db.query(
       `UPDATE custom_module_records
        SET data_json = COALESCE($1, data_json),
@@ -1292,7 +1312,6 @@ export class ChairmanControlService {
        WHERE id = $3 RETURNING *`,
       [payload.data_json ? JSON.stringify(payload.data_json) : null, payload.status || null, recordId]
     );
-    if (res.rows.length === 0) throw ApiError.notFound('Record not found.');
     return res.rows[0];
   }
 }

@@ -3,11 +3,12 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { ROUTES } from './routePaths';
 import { RouteErrorBoundary } from './RouteErrorBoundary';
 import { FullPageLoader } from '../components/common/Loader/Loader';
-import DevelopmentLayout from '../layouts/DevelopmentLayout';
 import PublicLayout from '../layouts/PublicLayout';
-import DashboardLayout from '../layouts/DashboardLayout';
-import AuthLayout from '../layouts/AuthLayout';
-import MinimalLayout from '../layouts/MinimalLayout';
+
+const DevelopmentLayout = lazy(() => import('../layouts/DevelopmentLayout'));
+const DashboardLayout = lazy(() => import('../layouts/DashboardLayout'));
+const AuthLayout = lazy(() => import('../layouts/AuthLayout'));
+const MinimalLayout = lazy(() => import('../layouts/MinimalLayout'));
 
 // Lazy-loaded views
 const HomePage = lazy(() => import('../pages/public/HomePage'));
@@ -267,6 +268,7 @@ export const AppRouter = () => {
             <Route path="/student-life" element={<CmsDynamicPage fixedSlug="student-life" />} />
             <Route path="/events" element={<PublicEventsNewsPage defaultTab="events" />} />
             <Route path="/events/:slug" element={<PublicEventsNewsPage defaultTab="events" />} />
+            <Route path="/calendar" element={<PublicEventsNewsPage defaultTab="events" />} />
             <Route path="/news" element={<PublicEventsNewsPage defaultTab="news" />} />
             <Route path="/news/:slug" element={<PublicEventsNewsPage defaultTab="news" />} />
             <Route path="/circulars" element={<PublicCircularsPage />} />
@@ -277,7 +279,11 @@ export const AppRouter = () => {
             <Route path="/faq" element={<PublicFaqPage />} />
             <Route path="/contact" element={<PublicContactPage />} />
             <Route path="/privacy-policy" element={<CmsDynamicPage fixedSlug="privacy-policy" />} />
+            <Route path="/privacy" element={<CmsDynamicPage fixedSlug="privacy-policy" />} />
             <Route path="/terms-and-conditions" element={<CmsDynamicPage fixedSlug="terms-and-conditions" />} />
+            <Route path="/terms" element={<CmsDynamicPage fixedSlug="terms-and-conditions" />} />
+            <Route path="/anti-ragging" element={<CmsDynamicPage fixedSlug="anti-ragging" />} />
+            <Route path="/code-of-conduct" element={<CmsDynamicPage fixedSlug="code-of-conduct" />} />
             <Route path="/pages/:slug" element={<CmsDynamicPage />} />
             <Route path={ROUTES.ADMISSIONS} element={<PublicAdmissionsPortalPage mode="portal" />} />
             <Route path="/admissions/apply" element={<PublicAdmissionsPortalPage mode="apply" />} />

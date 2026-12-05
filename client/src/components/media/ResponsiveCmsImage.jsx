@@ -1,6 +1,9 @@
 import React from 'react';
 import { buildVariantSrcSets, formatObjectPosition, resolveMediaUrl } from './mediaUtils';
 
+const FALLBACK_SVG_PLACEHOLDER =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='500' viewBox='0 0 800 500'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f1f5f9'/%3E%3Cstop offset='100%25' stop-color='%23e2e8f0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='500' fill='url(%23g)'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='18'%3EInstitutional Campus Media%3C/text%3E%3C/svg%3E";
+
 const ASPECT_CLASS_MAP = {
   auto: '',
   '16/9': 'aspect-video',
@@ -57,14 +60,13 @@ export const ResponsiveCmsImage = ({
     fetchPriority: loadingPriority === 'eager' ? 'high' : undefined,
     width: merged.width || undefined,
     height: merged.height || undefined,
-    onError: fallbackSrc
-      ? (e) => {
-          const resolvedFallback = resolveMediaUrl(fallbackSrc);
-          if (resolvedFallback && e.currentTarget.src !== resolvedFallback) {
-            e.currentTarget.src = resolvedFallback;
-          }
-        }
-      : undefined,
+    onError: (e) => {
+      if (e.currentTarget.dataset.fallbackApplied === 'true') return;
+      e.currentTarget.dataset.fallbackApplied = 'true';
+      const resolvedFallback = fallbackSrc ? resolveMediaUrl(fallbackSrc) : '';
+      e.currentTarget.src =
+        resolvedFallback && e.currentTarget.src !== resolvedFallback ? resolvedFallback : FALLBACK_SVG_PLACEHOLDER;
+    },
   };
 
   if (avifSrcSet || webpSrcSet) {

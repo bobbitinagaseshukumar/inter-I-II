@@ -1378,7 +1378,20 @@ export default function LibraryManagementPage({ defaultPerspective = 'librarian'
                     <p className="text-xs text-neutral-600">ISSN: <span className="font-mono">{p.issn}</span> • Frequency: {p.frequency}</p>
                     <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-500">
                       <span>{p.issuesCount} Received Issues</span>
-                      <button className="text-primary-800 font-bold hover:underline">Log New Issue</button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPeriodicals((prev) =>
+                            prev.map((item) =>
+                              item.id === p.id ? { ...item, issuesCount: Number(item.issuesCount || 0) + 1 } : item
+                            )
+                          );
+                          setNotification({ type: 'success', text: `Logged new issue receipt for ${p.title}` });
+                        }}
+                        className="text-primary-800 font-bold hover:underline"
+                      >
+                        Log New Issue
+                      </button>
                     </div>
                   </div>
                 ))}

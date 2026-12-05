@@ -22,7 +22,7 @@ export const env = {
   SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   DB_POOL_MIN: parseInt(process.env.DB_POOL_MIN, 10) || 1,
   DB_POOL_MAX: parseInt(process.env.DB_POOL_MAX, 10) || 10,
-  DB_CONNECTION_TIMEOUT: parseInt(process.env.DB_CONNECTION_TIMEOUT, 10) || 10000,
+  DB_CONNECTION_TIMEOUT: parseInt(process.env.DB_CONNECTION_TIMEOUT, 10) || 20000,
   DB_IDLE_TIMEOUT: parseInt(process.env.DB_IDLE_TIMEOUT, 10) || 30000,
   DB_SSL: process.env.DB_SSL ? process.env.DB_SSL === 'true' : true,
 
@@ -62,6 +62,12 @@ export const validateEnv = () => {
   if (env.isProduction) {
     if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
       errors.push('JWT_SECRET must be set and be at least 32 characters in production');
+    }
+    if (!process.env.JWT_REFRESH_SECRET || process.env.JWT_REFRESH_SECRET.length < 32) {
+      warnings.push('JWT_REFRESH_SECRET should be explicitly configured (32+ chars) in production.');
+    }
+    if (!process.env.COOKIE_SECRET || process.env.COOKIE_SECRET.length < 16) {
+      warnings.push('COOKIE_SECRET should be explicitly configured in production.');
     }
     if (!process.env.DATABASE_URL) {
       warnings.push('DATABASE_URL is not set in production. Database queries will fail.');

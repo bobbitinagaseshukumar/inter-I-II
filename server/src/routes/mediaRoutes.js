@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { ROLES } from '../config/roles.js';
-import { authenticateToken, authorizeRole } from '../middleware/auth.js';
+import { authenticateToken, authorizeRole, optionalAuth } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import { MediaController } from '../controllers/mediaController.js';
 
@@ -16,13 +16,6 @@ const requireChairmanMediaAuthority = [
   authenticateToken,
   authorizeRole(ROLES.CHAIRMAN, ROLES.SUPER_ADMIN),
 ];
-
-const optionalAuth = (req, res, next) => {
-  if (req.headers.authorization || req.cookies?.accessToken) {
-    return authenticateToken(req, res, () => next());
-  }
-  return next();
-};
 
 const replaceHomepageSchema = z.object({
   body: z.object({

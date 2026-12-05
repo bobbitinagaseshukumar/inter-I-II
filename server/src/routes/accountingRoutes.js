@@ -165,6 +165,8 @@ router.post(
 // ==========================================
 router.get(
   '/receipts/:id',
+  authenticateToken,
+  authorizeRole(ROLES.STUDENT, ROLES.PARENT, ROLES.ACCOUNTANT, ROLES.PRINCIPAL, ROLES.CHAIRMAN, ROLES.SUPER_ADMIN),
   advancedAccountingController.getReceiptDetails
 );
 

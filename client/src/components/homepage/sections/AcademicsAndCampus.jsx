@@ -44,7 +44,7 @@ const FACILITY_IMAGE_POOL = [
   'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&auto=format&fit=crop&q=80',
   'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?w=800&auto=format&fit=crop&q=80',
   'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1526676037777-05a232554f77?w=800&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1562774053-701939374585?w=800&auto=format&fit=crop&q=80',
   'https://images.unsplash.com/photo-1511578314322-379afb476865?w=800&auto=format&fit=crop&q=80',
 ];
 
@@ -103,7 +103,7 @@ export const AcademicProgramsSection = ({ section, bootstrap, bundle }) => {
                 <div>
                   <div className="relative h-48 overflow-hidden bg-neutral-100">
                     <ResponsiveCmsImage
-                      src={br.imageUrl || br.image || preset?.image || 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&auto=format&fit=crop&q=80'}
+                      src={br.imageUrl || br.image || preset?.image || 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800&auto=format&fit=crop&q=80'}
                       media={br.imageMedia}
                       alt={br.display_name || br.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

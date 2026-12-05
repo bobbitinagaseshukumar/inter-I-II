@@ -44,6 +44,7 @@ async function run() {
   let testSubscriberEmail = `prompt6-test-${Date.now().toString(36)}@collegeportal.edu`;
   let origPrincipalSection = null;
   let origOrder = null;
+  let origActiveVersionId = null;
 
   try {
     const usersRes = await query(`
@@ -75,6 +76,8 @@ async function run() {
     const sections = draftRes.json.data.sections;
     origOrder = sections.map((s) => s.section_key);
     origPrincipalSection = sections.find((s) => s.section_key === 'principal_message');
+    const actVerRes = await query(`SELECT id FROM website_homepage_configurations WHERE is_active = TRUE ORDER BY created_at DESC LIMIT 1`);
+    origActiveVersionId = actVerRes.rows[0]?.id || null;
     for (const k of ['principal_message', 'chairman_message', 'vision_mission', 'quick_resources', 'portal_quick_links', 'faq', 'admission_info', 'newsletter', 'events', 'calendar']) {
       assert(sections.some((s) => s.section_key === k), `Section ${k} must exist in homepage_section_settings`);
     }
@@ -270,6 +273,9 @@ async function run() {
         );
       }
       await query(`DELETE FROM website_homepage_configurations WHERE change_note = 'Prompt 6 automated publish test'`);
+      if (origActiveVersionId) {
+        await query(`UPDATE website_homepage_configurations SET is_active = (id = $1)`, [origActiveVersionId]);
+      }
       await query(`UPDATE college_settings SET draft_homepage_bundle = NULL, homepage_draft_status = 'CLEAN'`);
     } catch (cleanErr) {
       console.error('Cleanup warning:', cleanErr.message);

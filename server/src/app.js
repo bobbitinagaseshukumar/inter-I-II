@@ -61,10 +61,15 @@ const PRIVATE_PATH_PREFIXES = [
   `${env.API_PREFIX}/chairman-control`,
   `${env.API_PREFIX}/homepage-updates`,
   `${env.API_PREFIX}/cms`,
+  `${env.API_PREFIX}/seo`,
+  `${env.API_PREFIX}/enquiries`,
+  `${env.API_PREFIX}/analytics`,
 ];
 app.use(env.API_PREFIX, (req, res, next) => {
   const fullPath = `${req.baseUrl}${req.path}`;
-  if (PRIVATE_PATH_PREFIXES.some((p) => fullPath.startsWith(p))) {
+  const isPrivateMedia =
+    fullPath.startsWith(`${env.API_PREFIX}/media`) && !fullPath.startsWith(`${env.API_PREFIX}/media/serve/`);
+  if (isPrivateMedia || PRIVATE_PATH_PREFIXES.some((p) => fullPath.startsWith(p))) {
     res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
   }

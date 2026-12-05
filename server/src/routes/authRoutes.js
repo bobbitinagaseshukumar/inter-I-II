@@ -23,7 +23,7 @@ router.post('/google', authLimiter, googleLogin);
 router.post('/verify-mfa', authLimiter, verifyMfa);
 router.post('/forgot-password', authLimiter, forgotPassword);
 router.post('/reset-password', authLimiter, resetPassword);
-router.post('/verify-email', verifyEmail);
+router.post('/verify-email', authLimiter, verifyEmail);
 router.post('/resend-verification', authLimiter, resendVerification);
 router.get('/invitations/:token', SystemAdminController.validateInvitationPublic);
 router.post('/invitations/:token/accept', authLimiter, SystemAdminController.acceptInvitationPublic);

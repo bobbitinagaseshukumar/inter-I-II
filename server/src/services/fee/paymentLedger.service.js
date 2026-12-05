@@ -362,7 +362,10 @@ export const PaymentLedgerService = {
   },
 
   async verifyGatewayPayment(payload, actor) {
-    const secret = process.env.RAZORPAY_KEY_SECRET || 'rzp_test_placeholder_secret';
+    const secret = process.env.RAZORPAY_KEY_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'rzp_test_placeholder_secret');
+    if (!secret) {
+      throw ApiError.internal('Payment gateway secret is not configured in production.');
+    }
     const expectedSig = crypto.createHmac('sha256', secret).update(`${payload.razorpayOrderId}|${payload.razorpayPaymentId}`).digest('hex');
     if (!safeTimingEqualHex(expectedSig, payload.razorpaySignature)) {
       throw ApiError.badRequest('Cryptographic payment signature verification failed', 'INVALID_PAYMENT_SIGNATURE');
@@ -406,7 +409,13 @@ export const PaymentLedgerService = {
   },
 
   async processWebhook(rawBody, signatureHeader) {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || 'rzp_test_placeholder_secret';
+    const webhookSecret =
+      process.env.RAZORPAY_WEBHOOK_SECRET ||
+      process.env.RAZORPAY_KEY_SECRET ||
+      (process.env.NODE_ENV === 'production' ? '' : 'rzp_test_placeholder_secret');
+    if (!webhookSecret) {
+      throw ApiError.internal('Payment webhook secret is not configured in production.');
+    }
     const rawStr = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody);
     const expected = crypto.createHmac('sha256', webhookSecret).update(rawStr).digest('hex');
 

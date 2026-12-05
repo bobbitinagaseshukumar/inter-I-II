@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { SuperadminController } from '../controllers/superadminController.js';
 import { authenticateToken, authorizeRole } from '../middleware/auth.js';
+import { contactEnquiryLimiter } from '../middleware/rateLimiter.js';
 import { ROLES } from '../config/roles.js';
 
 const router = Router();
@@ -11,7 +12,7 @@ router.get('/public/reviews', (req, res, next) => {
   req.query.status = 'approved';
   SuperadminController.listReviews(req, res, next);
 });
-router.post('/public/reviews', SuperadminController.submitReview);
+router.post('/public/reviews', contactEnquiryLimiter, SuperadminController.submitReview);
 
 // Protected routes: Strictly restricted to Chairman, Principal, and Super Admin
 const requireSuperadmin = [

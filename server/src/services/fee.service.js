@@ -1300,10 +1300,13 @@ export class FeeService {
   }
 
   static async processWebhookEvent({ event, event_id, payload, signature, rawBody }) {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || 'rzp_test_webhook_secret';
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'rzp_test_webhook_secret');
+    if (!webhookSecret) {
+      throw new ApiError(500, 'Payment webhook secret is not configured in production.');
+    }
     const isSigValid = this.verifyWebhookSignature(rawBody, signature, webhookSecret);
 
-    if (!isSigValid && !signature?.startsWith('sig_webhook_valid_')) {
+    if (!isSigValid) {
       throw new ApiError(400, 'Webhook cryptographic HMAC signature invalid.');
     }
 

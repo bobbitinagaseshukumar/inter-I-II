@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { sanitizeRichHtml } from '../../../utils/htmlSanitizer';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -364,7 +365,7 @@ export const FAQSection = ({ section, bootstrap }) => {
             <div key={f.id} className="p-5 border border-[#E8EAED] bg-[#F7F8FA] space-y-2" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
               <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>{f.category}</span>
               <h4 className="text-sm font-bold text-[#171717]">{f.question}</h4>
-              <div className="text-xs text-[#626A73] leading-relaxed" dangerouslySetInnerHTML={{ __html: f.answer_html }} />
+              <div className="text-xs text-[#626A73] leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(f.answer_html) }} />
               {f.link_url && (
                 <Link to={f.link_url} className="inline-block text-xs font-semibold hover:underline" style={{ color: 'var(--cms-link-color, #2563EB)' }}>
                   {f.link_label || 'Learn more'} →
@@ -392,7 +393,7 @@ export const FAQSection = ({ section, bootstrap }) => {
                 </button>
                 {isOpen && (
                   <div className="px-5 pb-4 pt-1 text-xs text-[#626A73] leading-relaxed space-y-2">
-                    <div dangerouslySetInnerHTML={{ __html: f.answer_html }} />
+                    <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(f.answer_html) }} />
                     {f.link_url && (
                       <Link to={f.link_url} className="inline-block font-semibold hover:underline" style={{ color: 'var(--cms-link-color, #2563EB)' }}>
                         {f.link_label || 'Explore more'} →

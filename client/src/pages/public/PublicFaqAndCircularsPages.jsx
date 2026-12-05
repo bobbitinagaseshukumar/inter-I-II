@@ -4,6 +4,7 @@ import { Calendar, ChevronDown, Download, FileText, HelpCircle, Search } from 'l
 import { useDocumentSeo } from '../../context/PublicCmsContext';
 import { fetchCachedPublic, getPublicCachedSnapshot } from '../../services/cache/publicDataCache';
 import { trackAnalyticsEvent } from '../../services/analytics/publicTracker';
+import { sanitizeRichHtml } from '../../utils/htmlSanitizer';
 
 const CIRCULAR_CATEGORIES = [
   { id: 'all', label: 'All Public Circulars' },
@@ -248,7 +249,7 @@ export const PublicFaqPage = () => {
                   </button>
                   {isOpen && (
                     <div className="px-5 pb-5 pt-0 border-t border-slate-100 text-xs text-slate-700 leading-relaxed space-y-3">
-                      <div className="pt-3" dangerouslySetInnerHTML={{ __html: f.answer_html }} />
+                      <div className="pt-3" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(f.answer_html) }} />
                       {f.link_url && (
                         <Link to={f.link_url} className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline">
                           {f.link_label || 'Learn More'} →

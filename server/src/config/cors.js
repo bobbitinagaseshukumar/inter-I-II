@@ -13,10 +13,16 @@ export const corsOptions = {
     // In production, strictly match against allowed origins whitelist
     const isAllowed = env.ALLOWED_ORIGINS.some((allowed) => {
       if (allowed === '*' || allowed === origin) return true;
-      // Support subdomain wildcards (e.g., https://*.vercel.app)
-      if (allowed.startsWith('*.')) {
-        const rootDomain = allowed.slice(2);
-        return origin.endsWith(rootDomain);
+      // Support subdomain wildcards safely (e.g., *.vercel.app or https://*.vercel.app)
+      const normalized = allowed.replace(/^https?:\/\//, '');
+      if (normalized.startsWith('*.')) {
+        const rootDomain = normalized.slice(2);
+        try {
+          const originHost = new URL(origin).hostname;
+          return originHost === rootDomain || originHost.endsWith(`.${rootDomain}`);
+        } catch {
+          return false;
+        }
       }
       return false;
     });

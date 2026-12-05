@@ -4,6 +4,7 @@ import { sanitizeRichHtml, sanitizePlainText, sanitizeSafeUrl, sanitizeBuilderSe
 import { cache } from '../utils/cache.js';
 import { HomepageExpansionService, HOMEPAGE_SECTION_TYPES_REGISTRY } from './homepageExpansion.service.js';
 import { EnquiryService } from './enquiry.service.js';
+import { MediaLibraryService } from './mediaLibrary.service.js';
 
 function invalidatePublicCaches() {
   try {
@@ -1871,7 +1872,8 @@ export class CmsService {
 
     const published = await withTransaction(async (client) => {
       const s = draftState.settings;
-      const nextVersion = (Number(s.homepage_version) || 1) + 1;
+      const maxVerRow = (await client.query(`SELECT COALESCE(MAX(version_number), 0)::int AS max_v FROM website_homepage_configurations`)).rows[0];
+      const nextVersion = Math.max(Number(s.homepage_version) || 1, Number(maxVerRow?.max_v || 0)) + 1;
 
       if (isScheduledFuture) {
         await client.query(
@@ -2420,10 +2422,10 @@ export class CmsService {
       throw ApiError.conflict(`Cannot delete media "${assetRes.rows[0].title}": still referenced by ${refCount} published banner/album/page item(s).`);
     }
 
-    await db.query(`DELETE FROM media_assets WHERE id = $1`, [id]);
+    await MediaLibraryService.safeDeleteMedia(id, { force: false }, user);
     await logCmsActivity(db, user, { entityType: 'media', entityId: id, action: 'delete_media', summary: `Deleted unused media asset "${assetRes.rows[0].title}"`, ip });
     invalidatePublicCaches();
-    return { deleted: true };
+    return { deleted: true, id };
   }
 
   static async listDocuments() {

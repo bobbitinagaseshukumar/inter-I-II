@@ -53,7 +53,7 @@ export const SettingsProvider = ({ children }) => {
     if (merged.font_family) {
       root.style.setProperty('--college-font', `"${merged.font_family}", system-ui, -apple-system, sans-serif`);
     }
-    if (merged.college_name) {
+    if (merged.college_name && !root.dataset.seoManaged) {
       document.title = `${merged.college_name} | Institutional Portal`;
     }
   };

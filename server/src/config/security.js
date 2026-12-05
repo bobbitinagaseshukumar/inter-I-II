@@ -19,7 +19,7 @@ export const securityConfig = {
             connectSrc: ["'self'", ...env.ALLOWED_ORIGINS],
             fontSrc: ["'self'", 'https:'],
             objectSrc: ["'none'"],
-            mediaSrc: ["'self'"],
+            mediaSrc: ["'self'", 'https:', 'data:'],
             frameSrc: ["'none'"],
           },
         }

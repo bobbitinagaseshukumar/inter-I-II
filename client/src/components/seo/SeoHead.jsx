@@ -54,7 +54,14 @@ function upsertJsonLd(schemas) {
 
 export const SeoHead = ({ seoMeta = null, forceNoIndex = false }) => {
   useEffect(() => {
-    if (!seoMeta && !forceNoIndex) return;
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.seoManaged = 'true';
+    }
+    if (!seoMeta && !forceNoIndex) {
+      return () => {
+        if (typeof document !== 'undefined') delete document.documentElement.dataset.seoManaged;
+      };
+    }
 
     if (forceNoIndex || seoMeta?.isPrivate) {
       if (seoMeta?.title) {

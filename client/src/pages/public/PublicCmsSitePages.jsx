@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { sanitizeRichHtml } from '../../utils/htmlSanitizer';
 import {
   ArrowRight,
   Award,
@@ -402,7 +403,7 @@ export const DynamicContentBlockRenderer = ({ block, settings, branches, faqs = 
         {faqs.slice(0, 8).map((f) => (
           <details key={f.id} className="bg-white rounded-xl border border-slate-200 p-4">
             <summary className="text-sm font-bold text-slate-900 cursor-pointer">{f.question}</summary>
-            <div className="text-xs text-slate-600 mt-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: f.answer_html }} />
+            <div className="text-xs text-slate-600 mt-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(f.answer_html) }} />
           </details>
         ))}
       </section>
@@ -477,7 +478,7 @@ export const PublicPageRenderer = ({ page, bootstrap, branches = [], faqs = [], 
 
         {page.content_html && (
           <article className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs prose prose-slate max-w-none prose-headings:font-bold prose-a:text-blue-600">
-            <div dangerouslySetInnerHTML={{ __html: page.content_html }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(page.content_html) }} />
           </article>
         )}
 
@@ -510,6 +511,25 @@ export const CmsDynamicPage = ({ fixedSlug }) => {
   const slug = fixedSlug || params.slug || 'about';
   const { bootstrap } = usePublicCms();
 
+  const POLICY_FALLBACKS = {
+    'anti-ragging': {
+      title: 'Zero-Tolerance Anti-Ragging Policy',
+      summary: 'Institutional charter ensuring safe, respectful, and inclusive intermediate campus conduct.',
+      page_type: 'legal',
+      content_html:
+        '<h2>Institutional Anti-Ragging Commitment</h2><p>Our college maintains a strict zero-tolerance policy toward ragging, harassment, or intimidation in any form across classrooms, laboratories, corridors, transport, and digital platforms.</p><h3>24/7 Grievance & Helpline Support</h3><p>Students and parents may report concerns confidentially through the Student Grievance Redressal desk or directly to the Principal and Anti-Ragging Squad.</p>',
+      sections_json: [],
+    },
+    'code-of-conduct': {
+      title: 'Student Code of Conduct & Academic Integrity',
+      summary: 'Attendance standards, laboratory safety discipline, examination ethics, and campus community values.',
+      page_type: 'legal',
+      content_html:
+        '<h2>Campus Conduct & Academic Ethics</h2><p>Scholars are expected to maintain regular class and practical laboratory attendance, uphold examination integrity, respect faculty and peers, and preserve institutional property.</p>',
+      sections_json: [],
+    },
+  };
+
   const endpoint = `/public/pages/${encodeURIComponent(slug)}`;
   const [page, setPage] = useState(() => getPublicCachedSnapshot(endpoint));
   const [branches, setBranches] = useState(() => bootstrap?.branches || getPublicCachedSnapshot('/public/branches') || []);
@@ -533,6 +553,8 @@ export const CmsDynamicPage = ({ fixedSlug }) => {
         if (!active) return;
         if (pageRes.status === 'fulfilled' && pageRes.value) {
           setPage(pageRes.value);
+        } else if (POLICY_FALLBACKS[slug]) {
+          setPage({ slug, ...POLICY_FALLBACKS[slug] });
         } else {
           setPage(null);
           setError('The requested page is not published or could not be found.');
