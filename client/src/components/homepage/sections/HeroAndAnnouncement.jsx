@@ -50,7 +50,8 @@ export const HeroSection = ({ section, bootstrap, liveSettings }) => {
 
   const heroSlides = useMemo(() => {
     const publishedHeroes = Array.isArray(bootstrap?.heroBanners) ? bootstrap.heroBanners : [];
-    if (publishedHeroes.length > 0 && cfg.preferSectionContent !== true) {
+    const preferSection = cfg.preferSectionContent !== false;
+    if (publishedHeroes.length > 0 && !preferSection) {
       return publishedHeroes.map((b) => ({
         id: b.id,
         badge: b.badge_text || cfg.badgeText || `${liveSettings.tagline.toUpperCase()} • ESTD. ${liveSettings.estdYear}`,

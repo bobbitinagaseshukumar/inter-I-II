@@ -177,31 +177,31 @@ export const PublicHeader = () => {
         className={`sticky top-0 z-[1100] bg-white transition-all duration-200 border-b ${scrolled ? 'border-[#E8EAED] shadow-xs' : 'border-[#E8EAED]'}`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-[72px]">
-            <Link to="/" className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg min-w-0">
+          <div className="flex items-center justify-between gap-3 xl:gap-6 h-[72px]">
+            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg min-w-0 lg:shrink-0">
               {logoUrl ? (
-                <img src={logoUrl} alt={collegeShortName} className="w-10 h-10 rounded-lg object-cover border border-[#E8EAED]" />
+                <img src={logoUrl} alt={collegeShortName} className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg object-cover border border-[#E8EAED] shrink-0" />
               ) : (
-                <div className="w-10 h-10 rounded-lg bg-[#2563EB]/10 flex items-center justify-center text-[#2563EB] border border-[#2563EB]/20 group-hover:bg-[#2563EB] group-hover:text-white transition-colors shrink-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#2563EB]/10 flex items-center justify-center text-[#2563EB] border border-[#2563EB]/20 group-hover:bg-[#2563EB] group-hover:text-white transition-colors shrink-0">
                   <GraduationCap className="w-5 h-5" />
                 </div>
               )}
               <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#171717] text-sm sm:text-base tracking-tight leading-tight whitespace-nowrap">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-bold text-[#171717] text-sm sm:text-base tracking-tight leading-tight truncate lg:whitespace-nowrap">
                     {collegeShortName}
                   </span>
-                  <span className="hidden xl:inline-block text-[10px] font-medium bg-[#F7F8FA] text-[#626A73] border border-[#E8EAED] px-1.5 py-0.5 rounded whitespace-nowrap">
+                  <span className="hidden 2xl:inline-block text-[10px] font-medium bg-[#F7F8FA] text-[#626A73] border border-[#E8EAED] px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
                     ESTD. {estdYear}
                   </span>
                 </div>
-                <span className="hidden xl:block text-[11px] text-[#626A73] mt-0.5 truncate max-w-[260px]">
+                <span className="hidden 2xl:block text-[11px] text-[#626A73] mt-0.5 truncate max-w-[230px]">
                   {collegeTagline}
                 </span>
               </div>
             </Link>
 
-            <nav aria-label="Main navigation" className="hidden lg:flex items-center space-x-0.5 text-sm font-medium text-[#171717]">
+            <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-0.5 text-[13px] xl:text-sm font-medium text-[#171717]">
               {navItems.map((item) => {
                 const hasChildren = Array.isArray(item.children) && item.children.length > 0;
                 const isActive = location.pathname === item.url || (item.url !== '/' && location.pathname.startsWith(item.url));
@@ -282,9 +282,8 @@ export const PublicHeader = () => {
               </Link>
 
               <Link to="/admissions/apply" className="shrink-0">
-                <Button size="sm" className="bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-medium text-xs px-3 sm:px-3.5 py-2 rounded-lg shadow-xs transition-all inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Apply Online</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                <Button size="sm" rightIcon={ArrowRight} className="bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-medium text-xs px-3 sm:px-3.5 py-2 rounded-lg shadow-xs transition-all whitespace-nowrap shrink-0">
+                  Apply Online
                 </Button>
               </Link>
 

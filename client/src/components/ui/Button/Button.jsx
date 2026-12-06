@@ -67,7 +67,7 @@ export const Button = forwardRef(({
         <LeftIcon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
       ) : null}
 
-      {children && <span>{children}</span>}
+      {children && <span className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">{children}</span>}
 
       {!loading && RightIcon && (
         <RightIcon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
