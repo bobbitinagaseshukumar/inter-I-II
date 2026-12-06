@@ -22,7 +22,7 @@ export const AdmissionCTASection = ({ section, liveSettings }) => {
   return (
     <section
       id="admissions-cta"
-      className="scroll-mt-20 py-20 border-b"
+      className="scroll-mt-20 py-12 sm:py-16 border-b"
       style={{
         backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-page-bg, #FFFFFF)',
         borderColor: 'var(--cms-border-color, #E8EAED)',
@@ -128,7 +128,7 @@ export const ContactSection = ({ section, liveSettings, branches, isPreview = fa
   return (
     <section
       id="contact"
-      className="scroll-mt-20 py-20"
+      className="scroll-mt-20 py-12 sm:py-16"
       style={{ backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-page-bg, #FFFFFF)' }}
     >
       <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>

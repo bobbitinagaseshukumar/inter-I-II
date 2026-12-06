@@ -192,7 +192,17 @@ export const FeaturedFacultySection = ({ section, bootstrap }) => {
           </Link>
         </div>
 
-        <div className={layout === 'carousel' ? 'flex gap-5 overflow-x-auto pb-3 snap-x' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5'}>
+        <div
+          className={
+            layout === 'carousel'
+              ? 'flex gap-5 overflow-x-auto pb-3 snap-x'
+              : faculty.length <= 2
+              ? 'grid grid-cols-1 sm:grid-cols-2 gap-5'
+              : faculty.length === 4
+              ? 'grid grid-cols-1 sm:grid-cols-2 gap-5'
+              : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5'
+          }
+        >
           {faculty.map((f) => (
             <Link
               key={f.id}
@@ -278,7 +288,15 @@ export const FacilitiesSection = ({ section, liveSettings, bootstrap }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div
+          className={
+            filtered.length === 1
+              ? 'grid grid-cols-1 max-w-md'
+              : filtered.length === 2 || filtered.length === 4
+              ? 'grid grid-cols-1 md:grid-cols-2 gap-6'
+              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+          }
+        >
           {filtered.map((facility, idx) => (
             <div
               key={idx}

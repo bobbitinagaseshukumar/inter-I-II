@@ -121,10 +121,10 @@ export const HeroSection = ({ section, bootstrap, liveSettings }) => {
             </p>
 
             <div className={`flex flex-wrap items-center gap-3.5 pt-2 ${textAlign === 'center' ? 'justify-center' : ''}`}>
-              <Link to={activeSlide.primaryCtaUrl || '/admissions'}>
+              <Link to={activeSlide.primaryCtaUrl || '/admissions'} className="shrink-0">
                 <Button
                   size="lg"
-                  className="font-medium text-sm px-6 py-3 shadow-xs transition-all flex items-center gap-2"
+                  className="font-medium text-sm px-6 py-3 shadow-xs transition-all inline-flex items-center gap-2 whitespace-nowrap"
                   style={{
                     backgroundColor: 'var(--cms-btn-bg, #2563EB)',
                     color: 'var(--cms-btn-text, #FFFFFF)',
@@ -132,7 +132,7 @@ export const HeroSection = ({ section, bootstrap, liveSettings }) => {
                   }}
                 >
                   <span>{activeSlide.primaryCtaLabel}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </Button>
               </Link>
 

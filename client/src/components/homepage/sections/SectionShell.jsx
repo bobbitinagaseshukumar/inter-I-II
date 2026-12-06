@@ -2,9 +2,9 @@ import React from 'react';
 import { resolveMediaUrl } from '../../media/mediaUtils';
 
 const PADDING_MAP = {
-  compact: 'py-10',
-  standard: 'py-16 sm:py-20',
-  spacious: 'py-24 sm:py-28',
+  compact: 'py-8 sm:py-10',
+  standard: 'py-12 sm:py-16',
+  spacious: 'py-16 sm:py-20',
 };
 
 const MARGIN_MAP = {

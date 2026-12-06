@@ -88,8 +88,9 @@ function renderLeadershipLayout({
               <ResponsiveCmsImage
                 src={photoUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&auto=format&fit=crop&q=80'}
                 media={cfg.photoMedia || cfg.imageMedia}
+                imageSettings={{ focalPoint: { x: 50, y: 15 } }}
                 alt={personName}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-top"
               />
             </div>
           </div>
@@ -139,8 +140,9 @@ function renderLeadershipLayout({
             <ResponsiveCmsImage
               src={photoUrl || 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&auto=format&fit=crop&q=80'}
               media={cfg.photoMedia || cfg.imageMedia}
+              imageSettings={{ focalPoint: { x: 50, y: 15 } }}
               alt={personName}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover object-top"
             />
           </div>
           {supportingPhotoUrl && (

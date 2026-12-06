@@ -400,26 +400,51 @@ export const CampusVisitRequestForm = ({ sourcePage = '/contact', buttonLabel = 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">{error}</div>}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <input required placeholder="Visitor Full Name *" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300" />
-        <select value={form.visitor_type} onChange={(e) => setForm({ ...form, visitor_type: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
-          <option>Prospective Student &amp; Parent</option>
-          <option>Parent / Guardian</option>
-          <option>Student</option>
-          <option>School Counselor / Alumni</option>
-        </select>
-        <input type="email" required placeholder="Email Address *" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300" />
-        <input required placeholder="Mobile Number *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300" />
-        <input type="date" required value={form.preferred_visit_date} onChange={(e) => setForm({ ...form, preferred_visit_date: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300" />
-        <select value={form.preferred_time_range} onChange={(e) => setForm({ ...form, preferred_time_range: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white">
-          {slots.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Visitor Full Name *</label>
+          <input required placeholder="Enter full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Visitor Role</label>
+          <select value={form.visitor_type} onChange={(e) => setForm({ ...form, visitor_type: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+            <option>Prospective Student &amp; Parent</option>
+            <option>Parent / Guardian</option>
+            <option>Student</option>
+            <option>School Counselor / Alumni</option>
+          </select>
+        </div>
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Email Address *</label>
+          <input type="email" required placeholder="parent@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Mobile Number *</label>
+          <input required placeholder="10-digit mobile number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Preferred Visit Date *</label>
+          <input type="date" required value={form.preferred_visit_date} onChange={(e) => setForm({ ...form, preferred_visit_date: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Preferred Time Slot</label>
+          <select value={form.preferred_time_range} onChange={(e) => setForm({ ...form, preferred_time_range: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+            {slots.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Number of Visitors</label>
+          <input type="number" min={1} max={10} placeholder="2" value={form.visitor_count} onChange={(e) => setForm({ ...form, visitor_count: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div>
+          <label className="font-semibold text-slate-700 block mb-1">Purpose of Visit *</label>
+          <input required placeholder="Campus Laboratories & Admissions Tour" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <input type="number" min={1} max={10} placeholder="Number of Visitors" value={form.visitor_count} onChange={(e) => setForm({ ...form, visitor_count: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300" />
-        <input required placeholder="Purpose of Visit *" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="px-3 py-2 text-xs rounded-lg border border-slate-300" />
+      <div className="text-xs">
+        <label className="font-semibold text-slate-700 block mb-1">Additional Notes or Stream Interests</label>
+        <textarea rows={2} placeholder="Mention preferred stream (MPC, BiPC, MA) or specific questions..." value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-300" />
       </div>
-      <textarea rows={2} placeholder="Additional notes or stream interests..." value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300" />
       <button type="submit" disabled={submitting || isPreview} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 text-white text-xs font-semibold disabled:opacity-60">
         <Send className="w-4 h-4" /> {submitting ? 'Submitting...' : buttonLabel}
       </button>

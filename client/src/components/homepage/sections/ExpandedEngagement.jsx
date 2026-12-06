@@ -90,7 +90,19 @@ export const UpcomingEventsSection = ({ section, bootstrap, bundle, onOpenPublic
         </div>
       </div>
 
-      <div className={layout === 'list' ? 'space-y-4' : layout === 'carousel' ? 'flex gap-5 overflow-x-auto pb-3 snap-x' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'}>
+      <div
+        className={
+          layout === 'list'
+            ? 'space-y-4'
+            : layout === 'carousel'
+            ? 'flex gap-5 overflow-x-auto pb-3 snap-x'
+            : visibleEvents.length === 1
+            ? 'grid grid-cols-1 max-w-xl'
+            : visibleEvents.length === 2 || visibleEvents.length === 4
+            ? 'grid grid-cols-1 md:grid-cols-2 gap-6'
+            : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+        }
+      >
         {visibleEvents.map((ev) => (
           <div
             key={ev.id}
@@ -245,12 +257,22 @@ export const QuickResourcesSection = ({ section, bootstrap }) => {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div
+        className={
+          docs.length === 1
+            ? 'grid grid-cols-1 max-w-md gap-4'
+            : docs.length === 2 || docs.length === 4
+            ? 'grid grid-cols-1 md:grid-cols-2 gap-4'
+            : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+        }
+      >
         {docs.map((doc) => (
           <div key={doc.id} className="p-5 border border-[#E8EAED] bg-[#F7F8FA] flex flex-col justify-between gap-4" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
-                <span className="px-2 py-0.5 rounded bg-blue-50" style={{ color: 'var(--cms-accent, #2563EB)' }}>{doc.category || 'Document'}</span>
+                <span className="px-2 py-0.5 rounded bg-blue-50 capitalize" style={{ color: 'var(--cms-accent, #2563EB)' }}>
+                  {String(doc.category || 'Document').replace(/_/g, ' ').toLowerCase()}
+                </span>
                 <span className="text-[#626A73]">{doc.file_size_label || 'PDF'}</span>
               </div>
               <h3 className="text-sm font-bold text-[#171717]">{doc.title}</h3>
@@ -290,7 +312,17 @@ export const PortalQuickLinksSection = ({ section }) => {
         {section?.subheading && <p className="text-sm text-[#626A73]">{section.subheading}</p>}
       </div>
 
-      <div className={layout === 'list' ? 'max-w-3xl mx-auto space-y-3' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'}>
+      <div
+        className={
+          layout === 'list'
+            ? 'max-w-3xl mx-auto space-y-3'
+            : links.length <= 2
+            ? 'grid grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto gap-4'
+            : links.length === 3 || links.length === 6 || links.length === 5
+            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'
+            : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'
+        }
+      >
         {links.map((item, idx) => {
           const Icon = QUICK_LINK_ICONS[item.icon] || GraduationCap;
           const isAnchor = String(item.url || '').startsWith('#');

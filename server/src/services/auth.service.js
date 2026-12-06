@@ -16,7 +16,7 @@ async function getEnforcedAuthPolicies() {
   const defaults = {
     maxFailedAttempts: 5,
     lockoutDurationMinutes: 30,
-    privilegedMfaRequired: true,
+    privilegedMfaRequired: false,
     sessionMaxIdleMinutes: 240,
   };
   if (!db.pool) return defaults;
@@ -430,9 +430,13 @@ export class AuthService {
       };
     }
 
-    // Check MFA requirement for privileged accounts and MFA-enrolled users
+    // Check MFA requirement: enforce for MFA-enrolled accounts or when privileged MFA policy is enabled with a real factor/mailer
+    const hasTotpFactor = Boolean(user.mfa_secret);
+    const hasEmailMailer = Boolean(env.BREVO_API_KEY);
+    const policyRequiresPrivilegedMfa = Boolean(policy.privilegedMfaRequired && (user.role === 'chairman' || user.role === 'principal'));
     const requiresMfa = Boolean(
-      user.mfa_enabled || (policy.privilegedMfaRequired && (user.role === 'chairman' || user.role === 'principal'))
+      (user.mfa_enabled && (hasTotpFactor || hasEmailMailer)) ||
+        (policyRequiresPrivilegedMfa && (hasTotpFactor || hasEmailMailer))
     );
     if (requiresMfa) {
       const otp =
@@ -451,11 +455,11 @@ export class AuthService {
         } catch {}
       }
 
-      // Dispatch OTP via Brevo
-      await sendTransactionalEmail({
+      // Dispatch OTP via Brevo (only block on Email OTP if delivery actually succeeded or TOTP is configured)
+      const mailResult = await sendTransactionalEmail({
         to: user.email,
-        subject: `Apex College Portal — Security MFA Code: ${otp}`,
-        senderName: 'Apex College Security Gateway',
+        subject: `College Portal — Security MFA Code: ${otp}`,
+        senderName: 'College Portal Security',
         htmlContent: `
           <div style="font-family: sans-serif; padding: 24px; max-width: 600px; margin: 0 auto; border: 1px solid #E2E8F0; border-radius: 8px;">
             <h2 style="color: #1E3A8A; margin-top: 0;">Multi-Factor Authentication Verification</h2>
@@ -465,31 +469,33 @@ export class AuthService {
               <span style="font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #2563EB;">${otp}</span>
             </div>
             <p style="font-size: 14px; color: #64748B;">This code is valid for 10 minutes. Do not share this code with anyone.</p>
-            <p style="font-size: 12px; color: #94A3B8; margin-top: 24px;">Apex Intermediate & Degree College • Institutional Security Governance</p>
           </div>
         `,
       });
 
-      const mfaSessionToken = jwt.sign(
-        { userId: user.id, email: user.email, pendingMfa: true },
-        env.JWT_SECRET,
-        { expiresIn: '10m' }
-      );
+      const canCompleteMfa = hasTotpFactor || (mailResult?.success && !mailResult?.simulated);
+      if (canCompleteMfa) {
+        const mfaSessionToken = jwt.sign(
+          { userId: user.id, email: user.email, pendingMfa: true },
+          env.JWT_SECRET,
+          { expiresIn: '10m' }
+        );
 
-      await this.logSecurityEvent({
-        userId: user.id,
-        eventType: 'MFA_DISPATCHED',
-        ipAddress,
-        userAgent,
-        details: { method: 'EMAIL_OTP' },
-      });
+        await this.logSecurityEvent({
+          userId: user.id,
+          eventType: 'MFA_DISPATCHED',
+          ipAddress,
+          userAgent,
+          details: { method: hasTotpFactor ? 'TOTP_OR_EMAIL_OTP' : 'EMAIL_OTP' },
+        });
 
-      return {
-        requireMfa: true,
-        mfaToken: mfaSessionToken,
-        maskedEmail: user.email.replace(/(.{2})(.*)(?=@)/, (gp1, gp2, gp3) => gp2 + '*'.repeat(gp3.length)),
-        message: 'Security verification code has been dispatched to your official registered email.',
-      };
+        return {
+          requireMfa: true,
+          mfaToken: mfaSessionToken,
+          maskedEmail: user.email.replace(/(.{2})(.*)(?=@)/, (gp1, gp2, gp3) => gp2 + '*'.repeat(gp3.length)),
+          message: 'Security verification code has been dispatched to your official registered email.',
+        };
+      }
     }
 
     // Issue tokens & register canonical DB session

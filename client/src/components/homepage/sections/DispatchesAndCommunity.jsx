@@ -96,7 +96,7 @@ export const NewsSection = ({ section, visibleSections, bundle, onOpenPublicatio
   return (
     <section
       id="news"
-      className="scroll-mt-20 py-20 border-b"
+      className="scroll-mt-20 py-12 sm:py-16 border-b"
       style={{
         backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-page-bg, #FFFFFF)',
         borderColor: 'var(--cms-border-color, #E8EAED)',
@@ -133,9 +133,17 @@ export const NewsSection = ({ section, visibleSections, bundle, onOpenPublicatio
           </div>
         </div>
 
-        {activeTab === 'news' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {(bundle?.news || []).slice(0, limit).map((art) => (
+        {activeTab === 'news' && (() => {
+          const newsList = (bundle?.news || []).slice(0, limit);
+          const newsGrid =
+            newsList.length === 1
+              ? 'grid grid-cols-1 max-w-xl'
+              : newsList.length === 2 || newsList.length === 4
+              ? 'grid grid-cols-1 md:grid-cols-2 gap-5'
+              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5';
+          return (
+          <div className={newsGrid}>
+            {newsList.map((art) => (
               <div
                 key={art.id}
                 onClick={() => onOpenPublication?.(art)}
@@ -168,7 +176,8 @@ export const NewsSection = ({ section, visibleSections, bundle, onOpenPublicatio
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {activeTab !== 'news' && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -263,9 +272,13 @@ export const GallerySection = ({ section, bootstrap, bundle, liveSettings }) => 
       <div
         className={
           layout === 'masonry'
-            ? 'columns-1 sm:columns-2 lg:columns-4 gap-5 space-y-5'
+            ? 'columns-1 sm:columns-2 lg:columns-3 gap-5 space-y-5'
             : layout === 'carousel'
             ? 'flex gap-5 overflow-x-auto pb-3 snap-x'
+            : galleryItems.length <= 2
+            ? 'grid grid-cols-1 sm:grid-cols-2 gap-5'
+            : galleryItems.length === 3
+            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5'
             : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5'
         }
       >
@@ -349,14 +362,14 @@ export const AchievementsSection = ({ section, bundle, liveSettings }) => {
 
   return (
     <section
-      className="py-20 border-b"
+      className="py-12 sm:py-16 border-b"
       style={{
         backgroundColor: section?.style_config?.backgroundColor || 'var(--cms-section-bg, #F7F8FA)',
         borderColor: 'var(--cms-border-color, #E8EAED)',
       }}
     >
       <div className="mx-auto px-4 sm:px-6 lg:px-8" style={{ maxWidth: 'var(--cms-max-width, 1280px)' }}>
-        <div className="text-center max-w-xl mx-auto mb-12">
+        <div className="text-center max-w-xl mx-auto mb-10">
           <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cms-accent, #2563EB)' }}>
             {cfg.eyebrow || 'Proven Track Record'}
           </span>
@@ -367,7 +380,17 @@ export const AchievementsSection = ({ section, bundle, liveSettings }) => {
             {section?.subheading || 'Celebrating verified achievers across competitive and board examinations.'}
           </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div
+          className={
+            list.length === 1
+              ? 'grid grid-cols-1 max-w-xs mx-auto gap-5'
+              : list.length === 2
+              ? 'grid grid-cols-1 sm:grid-cols-2 max-w-2xl mx-auto gap-5'
+              : list.length === 3
+              ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-4xl mx-auto gap-5'
+              : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5'
+          }
+        >
           {list.map((ach, idx) => (
             <div key={ach.id || idx} className="bg-white border border-slate-200 p-4 shadow-2xs text-center" style={{ borderRadius: 'var(--cms-card-radius, 12px)' }}>
               <div className="w-20 h-20 mx-auto rounded-full overflow-hidden border-2 border-blue-500 mb-3 bg-slate-100 flex items-center justify-center">

@@ -188,14 +188,14 @@ export const PublicHeader = () => {
               )}
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#171717] text-base sm:text-lg tracking-tight leading-none truncate">
+                  <span className="font-bold text-[#171717] text-sm sm:text-base tracking-tight leading-tight whitespace-nowrap">
                     {collegeShortName}
                   </span>
-                  <span className="hidden sm:inline-block text-[10px] font-medium bg-[#F7F8FA] text-[#626A73] border border-[#E8EAED] px-1.5 py-0.5 rounded">
+                  <span className="hidden xl:inline-block text-[10px] font-medium bg-[#F7F8FA] text-[#626A73] border border-[#E8EAED] px-1.5 py-0.5 rounded whitespace-nowrap">
                     ESTD. {estdYear}
                   </span>
                 </div>
-                <span className="text-[11px] text-[#626A73] mt-0.5 truncate max-w-[210px] sm:max-w-xs">
+                <span className="hidden xl:block text-[11px] text-[#626A73] mt-0.5 truncate max-w-[260px]">
                   {collegeTagline}
                 </span>
               </div>
@@ -213,7 +213,7 @@ export const PublicHeader = () => {
                       to={item.url}
                       onMouseEnter={() => prefetchPublicRoute?.(item.url)}
                       onFocus={() => prefetchPublicRoute?.(item.url)}
-                      className={`px-3 py-2 rounded-md transition-colors whitespace-nowrap ${
+                      className={`px-2.5 py-2 rounded-md transition-colors whitespace-nowrap ${
                         isActive ? 'text-[#2563EB] bg-[#F7F8FA] font-semibold' : 'hover:text-[#2563EB] hover:bg-[#F7F8FA]'
                       }`}
                     >
@@ -275,16 +275,16 @@ export const PublicHeader = () => {
                 <Search className="w-4 h-4" />
               </button>
 
-              <Link to="/login">
-                <Button size="sm" variant="ghost" leftIcon={LogIn} className="hidden md:inline-flex text-xs font-medium text-[#171717] hover:bg-[#F7F8FA] border border-[#E8EAED]">
+              <Link to="/login" className="shrink-0">
+                <Button size="sm" variant="ghost" leftIcon={LogIn} className="hidden md:inline-flex items-center whitespace-nowrap text-xs font-medium text-[#171717] hover:bg-[#F7F8FA] border border-[#E8EAED]">
                   Portal Login
                 </Button>
               </Link>
 
-              <Link to="/admissions/apply">
-                <Button size="sm" className="bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-xs transition-all flex items-center gap-1.5">
+              <Link to="/admissions/apply" className="shrink-0">
+                <Button size="sm" className="bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-medium text-xs px-3 sm:px-3.5 py-2 rounded-lg shadow-xs transition-all inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span>Apply Online</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </Button>
               </Link>
 
