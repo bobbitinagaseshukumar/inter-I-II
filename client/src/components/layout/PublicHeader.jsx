@@ -177,8 +177,8 @@ export const PublicHeader = () => {
         className={`sticky top-0 z-[1100] bg-white transition-all duration-200 border-b ${scrolled ? 'border-[#E8EAED] shadow-xs' : 'border-[#E8EAED]'}`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3 xl:gap-6 h-[72px]">
-            <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg min-w-0 lg:shrink-0">
+          <div className="flex items-center justify-between gap-2 xl:gap-3 h-[72px]">
+            <Link to="/" className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg min-w-0 lg:shrink-0">
               {logoUrl ? (
                 <img src={logoUrl} alt={collegeShortName} className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg object-cover border border-[#E8EAED] shrink-0" />
               ) : (
@@ -201,7 +201,7 @@ export const PublicHeader = () => {
               </div>
             </Link>
 
-            <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-0.5 text-[13px] xl:text-sm font-medium text-[#171717]">
+            <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-0.5 text-[13px] font-medium text-[#171717]">
               {navItems.map((item) => {
                 const hasChildren = Array.isArray(item.children) && item.children.length > 0;
                 const isActive = location.pathname === item.url || (item.url !== '/' && location.pathname.startsWith(item.url));
@@ -213,7 +213,7 @@ export const PublicHeader = () => {
                       to={item.url}
                       onMouseEnter={() => prefetchPublicRoute?.(item.url)}
                       onFocus={() => prefetchPublicRoute?.(item.url)}
-                      className={`px-2.5 py-2 rounded-md transition-colors whitespace-nowrap ${
+                      className={`px-2 py-2 rounded-md transition-colors whitespace-nowrap ${
                         isActive ? 'text-[#2563EB] bg-[#F7F8FA] font-semibold' : 'hover:text-[#2563EB] hover:bg-[#F7F8FA]'
                       }`}
                     >
@@ -237,7 +237,7 @@ export const PublicHeader = () => {
                   >
                     <Link
                       to={item.url}
-                      className={`flex items-center gap-1 px-3 py-2 rounded-md transition-colors whitespace-nowrap ${
+                      className={`flex items-center gap-1 px-2 py-2 rounded-md transition-colors whitespace-nowrap ${
                         isActive ? 'text-[#2563EB] bg-[#F7F8FA] font-semibold' : 'hover:text-[#2563EB] hover:bg-[#F7F8FA]'
                       }`}
                     >
@@ -265,7 +265,7 @@ export const PublicHeader = () => {
               })}
             </nav>
 
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setSearchModalOpen(true)}
@@ -276,13 +276,13 @@ export const PublicHeader = () => {
               </button>
 
               <Link to="/login" className="shrink-0">
-                <Button size="sm" variant="ghost" leftIcon={LogIn} className="hidden md:inline-flex items-center whitespace-nowrap text-xs font-medium text-[#171717] hover:bg-[#F7F8FA] border border-[#E8EAED]">
+                <Button size="sm" variant="ghost" leftIcon={LogIn} className="hidden md:inline-flex items-center whitespace-nowrap text-xs font-medium text-[#171717] hover:bg-[#F7F8FA] border border-[#E8EAED] px-2.5">
                   Portal Login
                 </Button>
               </Link>
 
               <Link to="/admissions/apply" className="shrink-0">
-                <Button size="sm" rightIcon={ArrowRight} className="bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-medium text-xs px-3 sm:px-3.5 py-2 rounded-lg shadow-xs transition-all whitespace-nowrap shrink-0">
+                <Button size="sm" rightIcon={ArrowRight} className="bg-[#2563EB] hover:bg-[#1d4ed8] text-white font-medium text-xs px-3 py-2 rounded-lg shadow-xs transition-all whitespace-nowrap shrink-0">
                   Apply Online
                 </Button>
               </Link>
