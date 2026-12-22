@@ -2,19 +2,27 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Award, Calculator, Globe, Trophy, FileText, Settings, ShieldAlert, CheckCircle2, Printer, Download } from 'lucide-react';
 import apiClient from '../../../api/client';
 import { PageTransition } from '../../../components/common/PageTransition';
+import { BarChart, PieChart } from '../../../components/charts';
 import { useToast } from '../../../hooks';
 
 const REPORT_TYPES = [
   { id: 'pass_fail', label: '1. Pass / Fail Summary' },
   { id: 'branch_performance', label: '2. Branch-Wise Performance' },
-  { id: 'merit_list', label: '3. Merit List & Toppers' },
-  { id: 'registrations', label: '4. Exam Registrations' },
-  { id: 'hall_tickets', label: '5. Hall Ticket Register' },
-  { id: 'exam_attendance', label: '6. Exam Attendance Sheet' },
-  { id: 'incomplete_results', label: '7. Incomplete / Held Results' },
-  { id: 'revaluations', label: '8. Revaluation Requests Log' },
-  { id: 'publication_history', label: '9. Result Publication History' },
-  { id: 'audit_history', label: '10. Examination Audit History' },
+  { id: 'semester_performance', label: '3. Semester / Year-Wise Performance' },
+  { id: 'grade_distribution', label: '4. Grade Distribution' },
+  { id: 'merit_list', label: '5. Merit List & Toppers' },
+  { id: 'backlog_analysis', label: '6. Backlog Analysis Report' },
+  { id: 'supplementary_results', label: '7. Supplementary Registrations' },
+  { id: 'faculty_submission_status', label: '8. Faculty Marks Submission Status' },
+  { id: 'pending_verification', label: '9. Pending Verification Queue' },
+  { id: 'pending_approval', label: '10. Pending Approval Queue' },
+  { id: 'registrations', label: '11. Exam Registrations' },
+  { id: 'hall_tickets', label: '12. Hall Ticket Register' },
+  { id: 'exam_attendance', label: '13. Exam Attendance Sheet' },
+  { id: 'incomplete_results', label: '14. Incomplete / Held Results' },
+  { id: 'revaluations', label: '15. Revaluation Requests Log' },
+  { id: 'publication_history', label: '16. Result Publication History' },
+  { id: 'audit_history', label: '17. Examination Audit History' },
 ];
 
 const DEFAULT_GRADE_ROWS = [
@@ -36,6 +44,11 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
   const [results, setResults] = useState([]);
   const [rankings, setRankings] = useState([]);
   const [revaluations, setRevaluations] = useState([]);
+  const [backlogs, setBacklogs] = useState([]);
+  const [supplementary, setSupplementary] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [createHomepageAnn, setCreateHomepageAnn] = useState(true);
   const [reportType, setReportType] = useState('pass_fail');
   const [reportRows, setReportRows] = useState([]);
   const [selectedReportCard, setSelectedReportCard] = useState(null);
@@ -75,6 +88,11 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
           requireAllSubjectsPass: Boolean(rData.settings.require_all_subjects_pass),
           enableRevaluation: Boolean(rData.settings.enable_revaluation),
           revaluationFeeAmount: Number(rData.settings.revaluation_fee_amount || 0),
+          revaluationWindowDays: Number(rData.settings.revaluation_window_days || 15),
+          requireFeeClearanceForHallTicket: Boolean(rData.settings.require_fee_clearance_for_hall_ticket),
+          autoCreateHomepageAnnouncement: Boolean(rData.settings.auto_create_homepage_announcement),
+          notifyOnTimetablePublish: Boolean(rData.settings.notify_on_timetable_publish ?? true),
+          notifyOnResultPublish: Boolean(rData.settings.notify_on_result_publish ?? true),
           tieHandlingRule: rData.settings.tie_handling_rule || 'DENSE_RANK',
           hidePublicRanks: Boolean(rData.settings.hide_public_ranks),
         });
@@ -108,6 +126,18 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
       } else if (mode === 'revaluation') {
         const res = await apiClient.get('/examinations/v2/revaluations');
         setRevaluations(res.data?.data || res.data || []);
+      } else if (mode === 'backlogs') {
+        const res = await apiClient.get('/examinations/v2/backlogs', { params });
+        setBacklogs(res.data?.data || []);
+      } else if (mode === 'supplementary') {
+        const res = await apiClient.get('/examinations/v2/supplementary', { params });
+        setSupplementary(res.data?.data || []);
+      } else if (mode === 'notifications') {
+        const res = await apiClient.get('/examinations/v2/notifications', { params });
+        setNotifications(res.data?.data || []);
+      } else if (mode === 'analytics') {
+        const res = await apiClient.get('/examinations/v2/overview', { params });
+        setAnalyticsData(res.data?.data || null);
       } else if (mode === 'reports' || mode === 'history') {
         const t = mode === 'history' ? 'audit_history' : reportType;
         const res = await apiClient.get('/examinations/v2/reports', { params: { type: t, ...params } });
@@ -161,6 +191,7 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
       const res = await apiClient.post(`/examinations/v2/exams/${selectedExamId}/publish-results`, {
         publicationTitle: 'Official Examination Result Publication',
         allowPartialPublication: false,
+        createHomepageAnnouncement: createHomepageAnn,
       });
       const d = res.data?.data || res.data || {};
       toast.success(`Results published cleanly (${d.publishedCount || 0} student records released)`);
@@ -196,11 +227,31 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
     }
   };
 
+  const registerBacklogSupplementary = async (b) => {
+    try {
+      await apiClient.post('/examinations/v2/supplementary', {
+        originalExaminationId: b.examination_id,
+        studentId: b.student_id,
+        previousMarks: b.obtained_marks ?? null,
+        feeAmount: 0,
+        remarks: `Supplementary registration for ${b.subject_code} — ${b.subject_name}`,
+      });
+      toast.success(`Registered ${b.student_name} for ${b.subject_code} supplementary`);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Could not register supplementary');
+    }
+  };
+
   const exportCsv = () => {
     if (!reportRows.length) return toast.error('No rows to export');
     const cols = Object.keys(reportRows[0]).filter((k) => typeof reportRows[0][k] !== 'object' || reportRows[0][k] === null);
-    const csv = [cols.join(','), ...reportRows.map((r) => cols.map((c) => JSON.stringify(r[c] ?? '')).join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const safeCell = (v) => {
+      const s = String(v ?? '');
+      const clean = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${clean.replace(/"/g, '""')}"`;
+    };
+    const csv = [cols.join(','), ...reportRows.map((r) => cols.map((c) => safeCell(r[c])).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `exam_report_${mode === 'history' ? 'audit' : reportType}.csv`;
@@ -208,13 +259,17 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
   };
 
   const headings = {
-    grading: 'Grading Schemes & Pass Criteria Rules',
+    grading: 'Grading Schemes & Policy Versions',
     calculation: 'Canonical Result Calculation Engine',
-    publication: 'Result Publication Gate & Notifications',
+    publication: 'Result Publication Gate & Homepage Announcement',
     'student-results': 'Student-Wise Examination Results Register',
     'report-cards': 'Official Printable Student Report Cards',
-    rankings: 'College & Branch Merit List Rankings',
+    rankings: 'College, Branch & Section Merit Lists',
     revaluation: 'Revaluation, Recounting & Script Review Queue',
+    backlogs: 'Backlog Subjects & Student Retry Management',
+    supplementary: 'Supplementary Examination Registrations',
+    analytics: 'Academic Performance Analytics',
+    notifications: 'Examination Notifications Delivery Log',
     reports: 'Official Examination Reports & Export Center',
     settings: 'Examination Governance Settings & Locks',
     history: 'Examination & Marks Audit History',
@@ -302,7 +357,11 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
                 <ShieldAlert className="w-4 h-4 text-amber-600" />
                 Only marks from <strong>approved</strong> sessions are included in calculation. Missing subjects produce <strong>INCOMPLETE</strong>.
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 font-medium">
+                  <input type="checkbox" checked={createHomepageAnn} onChange={(e) => setCreateHomepageAnn(e.target.checked)} />
+                  Publish homepage announcement
+                </label>
                 <button onClick={handleCalculate} className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-indigo-700">
                   <Calculator className="w-3.5 h-3.5" /> Calculate Results
                 </button>
@@ -335,7 +394,7 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
                       <td className="p-2.5">{r.branch_code} {r.section_code ? `/ ${r.section_code}` : ''}</td>
                       <td className="p-2.5 font-bold">{r.total_marks} / {r.maximum_marks}</td>
                       <td className="p-2.5 font-bold text-indigo-700">{r.percentage}%</td>
-                      <td className="p-2.5 font-bold">{r.grade}</td>
+                      <td className="p-2.5 font-bold">{r.grade} {r.gpa ? `(${r.gpa} GPA)` : ''}</td>
                       <td className="p-2.5">{r.rank_college || '—'} / {r.rank_branch || '—'}</td>
                       <td className="p-2.5">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.result_status === 'PASS' ? 'bg-emerald-100 text-emerald-700' : r.result_status === 'INCOMPLETE' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'}`}>
@@ -389,15 +448,20 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {(selectedReportCard.subject_breakdown_json || []).map((sb, i) => (
-                        <tr key={i}>
-                          <td className="border border-slate-300 p-2 font-semibold">{sb.subjectCode} — {sb.subjectName}</td>
-                          <td className="border border-slate-300 p-2 text-center">{sb.maxMarks}</td>
-                          <td className="border border-slate-300 p-2 text-center font-bold">{sb.obtained ?? '—'}</td>
-                          <td className="border border-slate-300 p-2 text-center">{sb.pct}%</td>
-                          <td className="border border-slate-300 p-2 text-center font-bold">{sb.passed ? 'PASS' : 'FAIL'}</td>
-                        </tr>
-                      ))}
+                      {(selectedReportCard.subject_breakdown_json || []).map((sb, i) => {
+                        const obt = sb.obtainedMarks ?? sb.obtained;
+                        const pct = sb.percentage ?? sb.pct ?? 0;
+                        const statusTxt = sb.status || (sb.passed ? 'PASS' : 'FAIL');
+                        return (
+                          <tr key={i}>
+                            <td className="border border-slate-300 p-2 font-semibold">{sb.subjectCode} — {sb.subjectName}</td>
+                            <td className="border border-slate-300 p-2 text-center">{sb.maxMarks}</td>
+                            <td className="border border-slate-300 p-2 text-center font-bold">{obt ?? '—'}</td>
+                            <td className="border border-slate-300 p-2 text-center">{pct}%</td>
+                            <td className={`border border-slate-300 p-2 text-center font-bold ${statusTxt === 'PASS' ? 'text-emerald-700' : 'text-rose-700'}`}>{statusTxt}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                   <div className="grid grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
@@ -484,6 +548,117 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
           </div>
         )}
 
+        {mode === 'backlogs' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <th className="p-2.5">Student</th>
+                  <th className="p-2.5">Examination</th>
+                  <th className="p-2.5">Failed Subject</th>
+                  <th className="p-2.5">Marks</th>
+                  <th className="p-2.5">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {backlogs.map((b, i) => (
+                  <tr key={i}>
+                    <td className="p-2.5 font-bold">{b.student_name} ({b.admission_number})</td>
+                    <td className="p-2.5">{b.exam_title}</td>
+                    <td className="p-2.5 font-semibold">{b.subject_code} — {b.subject_name}</td>
+                    <td className="p-2.5 text-rose-700 font-bold">{b.obtained_marks ?? 'ABS'} / {b.max_marks}</td>
+                    <td className="p-2.5">
+                      <button onClick={() => registerBacklogSupplementary(b)} className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold">Register Supplementary</button>
+                    </td>
+                  </tr>
+                ))}
+                {!backlogs.length && <tr><td colSpan={5} className="p-8 text-center text-slate-400">No active failed-subject backlogs found.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {mode === 'supplementary' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <th className="p-2.5">Student</th>
+                  <th className="p-2.5">Original Exam</th>
+                  <th className="p-2.5">Subject</th>
+                  <th className="p-2.5">Attempt #</th>
+                  <th className="p-2.5">Prev → New</th>
+                  <th className="p-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {supplementary.map((s) => (
+                  <tr key={s.id}>
+                    <td className="p-2.5 font-bold">{s.student_name} ({s.admission_number})</td>
+                    <td className="p-2.5">{s.original_exam_title}</td>
+                    <td className="p-2.5">{s.subject_name || s.remarks}</td>
+                    <td className="p-2.5 font-mono">{s.attempt_number}</td>
+                    <td className="p-2.5">{s.previous_marks ?? '—'} → {s.new_marks ?? '—'}</td>
+                    <td className="p-2.5 font-bold">{s.registration_status}</td>
+                  </tr>
+                ))}
+                {!supplementary.length && <tr><td colSpan={6} className="p-8 text-center text-slate-400">No supplementary examination registrations yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {mode === 'analytics' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <BarChart
+              title="Branch-Wise Average Score %"
+              subtitle="Mean calculated percentage across branches"
+              data={(analyticsData?.charts?.branchComparison || []).map((b) => ({ label: b.branch_code, avgPct: Number(b.avg_percentage || 0) }))}
+              series={[{ key: 'avgPct', name: 'Avg %', color: '#2563eb' }]}
+              xAxisKey="label"
+              yAxisFormatter={(v) => `${v}%`}
+              height={260}
+            />
+            <PieChart
+              title="Grade Distribution"
+              subtitle="Distribution of students by final grade"
+              data={(analyticsData?.charts?.gradeDistribution || []).filter((g) => Number(g.count || 0) > 0).map((g) => ({ label: g.grade, value: Number(g.count || 0) }))}
+              labelKey="label"
+              dataKey="value"
+              height={260}
+              donut
+            />
+          </div>
+        )}
+
+        {mode === 'notifications' && (
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <th className="p-2.5">Type</th>
+                  <th className="p-2.5">Examination</th>
+                  <th className="p-2.5">Recipient</th>
+                  <th className="p-2.5">Subject</th>
+                  <th className="p-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {notifications.map((n) => (
+                  <tr key={n.id}>
+                    <td className="p-2.5 font-mono font-bold">{n.notification_type}</td>
+                    <td className="p-2.5">{n.exam_title || '—'}</td>
+                    <td className="p-2.5">{n.recipient_email || n.recipient_role}</td>
+                    <td className="p-2.5">{n.subject}</td>
+                    <td className="p-2.5 font-bold text-emerald-700">{n.delivery_status}</td>
+                  </tr>
+                ))}
+                {!notifications.length && <tr><td colSpan={5} className="p-8 text-center text-slate-400">No examination notifications recorded yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {(mode === 'reports' || mode === 'history') && (
           <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-3">
@@ -536,6 +711,21 @@ export default function ExamResultsAnalyticsGovPage({ mode = 'calculation' }) {
                 <label className="font-semibold text-slate-600 block mb-1">Revaluation Fee (INR)</label>
                 <input type="number" className="w-full rounded-lg border border-slate-300 px-3 py-2" value={settingsForm.revaluationFeeAmount} onChange={(e) => setSettingsForm({ ...settingsForm, revaluationFeeAmount: Number(e.target.value) })} />
               </div>
+              <div>
+                <label className="font-semibold text-slate-600 block mb-1">Revaluation Window (Days)</label>
+                <input type="number" className="w-full rounded-lg border border-slate-300 px-3 py-2" value={settingsForm.revaluationWindowDays ?? 15} onChange={(e) => setSettingsForm({ ...settingsForm, revaluationWindowDays: Number(e.target.value) })} />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-600 block mb-1">Rank Tie-Breaking Rule</label>
+                <select className="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white" value={settingsForm.tieHandlingRule} onChange={(e) => setSettingsForm({ ...settingsForm, tieHandlingRule: e.target.value })}>
+                  <option value="DENSE_RANK">Dense Rank (1, 1, 2)</option>
+                  <option value="STANDARD_RANK">Standard Rank (1, 1, 3)</option>
+                </select>
+              </div>
+              <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={Boolean(settingsForm.requireFeeClearanceForHallTicket)} onChange={(e) => setSettingsForm({ ...settingsForm, requireFeeClearanceForHallTicket: e.target.checked })} /> Require Fee Clearance for Hall Ticket</label>
+              <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={Boolean(settingsForm.hidePublicRanks)} onChange={(e) => setSettingsForm({ ...settingsForm, hidePublicRanks: e.target.checked })} /> Hide Public Merit Rankings from Student/Parent Portals</label>
+              <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={Boolean(settingsForm.autoCreateHomepageAnnouncement)} onChange={(e) => setSettingsForm({ ...settingsForm, autoCreateHomepageAnnouncement: e.target.checked })} /> Auto-create Homepage Announcement on Publish</label>
+              <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={Boolean(settingsForm.notifyOnResultPublish ?? true)} onChange={(e) => setSettingsForm({ ...settingsForm, notifyOnResultPublish: e.target.checked })} /> Notify Students/Parents on Result Publish</label>
             </div>
             <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Save Governance Settings</button>
           </form>

@@ -17,15 +17,18 @@ export const categorySchema = z.object({
 
 export const examinationCreateSchema = z.object({
   title: z.string().trim().min(3).max(200),
+  examCode: optStr,
   academicYearId: z.coerce.number().int().positive(),
   yearId: optInt,
   branchId: optInt,
+  applicableSections: z.array(z.coerce.number().int().positive()).optional().default([]),
   categoryId: optStr,
   examType: z.string().trim().min(2).max(60).optional().default('final'),
   description: optStr,
   instructions: optStr,
   startDate: z.string().min(4),
   endDate: z.string().min(4),
+  durationMinutes: z.coerce.number().int().min(15).max(480).optional().default(180),
   registrationStart: optStr,
   registrationEnd: optStr,
   maxMarks: z.coerce.number().positive().max(1000).default(100),
@@ -61,6 +64,7 @@ export const examScheduleItemSchema = z.object({
   internalMaxMarks: z.coerce.number().min(0).default(20),
   externalMaxMarks: z.coerce.number().min(0).default(80),
   examinationMode: z.enum(['theory', 'practical', 'internal', 'external', 'viva', 'combined']).optional().default('theory'),
+  credits: z.coerce.number().min(0).max(20).optional().default(1),
   instructions: optStr,
 });
 
@@ -178,6 +182,40 @@ export const examSettingsSchema = z.object({
   requireAllSubjectsPass: z.boolean().optional(),
   enableRevaluation: z.boolean().optional(),
   revaluationFeeAmount: z.coerce.number().min(0).optional(),
+  revaluationWindowDays: z.coerce.number().int().min(1).max(90).optional(),
+  requireFeeClearanceForHallTicket: z.boolean().optional(),
+  autoCreateHomepageAnnouncement: z.boolean().optional(),
+  notifyOnTimetablePublish: z.boolean().optional(),
+  notifyOnResultPublish: z.boolean().optional(),
   tieHandlingRule: z.enum(['DENSE_RANK', 'STANDARD_RANK']).optional(),
   hidePublicRanks: z.boolean().optional(),
+});
+
+export const eligibilityReviewSchema = z.object({
+  eligibilityStatus: z.enum(['eligible', 'ineligible', 'exempted', 'special_approval']),
+  registrationStatus: z.enum(['registered', 'approved', 'pending', 'rejected']).optional(),
+  reason: z.string().trim().min(3).max(500),
+});
+
+export const moderationCreateSchema = z.object({
+  examinationId: z.coerce.number().int().positive(),
+  studentMarksId: z.string().uuid(),
+  recommendedMarks: z.coerce.number().min(0),
+  reason: z.string().trim().min(3).max(800),
+});
+
+export const moderationDecisionSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']),
+  finalMarks: optNum,
+  remarks: optStr,
+});
+
+export const supplementaryCreateSchema = z.object({
+  originalExaminationId: z.coerce.number().int().positive(),
+  supplementaryExaminationId: optInt,
+  subjectId: optInt,
+  studentId: z.string().uuid(),
+  previousMarks: optNum,
+  feeAmount: z.coerce.number().min(0).optional().default(0),
+  remarks: optStr,
 });

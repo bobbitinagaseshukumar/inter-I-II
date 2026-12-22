@@ -14,6 +14,10 @@ export default function ExamMarksEntryWorkflowPage({ mode = 'marks-entry' }) {
   const [entries, setEntries] = useState({});
   const [sessions, setSessions] = useState([]);
   const [components, setComponents] = useState([]);
+  const [moderations, setModerations] = useState([]);
+  const [modForm, setModForm] = useState({ studentMarksId: '', recommendedMarks: '', reason: '' });
+  const [csvText, setCsvText] = useState('admissionNumber,marksObtained\n');
+  const [importPreview, setImportPreview] = useState(null);
   const [refs, setRefs] = useState({ academicYears: [], branches: [], subjects: [] });
   const [compForm, setCompForm] = useState({ academicYearId: '', branchId: '', subjectId: '', assessmentName: '', assessmentType: 'internal', maximumMarks: 20, minimumPassingMarks: 7, weightage: 20 });
 
@@ -41,7 +45,9 @@ export default function ExamMarksEntryWorkflowPage({ mode = 'marks-entry' }) {
     if (!selectedExamId) return;
     if (mode === 'verification' || mode === 'approval') {
       apiClient.get('/examinations/v2/marks-sessions', { params: { examinationId: selectedExamId } }).then((res) => setSessions(res.data?.data || res.data || []));
-    } else if (mode === 'internal') {
+    } else if (mode === 'moderation') {
+      apiClient.get('/examinations/v2/moderations', { params: { examinationId: selectedExamId } }).then((res) => setModerations(res.data?.data || []));
+    } else if (mode === 'internal' || mode === 'assignment-project') {
       apiClient.get('/examinations/v2/assessment-components').then((res) => setComponents(res.data?.data || res.data || []));
     }
     apiClient.get('/examinations/v2/schedule', { params: { examinationId: selectedExamId } }).then((res) => {
@@ -118,13 +124,71 @@ export default function ExamMarksEntryWorkflowPage({ mode = 'marks-entry' }) {
     }
   };
 
+  const validateCsvImport = async () => {
+    if (!selectedScheduleId || !selectedExamId) return toast.error('Select an examination and scheduled subject');
+    const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const dataLines = lines[0]?.toLowerCase().includes('admission') ? lines.slice(1) : lines;
+    const rows = dataLines.map((line) => {
+      const [admissionNumber, marksObtained] = line.split(',').map((s) => s.trim());
+      return { admissionNumber, marksObtained };
+    });
+    if (!rows.length) return toast.error('Paste at least one CSV row (admissionNumber,marksObtained)');
+    try {
+      const res = await apiClient.post('/examinations/v2/marks/validate-import', {
+        examinationId: Number(selectedExamId),
+        examinationSubjectId: Number(selectedScheduleId),
+        rows,
+      });
+      setImportPreview(res.data?.data || null);
+      toast.success('Validation preview complete — review errors before saving');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'CSV validation failed');
+    }
+  };
+
+  const commitValidCsvImport = async () => {
+    if (!importPreview?.validRows?.length) return toast.error('No valid rows to import');
+    try {
+      await apiClient.post('/examinations/v2/marks', {
+        examinationId: Number(selectedExamId),
+        examinationSubjectId: Number(selectedScheduleId),
+        componentCategory,
+        submitForVerification: false,
+        entries: importPreview.validRows.map((r) => ({ studentId: r.studentId, marksStatus: 'present', marksObtained: Number(r.marksObtained) })),
+      });
+      toast.success(`Imported ${importPreview.validRows.length} validated mark(s) cleanly`);
+      setImportPreview(null);
+      loadSheet();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to save imported marks');
+    }
+  };
+
+  const decideModeration = async (id, decision, recMarks) => {
+    try {
+      await apiClient.post(`/examinations/v2/moderations/${id}/decision`, {
+        decision,
+        finalMarks: decision === 'APPROVED' ? Number(recMarks) : null,
+        remarks: `Moderation ${decision} via Examination Control`,
+      });
+      toast.success(`Moderation ${decision.toLowerCase()}`);
+      const res = await apiClient.get('/examinations/v2/moderations', { params: { examinationId: selectedExamId } });
+      setModerations(res.data?.data || []);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Moderation decision failed');
+    }
+  };
+
   const titles = {
     'marks-entry': 'Subject Marks Entry Workbench',
+    'bulk-upload': 'Bulk Marks CSV Upload & Validation',
+    'assignment-project': 'Assignment & Project Assessment Marks',
     internal: 'Internal Assessment Components & Marks',
     external: 'External Examination Marks Entry',
     practical: 'Laboratory & Practical Viva Marks Entry',
     verification: 'Marks Verification Desk (Step 2)',
     approval: 'Principal Marks Approval & Locking (Step 3)',
+    moderation: 'Marks Moderation & Controlled Adjustment Audit',
   };
 
   return (
@@ -156,6 +220,72 @@ export default function ExamMarksEntryWorkflowPage({ mode = 'marks-entry' }) {
           </form>
         )}
 
+        {mode === 'moderation' && (
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-slate-200 text-[11px] text-slate-500 uppercase">
+                  <th className="py-2 pr-3">Student</th>
+                  <th className="py-2 pr-3">Subject</th>
+                  <th className="py-2 pr-3">Before → Recommended (Δ)</th>
+                  <th className="py-2 pr-3">Reason</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2">Decision</th>
+                </tr>
+              </thead>
+              <tbody>
+                {moderations.map((m) => (
+                  <tr key={m.id} className="border-b border-slate-100">
+                    <td className="py-2.5 pr-3 font-bold">{m.student_name} ({m.admission_number})</td>
+                    <td className="py-2.5 pr-3">{m.subject_code} — {m.subject_name}</td>
+                    <td className="py-2.5 pr-3 font-mono">{m.previous_marks} → {m.recommended_marks} ({Number(m.adjustment_delta) >= 0 ? `+${m.adjustment_delta}` : m.adjustment_delta})</td>
+                    <td className="py-2.5 pr-3">{m.reason}</td>
+                    <td className="py-2.5 pr-3 font-bold">{m.status}</td>
+                    <td className="py-2.5 flex gap-1.5">
+                      {m.status === 'PENDING' && (
+                        <>
+                          <button onClick={() => decideModeration(m.id, 'APPROVED', m.recommended_marks)} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold">Approve</button>
+                          <button onClick={() => decideModeration(m.id, 'REJECTED', null)} className="px-2.5 py-1 rounded bg-rose-50 text-rose-700 font-semibold">Reject</button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {!moderations.length && <tr><td colSpan={6} className="py-6 text-center text-slate-400">No moderation requests logged for this examination.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {mode === 'bulk-upload' && (
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4 text-xs">
+            <div className="flex flex-wrap gap-3 items-center justify-between">
+              <select value={selectedScheduleId} onChange={(e) => setSelectedScheduleId(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-xl bg-white min-w-[260px]">
+                {schedules.map((s) => <option key={s.id} value={s.id}>{s.branch_code} • {s.subject_code} — {s.subject_name} (Max {s.maximum_marks})</option>)}
+              </select>
+              <button onClick={validateCsvImport} className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Validate CSV Rows</button>
+            </div>
+            <textarea rows={6} value={csvText} onChange={(e) => setCsvText(e.target.value)} placeholder="admissionNumber,marksObtained&#10;ADM2026001,82" className="w-full p-3 font-mono border border-slate-200 rounded-xl" />
+            {importPreview && (
+              <div className="space-y-3 border-t border-slate-200 pt-3">
+                <div className="flex flex-wrap justify-between items-center gap-2">
+                  <div className="font-bold">Total: {importPreview.totalRows} • Valid: <span className="text-emerald-700">{importPreview.validCount}</span> • Invalid: <span className="text-rose-700">{importPreview.invalidCount}</span></div>
+                  {importPreview.validCount > 0 && (
+                    <button onClick={commitValidCsvImport} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold">Save {importPreview.validCount} Valid Rows</button>
+                  )}
+                </div>
+                {importPreview.invalidRows?.length > 0 && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+                    {importPreview.invalidRows.map((errRow, idx) => (
+                      <div key={idx} className="text-rose-800">Row {errRow.rowNumber} ({errRow.admissionNumber}): {errRow.errors.join(', ')}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {['verification', 'approval'].includes(mode) ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs overflow-x-auto">
             <table className="w-full text-xs text-left">
@@ -184,7 +314,7 @@ export default function ExamMarksEntryWorkflowPage({ mode = 'marks-entry' }) {
               </tbody>
             </table>
           </div>
-        ) : (
+        ) : !['moderation', 'bulk-upload'].includes(mode) ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <select value={selectedScheduleId} onChange={(e) => setSelectedScheduleId(e.target.value)} className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white min-w-[260px]">
@@ -204,7 +334,7 @@ export default function ExamMarksEntryWorkflowPage({ mode = 'marks-entry' }) {
                   </div>
                   <div className="flex items-center gap-2">
                     <select value={entries[st.student_id]?.marksStatus || 'present'} onChange={(e) => setEntries((p) => ({ ...p, [st.student_id]: { ...p[st.student_id], marksStatus: e.target.value } }))} className="px-2 py-1.5 border border-slate-200 rounded-lg">
-                      <option value="present">Present</option><option value="absent">Absent</option><option value="withheld">Withheld</option>
+                      <option value="present">Present</option><option value="absent">Absent</option><option value="medical_exemption">Medical Exemption</option><option value="official_exemption">Official Exemption</option><option value="withheld">Withheld</option>
                     </select>
                     <input type="number" min={0} max={sheet.subjectSchedule?.maximum_marks || 100} value={entries[st.student_id]?.marksObtained ?? ''} onChange={(e) => setEntries((p) => ({ ...p, [st.student_id]: { ...p[st.student_id], marksObtained: e.target.value } }))} placeholder={`Max ${sheet.subjectSchedule?.maximum_marks || 100}`} className="w-24 px-2.5 py-1.5 border border-slate-200 rounded-lg font-bold" />
                   </div>
@@ -213,7 +343,7 @@ export default function ExamMarksEntryWorkflowPage({ mode = 'marks-entry' }) {
               {!(sheet.students || []).length && <p className="text-xs text-slate-400 py-6 text-center">Register eligible students first before entering marks.</p>}
             </div>
           </div>
-        )}
+        ) : null}
       </div>
     </PageTransition>
   );

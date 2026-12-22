@@ -94,8 +94,20 @@ export default function ExamRegistrationHallOpsPage({ mode = 'registrations' }) 
     }
   };
 
+  const reviewEligibility = async (registrationId, eligibilityStatus) => {
+    const reason = window.prompt(`Enter audit reason to mark student "${eligibilityStatus}":`);
+    if (!reason || reason.trim().length < 3) return toast.error('A valid review reason is required');
+    try {
+      await apiClient.patch(`/examinations/v2/registrations/${registrationId}/eligibility`, { eligibilityStatus, reason: reason.trim() });
+      toast.success(`Eligibility updated to ${eligibilityStatus}`);
+      loadExamData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Eligibility review failed');
+    }
+  };
+
   const titles = {
-    registrations: 'Student Examination Registration & Attendance Eligibility Gate',
+    registrations: 'Student Examination Eligibility & Registration Gate',
     'hall-tickets': 'Verifiable Hall Ticket Generation & Print Center',
     attendance: 'Examination Hall Attendance & Answer Booklet Log',
   };
@@ -151,7 +163,13 @@ export default function ExamRegistrationHallOpsPage({ mode = 'registrations' }) 
                         <option value="present">Present</option><option value="absent">Absent</option><option value="withheld">Malpractice / Withheld</option><option value="exempted">Medical Exemption</option>
                       </select>
                     )}
-                    {mode === 'registrations' && <span>{r.registration_status} • {r.remarks}</span>}
+                    {mode === 'registrations' && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-slate-600 mr-1">{r.registration_status}</span>
+                        <button onClick={() => reviewEligibility(r.id, 'special_approval')} className="px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold">Approve</button>
+                        <button onClick={() => reviewEligibility(r.id, 'ineligible')} className="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold">Hold</button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -161,20 +179,54 @@ export default function ExamRegistrationHallOpsPage({ mode = 'registrations' }) 
         </div>
 
         {previewTicket?.pdf_snapshot && (
-          <div className="bg-white border-2 border-slate-800 rounded-2xl p-6 max-w-2xl space-y-3 text-xs">
+          <div className="bg-white border-2 border-slate-800 rounded-2xl p-6 max-w-3xl space-y-4 text-xs">
             <div className="flex justify-between items-start border-b border-slate-200 pb-3">
-              <div>
-                <div className="font-bold text-base text-slate-900">{previewTicket.pdf_snapshot.collegeName}</div>
-                <div className="text-blue-700 font-semibold">{previewTicket.pdf_snapshot.examinationTitle} — HALL TICKET</div>
+              <div className="flex items-center gap-3">
+                {previewTicket.pdf_snapshot.collegeLogoUrl && (
+                  <img src={previewTicket.pdf_snapshot.collegeLogoUrl} alt="Logo" className="w-12 h-12 object-contain" />
+                )}
+                <div>
+                  <div className="font-bold text-base text-slate-900">{previewTicket.pdf_snapshot.collegeName}</div>
+                  <div className="text-blue-700 font-semibold">{previewTicket.pdf_snapshot.examinationTitle} — HALL TICKET</div>
+                </div>
               </div>
-              <button onClick={() => window.print()} className="inline-flex items-center gap-1 px-3 py-1.5 border border-slate-200 rounded-lg"><Printer className="w-3.5 h-3.5" /> Print</button>
+              <button onClick={() => window.print()} className="print:hidden inline-flex items-center gap-1 px-3 py-1.5 border border-slate-200 rounded-lg"><Printer className="w-3.5 h-3.5" /> Print</button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>Student: <strong>{previewTicket.pdf_snapshot.studentName}</strong></div>
-              <div>Hall Ticket #: <strong className="font-mono">{previewTicket.hall_ticket_number}</strong></div>
-              <div>Admission #: <strong>{previewTicket.pdf_snapshot.admissionNumber}</strong></div>
-              <div>Branch / Sec: <strong>{previewTicket.pdf_snapshot.branch} • {previewTicket.pdf_snapshot.section}</strong></div>
+            <div className="flex flex-wrap gap-4 items-center justify-between">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+                <div>Student: <strong>{previewTicket.pdf_snapshot.studentName}</strong></div>
+                <div>Hall Ticket #: <strong className="font-mono">{previewTicket.hall_ticket_number}</strong></div>
+                <div>Admission #: <strong>{previewTicket.pdf_snapshot.admissionNumber}</strong></div>
+                <div>Branch / Sec: <strong>{previewTicket.pdf_snapshot.branch} • {previewTicket.pdf_snapshot.section}</strong></div>
+                <div>Roll #: <strong>{previewTicket.pdf_snapshot.rollNumber || '—'}</strong></div>
+                <div>Verification Hash: <strong className="font-mono text-[10px]">{String(previewTicket.verification_token_hash || '').slice(0, 14)}</strong></div>
+              </div>
+              {previewTicket.pdf_snapshot.photoUrl && (
+                <img src={previewTicket.pdf_snapshot.photoUrl} alt="Student" className="w-16 h-20 object-cover rounded-lg border border-slate-300" />
+              )}
             </div>
+            {Boolean(previewTicket.pdf_snapshot.subjects?.length) && (
+              <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                <thead>
+                  <tr className="bg-slate-100">
+                    <th className="border border-slate-300 p-1.5 text-left">Subject</th>
+                    <th className="border border-slate-300 p-1.5">Date</th>
+                    <th className="border border-slate-300 p-1.5">Time</th>
+                    <th className="border border-slate-300 p-1.5">Hall / Room</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {previewTicket.pdf_snapshot.subjects.map((sub, i) => (
+                    <tr key={i}>
+                      <td className="border border-slate-300 p-1.5 font-semibold">{sub.subjectCode} — {sub.subjectName}</td>
+                      <td className="border border-slate-300 p-1.5 text-center">{sub.examDate}</td>
+                      <td className="border border-slate-300 p-1.5 text-center">{sub.time}</td>
+                      <td className="border border-slate-300 p-1.5 text-center">{sub.room}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
       </div>

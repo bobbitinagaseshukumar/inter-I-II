@@ -633,9 +633,10 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/classroom/settings" element={<ClassroomCommDoubtsGovPage mode="settings" />} />
             <Route path="/dashboard/chairman/classroom/activity" element={<ClassroomCommDoubtsGovPage mode="activity" />} />
 
-            {/* 8. Complete Enterprise Examination & Marks Management System (27 Dedicated Modules) */}
+            {/* 8. Complete Enterprise Examination & Marks Management System (35 Dedicated Modules) */}
             <Route path="/dashboard/chairman/exams" element={<ExamDashboardPlanningPage mode="overview" />} />
             <Route path="/dashboard/chairman/exams/overview" element={<ExamDashboardPlanningPage mode="overview" />} />
+            <Route path="/dashboard/chairman/exams/calendar" element={<ExamDashboardPlanningPage mode="calendar" />} />
             <Route path="/dashboard/chairman/exams/categories" element={<ExamDashboardPlanningPage mode="categories" />} />
             <Route path="/dashboard/chairman/exams/create" element={<ExamDashboardPlanningPage mode="create" />} />
             <Route path="/dashboard/chairman/exams/schedule" element={<ExamDashboardPlanningPage mode="schedule" />} />
@@ -648,10 +649,13 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/exams/attendance" element={<ExamRegistrationHallOpsPage mode="attendance" />} />
             <Route path="/dashboard/chairman/exams/marks-entry" element={<ExamMarksEntryWorkflowPage mode="marks-entry" />} />
             <Route path="/dashboard/chairman/exams/internal" element={<ExamMarksEntryWorkflowPage mode="internal" />} />
+            <Route path="/dashboard/chairman/exams/assignment-project" element={<ExamMarksEntryWorkflowPage mode="assignment-project" />} />
+            <Route path="/dashboard/chairman/exams/bulk-upload" element={<ExamMarksEntryWorkflowPage mode="bulk-upload" />} />
             <Route path="/dashboard/chairman/exams/external" element={<ExamMarksEntryWorkflowPage mode="external" />} />
             <Route path="/dashboard/chairman/exams/practical" element={<ExamMarksEntryWorkflowPage mode="practical" />} />
             <Route path="/dashboard/chairman/exams/verification" element={<ExamMarksEntryWorkflowPage mode="verification" />} />
             <Route path="/dashboard/chairman/exams/approval" element={<ExamMarksEntryWorkflowPage mode="approval" />} />
+            <Route path="/dashboard/chairman/exams/moderation" element={<ExamMarksEntryWorkflowPage mode="moderation" />} />
             <Route path="/dashboard/chairman/exams/grading" element={<ExamResultsAnalyticsGovPage mode="grading" />} />
             <Route path="/dashboard/chairman/exams/calculation" element={<ExamResultsAnalyticsGovPage mode="calculation" />} />
             <Route path="/dashboard/chairman/exams/publication" element={<ExamResultsAnalyticsGovPage mode="publication" />} />
@@ -659,6 +663,10 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/exams/report-cards" element={<ExamResultsAnalyticsGovPage mode="report-cards" />} />
             <Route path="/dashboard/chairman/exams/rankings" element={<ExamResultsAnalyticsGovPage mode="rankings" />} />
             <Route path="/dashboard/chairman/exams/revaluation" element={<ExamResultsAnalyticsGovPage mode="revaluation" />} />
+            <Route path="/dashboard/chairman/exams/backlogs" element={<ExamResultsAnalyticsGovPage mode="backlogs" />} />
+            <Route path="/dashboard/chairman/exams/supplementary" element={<ExamResultsAnalyticsGovPage mode="supplementary" />} />
+            <Route path="/dashboard/chairman/exams/analytics" element={<ExamResultsAnalyticsGovPage mode="analytics" />} />
+            <Route path="/dashboard/chairman/exams/notifications" element={<ExamResultsAnalyticsGovPage mode="notifications" />} />
             <Route path="/dashboard/chairman/exams/reports" element={<ExamResultsAnalyticsGovPage mode="reports" />} />
             <Route path="/dashboard/chairman/exams/settings" element={<ExamResultsAnalyticsGovPage mode="settings" />} />
             <Route path="/dashboard/chairman/exams/history" element={<ExamResultsAnalyticsGovPage mode="history" />} />

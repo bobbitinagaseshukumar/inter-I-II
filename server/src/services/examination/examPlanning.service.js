@@ -50,7 +50,7 @@ export const ExamPlanningService = {
     const bId = branchId ? Number(branchId) : null;
     const sId = sectionId ? Number(sectionId) : null;
 
-    const [exKpi, regKpi, marksKpi, resKpi, branchChart, gradeChart, subMarkChart] = await Promise.all([
+    const [exKpi, regKpi, marksKpi, resKpi, revalKpi, suppKpi, branchChart, gradeChart, subMarkChart] = await Promise.all([
       query(
         `SELECT
            COUNT(*)::int AS total_exams,
@@ -66,6 +66,8 @@ export const ExamPlanningService = {
       query(
         `SELECT
            COUNT(*) FILTER (WHERE registration_status IN ('registered','approved'))::int AS registered_students,
+           COUNT(*) FILTER (WHERE eligibility_status IN ('eligible','exempted','special_approval'))::int AS eligible_students,
+           COUNT(*) FILTER (WHERE eligibility_status = 'ineligible')::int AS ineligible_students,
            COUNT(*) FILTER (WHERE registration_status = 'pending' OR eligibility_status = 'pending_review')::int AS pending_registrations
          FROM examination_registrations
          WHERE ($1::int IS NULL OR examination_id = $1)`,
@@ -95,6 +97,8 @@ export const ExamPlanningService = {
            AND ($3::int IS NULL OR section_id = $3)`,
         [exId, bId, sId]
       ),
+      query(`SELECT COUNT(*)::int AS revaluation_requests FROM revaluation_requests WHERE ($1::int IS NULL OR examination_id = $1)`, [exId]),
+      query(`SELECT COUNT(*)::int AS supplementary_registrations FROM supplementary_registrations WHERE ($1::int IS NULL OR original_examination_id = $1 OR supplementary_examination_id = $1)`, [exId]),
       query(
         `SELECT b.code AS branch_code, b.name AS branch_name,
                 COUNT(ser.id)::int AS total_results,
@@ -125,7 +129,7 @@ export const ExamPlanningService = {
     ]);
 
     return {
-      cards: { ...exKpi.rows[0], ...regKpi.rows[0], ...marksKpi.rows[0], ...resKpi.rows[0] },
+      cards: { ...exKpi.rows[0], ...regKpi.rows[0], ...marksKpi.rows[0], ...resKpi.rows[0], ...revalKpi.rows[0], ...suppKpi.rows[0] },
       charts: {
         branchComparison: branchChart.rows,
         gradeDistribution: gradeChart.rows,
@@ -205,19 +209,31 @@ export const ExamPlanningService = {
       resolvedYearId = (await query('SELECT id FROM years ORDER BY id ASC LIMIT 1')).rows[0]?.id || 1;
     }
 
+    const examCode = payload.examCode ? payload.examCode.trim().toUpperCase() : null;
+    if (examCode) {
+      const dupCode = await query(
+        `SELECT id FROM examinations WHERE academic_year_id = $1 AND UPPER(TRIM(COALESCE(exam_code,''))) = $2 AND COALESCE(is_archived, FALSE) = FALSE LIMIT 1`,
+        [payload.academicYearId, examCode]
+      );
+      if (dupCode.rows.length) {
+        throw ApiError.conflict(`Examination code "${examCode}" already exists in this academic year`, 'DUPLICATE_EXAM_CODE');
+      }
+    }
+
     const res = await query(
       `INSERT INTO examinations (
-         institution_id, academic_year_id, year_id, branch_id, category_id, title, name, exam_type,
-         description, instructions, start_date, end_date, registration_start, registration_end,
-         max_marks, passing_marks, theory_marks, practical_marks, internal_marks, external_marks,
+         institution_id, academic_year_id, year_id, branch_id, category_id, title, name, exam_code, exam_type,
+         description, instructions, start_date, end_date, duration_minutes, registration_start, registration_end,
+         applicable_sections, max_marks, passing_marks, theory_marks, practical_marks, internal_marks, external_marks,
          negative_marking_ratio, grading_scheme_id, require_attendance_eligibility, min_attendance_percentage,
          status, created_by
-       ) VALUES (1,$1,$2,$3,$4,$5,$5,$6,$7,$8,$9::date,$10::date,$11::date,$12::date,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+       ) VALUES (1,$1,$2,$3,$4,$5,$5,$6,$7,$8,$9,$10::date,$11::date,$12,$13::date,$14::date,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
        RETURNING *`,
       [
         payload.academicYearId, resolvedYearId, payload.branchId || null, payload.categoryId || null,
-        payload.title, payload.examType, payload.description || null, payload.instructions || null,
-        payload.startDate, payload.endDate, payload.registrationStart || null, payload.registrationEnd || null,
+        payload.title, examCode, payload.examType, payload.description || null, payload.instructions || null,
+        payload.startDate, payload.endDate, payload.durationMinutes || 180, payload.registrationStart || null, payload.registrationEnd || null,
+        JSON.stringify(payload.applicableSections || []),
         payload.maxMarks, payload.passingMarks, payload.theoryMarks, payload.practicalMarks,
         payload.internalMarks, payload.externalMarks, payload.negativeMarkingRatio,
         payload.gradingSchemeId || null, payload.requireAttendanceEligibility !== false,
@@ -337,21 +353,21 @@ export const ExamPlanningService = {
     }
 
     const dur = toMin(payload.endTime) - toMin(payload.startTime);
-    const ins = (
+      const ins = (
       await query(
         `INSERT INTO examination_subjects (
            examination_id, subject_id, branch_id, year_id, section_id, faculty_id, examiner_id,
            classroom_id, room_label, exam_date, start_time, end_time, duration_minutes,
            maximum_marks, passing_marks, theory_max_marks, practical_max_marks, internal_max_marks, external_max_marks,
-           examination_mode, instructions, status
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11::time,$12::time,$13,$14,$15,$16,$17,$18,$19,$20,$21,'scheduled')
+           examination_mode, credits, instructions, status
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11::time,$12::time,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,'scheduled')
          RETURNING *`,
         [
           payload.examinationId, payload.subjectId, payload.branchId, yearId, payload.sectionId || null,
           payload.facultyId || null, payload.examinerId || null, payload.classroomId || null, payload.roomLabel || null,
           payload.examDate, payload.startTime, payload.endTime, dur,
           payload.maximumMarks, payload.passingMarks, payload.theoryMaxMarks, payload.practicalMaxMarks,
-          payload.internalMaxMarks, payload.externalMaxMarks, payload.examinationMode, payload.instructions || null,
+          payload.internalMaxMarks, payload.externalMaxMarks, payload.examinationMode, payload.credits ?? 1, payload.instructions || null,
         ]
       )
     ).rows[0];
@@ -617,6 +633,38 @@ export const ExamPlanningService = {
         saved.push(up);
       }
       return { session: sess, records: saved };
+    });
+  },
+
+  async reviewEligibility(registrationId, { eligibilityStatus, registrationStatus = null, reason }, actor) {
+    return withTransaction(async (client) => {
+      const reg = (await client.query('SELECT * FROM examination_registrations WHERE id = $1 FOR UPDATE', [registrationId])).rows[0];
+      if (!reg) throw ApiError.notFound('Examination registration not found');
+
+      const nextRegStatus =
+        registrationStatus || (['eligible', 'exempted', 'special_approval'].includes(eligibilityStatus) ? 'approved' : 'pending');
+      const upd = (
+        await client.query(
+          `UPDATE examination_registrations
+           SET eligibility_status = $2, registration_status = $3, remarks = $4,
+               reviewed_by = $5, reviewed_at = CURRENT_TIMESTAMP
+           WHERE id = $1 RETURNING *`,
+          [registrationId, eligibilityStatus, nextRegStatus, reason, actor?.id || null]
+        )
+      ).rows[0];
+
+      await client.query(
+        `INSERT INTO examination_eligibility_checks (examination_id, student_id, check_type, check_status, reason, reviewed_by)
+         VALUES ($1,$2,'manual_review',$3,$4,$5)`,
+        [reg.examination_id, reg.student_id, eligibilityStatus === 'ineligible' ? 'failed' : 'passed', reason, actor?.id || null]
+      );
+      await client.query(
+        `INSERT INTO examination_audit_logs (examination_id, actor_id, actor_role, action, entity_type, entity_id, details_json)
+         VALUES ($1,$2,$3,'ELIGIBILITY_REVIEWED','examination_registrations',$4,$5)`,
+        [reg.examination_id, actor?.id || null, actor?.role || 'principal', String(registrationId), JSON.stringify({ previous: reg.eligibility_status, next: eligibilityStatus, reason })]
+      );
+      invalidateExamCaches();
+      return upd;
     });
   },
 };

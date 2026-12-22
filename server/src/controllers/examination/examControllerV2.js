@@ -69,7 +69,13 @@ export const ExamV2Controller = {
 
   async listSchedule(req, res, next) {
     try {
-      return ApiResponse.success(res, await ExamPlanningService.listSchedule(req.query), 'Examination schedule loaded');
+      const role = String(getActor(req).role || '').toLowerCase();
+      const forcePublished = ['student', 'parent'].includes(role);
+      return ApiResponse.success(
+        res,
+        await ExamPlanningService.listSchedule({ ...req.query, publishedOnly: forcePublished ? true : req.query.publishedOnly === 'true' }),
+        'Examination schedule loaded'
+      );
     } catch (err) {
       next(err);
     }
@@ -118,10 +124,22 @@ export const ExamV2Controller = {
   async getMyHallTicket(req, res, next) {
     try {
       const actor = getActor(req);
+      const role = String(actor.role).toLowerCase();
       let stuId = req.query.studentId || null;
-      if (String(actor.role).toLowerCase() === 'student') {
+      if (role === 'student') {
         stuId = (await query('SELECT id FROM student_profiles WHERE user_id = $1 LIMIT 1', [actor.id])).rows[0]?.id;
+      } else if (role === 'parent') {
+        const linked = (
+          await query(
+            `SELECT psl.student_id FROM parent_student_links psl JOIN parent_profiles pp ON pp.id = psl.parent_id
+             WHERE pp.user_id = $1 AND ($2::uuid IS NULL OR psl.student_id = $2) LIMIT 1`,
+            [actor.id, stuId || null]
+          )
+        ).rows[0];
+        if (!linked) return ApiResponse.success(res, null, 'No linked ward found');
+        stuId = linked.student_id;
       }
+      if (!stuId) return ApiResponse.success(res, null, 'Hall ticket not available');
       const ht = (await query('SELECT * FROM hall_tickets WHERE examination_id = $1 AND student_id = $2 LIMIT 1', [req.params.examId, stuId])).rows[0];
       return ApiResponse.success(res, ht || null, 'Hall ticket retrieved');
     } catch (err) {
@@ -282,7 +300,7 @@ export const ExamV2Controller = {
 
   async getRankings(req, res, next) {
     try {
-      return ApiResponse.success(res, await ResultsAnalyticsService.getRankings(req.query), 'Merit list rankings loaded');
+      return ApiResponse.success(res, await ResultsAnalyticsService.getRankings(req.query, getActor(req)), 'Merit list rankings loaded');
     } catch (err) {
       next(err);
     }
@@ -290,6 +308,18 @@ export const ExamV2Controller = {
 
   async listRevaluations(req, res, next) {
     try {
+      const actor = getActor(req);
+      const role = String(actor.role).toLowerCase();
+      let scopedIds = null;
+      if (role === 'student') {
+        const own = (await query('SELECT id FROM student_profiles WHERE user_id = $1 LIMIT 1', [actor.id])).rows[0];
+        if (!own) return ApiResponse.success(res, [], 'Revaluation requests loaded');
+        scopedIds = [own.id];
+      } else if (role === 'parent') {
+        const wards = (await query('SELECT psl.student_id FROM parent_student_links psl JOIN parent_profiles pp ON pp.id = psl.parent_id WHERE pp.user_id = $1', [actor.id])).rows;
+        if (!wards.length) return ApiResponse.success(res, [], 'Revaluation requests loaded');
+        scopedIds = wards.map((w) => w.student_id);
+      }
       const rows = (
         await query(
           `SELECT rr.*, sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
@@ -299,7 +329,9 @@ export const ExamV2Controller = {
            JOIN examinations e ON e.id = rr.examination_id
            LEFT JOIN examination_subjects es ON es.id = rr.examination_subject_id
            LEFT JOIN subjects sub ON sub.id = es.subject_id
-           ORDER BY rr.created_at DESC LIMIT 150`
+           WHERE ($1::uuid[] IS NULL OR rr.student_id = ANY($1::uuid[]))
+           ORDER BY rr.created_at DESC LIMIT 150`,
+          [scopedIds]
         )
       ).rows;
       return ApiResponse.success(res, rows, 'Revaluation requests loaded');
@@ -345,6 +377,11 @@ export const ExamV2Controller = {
                revaluation_fee_amount = COALESCE($5, revaluation_fee_amount),
                tie_handling_rule = COALESCE($6, tie_handling_rule),
                hide_public_ranks = COALESCE($7, hide_public_ranks),
+               revaluation_window_days = COALESCE($9, revaluation_window_days),
+               require_fee_clearance_for_hall_ticket = COALESCE($10, require_fee_clearance_for_hall_ticket),
+               auto_create_homepage_announcement = COALESCE($11, auto_create_homepage_announcement),
+               notify_on_timetable_publish = COALESCE($12, notify_on_timetable_publish),
+               notify_on_result_publish = COALESCE($13, notify_on_result_publish),
                updated_by = $8, updated_at = CURRENT_TIMESTAMP
            WHERE institution_id = 1 RETURNING *`,
           [
@@ -356,10 +393,79 @@ export const ExamV2Controller = {
             p.tieHandlingRule ?? null,
             p.hidePublicRanks ?? null,
             getActor(req).id,
+            p.revaluationWindowDays ?? null,
+            p.requireFeeClearanceForHallTicket ?? null,
+            p.autoCreateHomepageAnnouncement ?? null,
+            p.notifyOnTimetablePublish ?? null,
+            p.notifyOnResultPublish ?? null,
           ]
         )
       ).rows[0];
       return ApiResponse.success(res, upd, 'Examination settings updated');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async reviewEligibility(req, res, next) {
+    try {
+      return ApiResponse.success(res, await ExamPlanningService.reviewEligibility(req.params.registrationId, req.body, getActor(req)), 'Eligibility review updated');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listModerations(req, res, next) {
+    try {
+      return ApiResponse.success(res, await MarksWorkflowService.listModerations(req.query), 'Moderation requests loaded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async createModeration(req, res, next) {
+    try {
+      return ApiResponse.created(res, await MarksWorkflowService.createModeration(req.body, getActor(req)), 'Moderation request submitted');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async reviewModeration(req, res, next) {
+    try {
+      return ApiResponse.success(res, await MarksWorkflowService.reviewModeration(req.params.moderationId, req.body, getActor(req)), 'Moderation decision recorded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listBacklogs(req, res, next) {
+    try {
+      return ApiResponse.success(res, await ResultsAnalyticsService.listBacklogs(req.query), 'Backlog records loaded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listSupplementary(req, res, next) {
+    try {
+      return ApiResponse.success(res, await ResultsAnalyticsService.listSupplementaryRegistrations(req.query), 'Supplementary registrations loaded');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async registerSupplementary(req, res, next) {
+    try {
+      return ApiResponse.created(res, await ResultsAnalyticsService.registerSupplementary(req.body, getActor(req)), 'Supplementary examination registered');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listNotifications(req, res, next) {
+    try {
+      return ApiResponse.success(res, await ResultsAnalyticsService.listNotifications(req.query), 'Examination notifications loaded');
     } catch (err) {
       next(err);
     }

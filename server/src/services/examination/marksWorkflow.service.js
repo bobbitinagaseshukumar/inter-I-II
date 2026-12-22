@@ -412,4 +412,119 @@ export const MarksWorkflowService = {
       return upd;
     });
   },
+
+  // ------------------ Controlled Marks Moderation Workflow ------------------
+  async listModerations({ examinationId = null, status = null } = {}) {
+    return (
+      await query(
+        `SELECT em.*, e.title AS exam_title, sub.code AS subject_code, sub.name AS subject_name,
+                sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
+                COALESCE(ru.email,'System') AS requested_by_email, COALESCE(au.email,'—') AS approved_by_email
+         FROM examination_moderation em
+         JOIN examinations e ON e.id = em.examination_id
+         LEFT JOIN examination_subjects es ON es.id = em.examination_subject_id
+         LEFT JOIN subjects sub ON sub.id = es.subject_id
+         JOIN student_profiles sp ON sp.id = em.student_id
+         LEFT JOIN users ru ON ru.id = em.requested_by
+         LEFT JOIN users au ON au.id = em.approved_by
+         WHERE ($1::int IS NULL OR em.examination_id = $1)
+           AND ($2::text IS NULL OR UPPER(em.status) = UPPER($2))
+         ORDER BY em.created_at DESC LIMIT 200`,
+        [examinationId ? Number(examinationId) : null, status || null]
+      )
+    ).rows;
+  },
+
+  async createModeration({ examinationId, studentMarksId, recommendedMarks, reason }, actor) {
+    const sm = (
+      await query(
+        `SELECT sm.*, ats.maximum_marks AS session_max
+         FROM student_marks sm JOIN assessment_sessions ats ON ats.id = sm.assessment_session_id
+         WHERE sm.id = $1`,
+        [studentMarksId]
+      )
+    ).rows[0];
+    if (!sm) throw ApiError.notFound('Student marks record not found');
+    const maxM = Number(sm.session_max || sm.maximum_marks || 100);
+    if (recommendedMarks < 0 || recommendedMarks > maxM) {
+      throw ApiError.badRequest(`Moderated marks must be between 0 and ${maxM}`, 'INVALID_MODERATION_MARKS');
+    }
+    const prev = Number(sm.marks_obtained || 0);
+    const delta = Number((recommendedMarks - prev).toFixed(2));
+    const row = (
+      await query(
+        `INSERT INTO examination_moderation (
+           examination_id, examination_subject_id, student_marks_id, student_id,
+           previous_marks, recommended_marks, adjustment_delta, reason, status, requested_by
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'PENDING',$9) RETURNING *`,
+        [examinationId, sm.examination_subject_id || null, sm.id, sm.student_id, prev, recommendedMarks, delta, reason, actor?.id || null]
+      )
+    ).rows[0];
+    await query(
+      `INSERT INTO examination_audit_logs (examination_id, actor_id, actor_role, action, entity_type, entity_id, details_json)
+       VALUES ($1,$2,$3,'MODERATION_REQUESTED','examination_moderation',$4,$5)`,
+      [examinationId, actor?.id || null, actor?.role || 'faculty', row.id, JSON.stringify({ previousMarks: prev, recommendedMarks, delta, reason })]
+    );
+    invalidateExamCaches();
+    return row;
+  },
+
+  async reviewModeration(moderationId, { decision, finalMarks = null, remarks = '' }, actor) {
+    return withTransaction(async (client) => {
+      const mod = (await client.query('SELECT * FROM examination_moderation WHERE id = $1 FOR UPDATE', [moderationId])).rows[0];
+      if (!mod) throw ApiError.notFound('Moderation record not found');
+      if (mod.status !== 'PENDING') throw ApiError.badRequest(`Moderation request is already ${mod.status}`);
+
+      const appliedMarks = decision === 'APPROVED' ? Number(finalMarks ?? mod.recommended_marks) : null;
+      if (decision === 'APPROVED') {
+        const sm = (
+          await client.query(
+            `SELECT sm.id, sm.assessment_session_id, ats.maximum_marks AS session_max
+             FROM student_marks sm JOIN assessment_sessions ats ON ats.id = sm.assessment_session_id
+             WHERE sm.id = $1 FOR UPDATE`,
+            [mod.student_marks_id]
+          )
+        ).rows[0];
+        if (!sm) throw ApiError.notFound('Target student marks record missing');
+        const maxM = Number(sm.session_max || 100);
+        if (appliedMarks < 0 || appliedMarks > maxM) {
+          throw ApiError.badRequest(`Approved moderated marks must be between 0 and ${maxM}`);
+        }
+        await client.query(
+          `UPDATE student_marks SET marks_obtained = $2, updated_by = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+          [sm.id, appliedMarks, actor?.id || null]
+        );
+        await client.query(
+          `INSERT INTO marks_audit_logs (student_marks_id, assessment_session_id, action, previous_values, new_values, changed_by, reason)
+           VALUES ($1,$2,'corrected',$3,$4,$5,$6)`,
+          [
+            sm.id,
+            sm.assessment_session_id,
+            JSON.stringify({ marks_obtained: mod.previous_marks }),
+            JSON.stringify({ marks_obtained: appliedMarks, moderation_id: mod.id }),
+            actor?.id || null,
+            `Moderation APPROVED: ${remarks || mod.reason}`,
+          ]
+        );
+      }
+
+      const upd = (
+        await client.query(
+          `UPDATE examination_moderation
+           SET status = $2, final_marks = $3, approved_by = $4, approved_at = CURRENT_TIMESTAMP,
+               reviewer_remarks = $5, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 RETURNING *`,
+          [moderationId, decision, appliedMarks, actor?.id || null, remarks || null]
+        )
+      ).rows[0];
+
+      await client.query(
+        `INSERT INTO examination_audit_logs (examination_id, actor_id, actor_role, action, entity_type, entity_id, details_json)
+         VALUES ($1,$2,$3,$4,'examination_moderation',$5,$6)`,
+        [mod.examination_id, actor?.id || null, actor?.role || 'principal', `MODERATION_${decision}`, mod.id, JSON.stringify({ previous: mod.previous_marks, final: appliedMarks, remarks })]
+      );
+      invalidateExamCaches();
+      return upd;
+    });
+  },
 };

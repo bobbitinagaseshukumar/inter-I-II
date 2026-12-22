@@ -51,6 +51,11 @@ export const ResultsAnalyticsService = {
           [scheme.id, r.letterGrade, r.minPct, r.maxPct, r.gradePoints, r.description || null, Boolean(r.isPass)]
         );
       }
+      await client.query(
+        `INSERT INTO grading_policy_versions (scheme_id, version_number, snapshot_json, created_by)
+         VALUES ($1, 1, $2, $3) ON CONFLICT (scheme_id, version_number) DO NOTHING`,
+        [scheme.id, JSON.stringify({ ...scheme, ranges: sorted }), actor?.id || null]
+      ).catch(() => {});
       return scheme;
     });
   },
@@ -112,6 +117,29 @@ export const ResultsAnalyticsService = {
     const calculated = [];
 
     await withTransaction(async (client) => {
+      // Snapshot active grading scheme version for reproducible historical results
+      let policyVersionId = null;
+      if (scheme.id) {
+        const pvRow = (
+          await client.query(
+            `SELECT id FROM grading_policy_versions WHERE scheme_id = $1 ORDER BY version_number DESC LIMIT 1`,
+            [scheme.id]
+          )
+        ).rows[0];
+        if (pvRow) {
+          policyVersionId = pvRow.id;
+        } else {
+          const insPv = (
+            await client.query(
+              `INSERT INTO grading_policy_versions (scheme_id, version_number, snapshot_json, created_by)
+               VALUES ($1, 1, $2, $3) ON CONFLICT (scheme_id, version_number) DO NOTHING RETURNING id`,
+              [scheme.id, JSON.stringify(scheme), actor?.id || null]
+            ).catch(() => ({ rows: [] }))
+          ).rows[0];
+          policyVersionId = insPv?.id || null;
+        }
+      }
+
       for (const r of regsRes.rows) {
         const expectedSubs = schedRes.rows.filter((es) => (!es.branch_id || !r.branch_id || Number(es.branch_id) === Number(r.branch_id)) && (!es.section_id || !r.section_id || Number(es.section_id) === Number(r.section_id)));
         let totalObtained = 0;
@@ -119,20 +147,22 @@ export const ResultsAnalyticsService = {
         let passedCnt = 0;
         let failedCnt = 0;
         let incompleteCnt = 0;
+        let weightedPoints = 0;
+        let totalCredits = 0;
         const breakdown = [];
         const missing = [];
 
         for (const es of expectedSubs) {
           const list = marksByStuSub.get(`${r.student_id}:${es.id}`) || [];
+          const subCredits = Math.max(0, Number(es.credits ?? 1));
           if (!list.length) {
             incompleteCnt++;
             missing.push({ examinationSubjectId: es.id, subjectName: es.subject_name, reason: 'Approved marks missing' });
-            breakdown.push({ examinationSubjectId: es.id, subjectCode: es.subject_code, subjectName: es.subject_name, maxMarks: Number(es.maximum_marks), obtainedMarks: null, status: 'INCOMPLETE' });
+            breakdown.push({ examinationSubjectId: es.id, subjectCode: es.subject_code, subjectName: es.subject_name, maxMarks: Number(es.maximum_marks), obtainedMarks: null, status: 'INCOMPLETE', credits: subCredits });
             totalMax += Number(es.maximum_marks);
             continue;
           }
 
-          // Combine components cleanly (if single combined or split internal+external+practical)
           const subObtained = list.reduce((sum, x) => sum + Number(x.marks_obtained || 0), 0);
           const subMax = Number(es.maximum_marks);
           const subPassMin = Number(es.passing_marks || 0);
@@ -143,6 +173,10 @@ export const ResultsAnalyticsService = {
 
           if (subPass) passedCnt++;
           else failedCnt++;
+
+          const pts = subPass ? Number(gInfo.points || 0) : 0;
+          weightedPoints += pts * subCredits;
+          totalCredits += subCredits;
 
           totalObtained += subObtained;
           totalMax += subMax;
@@ -155,12 +189,28 @@ export const ResultsAnalyticsService = {
             obtainedMarks: Number(subObtained.toFixed(2)),
             percentage: subPct,
             grade: subPass ? gInfo.grade : 'F',
+            gradePoints: pts,
+            credits: subCredits,
             status: subAbsent ? 'ABSENT' : subPass ? 'PASS' : 'FAIL',
           });
         }
 
         const overallPct = totalMax > 0 ? Number(((totalObtained * 100) / totalMax).toFixed(2)) : 0;
         const overallGrade = this.resolveGrade(overallPct, scheme.ranges || []);
+        const gpa = totalCredits > 0 ? Number((weightedPoints / totalCredits).toFixed(2)) : 0;
+
+        // Cumulative CGPA across student's previously published results + current exam
+        const prevGpaRow = (
+          await client.query(
+            `SELECT COALESCE(AVG(gpa), 0)::numeric AS avg_gpa, COUNT(*)::int AS cnt
+             FROM student_exam_results
+             WHERE student_id = $1 AND examination_id <> $2 AND is_published = TRUE AND gpa IS NOT NULL AND gpa > 0`,
+            [r.student_id, examinationId]
+          )
+        ).rows[0];
+        const cgpa = prevGpaRow?.cnt > 0
+          ? Number((((Number(prevGpaRow.avg_gpa) * prevGpaRow.cnt) + gpa) / (prevGpaRow.cnt + 1)).toFixed(2))
+          : gpa;
 
         let resultStatus = 'INCOMPLETE';
         if (incompleteCnt === 0 && expectedSubs.length > 0) {
@@ -173,13 +223,18 @@ export const ResultsAnalyticsService = {
           await client.query(
             `INSERT INTO student_exam_results (
                examination_id, student_id, enrollment_id, academic_year_id, branch_id, year_id, section_id,
-               total_marks, maximum_marks, percentage, grade, grade_points,
+               total_marks, maximum_marks, percentage, grade, grade_points, gpa, cgpa, backlog_count,
+               grading_policy_version_id, grading_scheme_snapshot, result_lifecycle_status,
                subjects_passed, subjects_failed, subjects_incomplete, result_status,
                subject_breakdown_json, missing_components_json, calculated_at, updated_at
-             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'CALCULATED',$18,$19,$20,$21,$22,$23,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
              ON CONFLICT (examination_id, student_id) DO UPDATE SET
                total_marks = EXCLUDED.total_marks, maximum_marks = EXCLUDED.maximum_marks,
                percentage = EXCLUDED.percentage, grade = EXCLUDED.grade, grade_points = EXCLUDED.grade_points,
+               gpa = EXCLUDED.gpa, cgpa = EXCLUDED.cgpa, backlog_count = EXCLUDED.backlog_count,
+               grading_policy_version_id = EXCLUDED.grading_policy_version_id,
+               grading_scheme_snapshot = EXCLUDED.grading_scheme_snapshot,
+               result_lifecycle_status = 'CALCULATED',
                subjects_passed = EXCLUDED.subjects_passed, subjects_failed = EXCLUDED.subjects_failed,
                subjects_incomplete = EXCLUDED.subjects_incomplete, result_status = EXCLUDED.result_status,
                subject_breakdown_json = EXCLUDED.subject_breakdown_json, missing_components_json = EXCLUDED.missing_components_json,
@@ -190,6 +245,8 @@ export const ResultsAnalyticsService = {
               Number(totalObtained.toFixed(2)), Number(totalMax.toFixed(2)), overallPct,
               resultStatus === 'PASS' ? overallGrade.grade : resultStatus === 'FAIL' ? 'F' : 'INC',
               resultStatus === 'PASS' ? overallGrade.points : 0,
+              gpa, cgpa, failedCnt,
+              policyVersionId, JSON.stringify({ schemeId: scheme.id, schemeName: scheme.scheme_name, passRule: scheme.pass_rule }),
               passedCnt, failedCnt, incompleteCnt, resultStatus,
               JSON.stringify(breakdown), JSON.stringify(missing),
             ]
@@ -229,9 +286,9 @@ export const ResultsAnalyticsService = {
   },
 
   // ------------------ 3. Result Publication & Locked History ------------------
-  async publishResults(examinationId, { allowPartialOverride = false, remarks = '' }, actor) {
+  async publishResults(examinationId, { allowPartialOverride = false, allowPartialPublication = false, createHomepageAnnouncement = true, remarks = '' }, actor) {
     const calcSummary = await this.calculateResults(examinationId, actor);
-    if (calcSummary.incompleteCount > 0 && !allowPartialOverride) {
+    if (calcSummary.incompleteCount > 0 && !allowPartialOverride && !allowPartialPublication) {
       throw ApiError.conflict(
         `Cannot publish examination results: ${calcSummary.incompleteCount} student result(s) remain INCOMPLETE due to unapproved/missing marks.`,
         'INCOMPLETE_RESULTS_BLOCK_PUBLISH'
@@ -241,12 +298,12 @@ export const ResultsAnalyticsService = {
     const out = await withTransaction(async (client) => {
       const ex = (
         await client.query(
-          "UPDATE examinations SET results_published = TRUE, is_published = TRUE, status = 'Published', published_at = CURRENT_TIMESTAMP, updated_by = $2 WHERE id = $1 RETURNING *",
+          "UPDATE examinations SET results_published = TRUE, is_published = TRUE, status = 'Published', result_lifecycle_status = 'PUBLISHED', published_at = CURRENT_TIMESTAMP, updated_by = $2 WHERE id = $1 RETURNING *",
           [examinationId, actor?.id || null]
         )
       ).rows[0];
 
-      await client.query("UPDATE student_exam_results SET is_published = TRUE, published_at = CURRENT_TIMESTAMP, published_by = $2 WHERE examination_id = $1", [examinationId, actor?.id || null]);
+      await client.query("UPDATE student_exam_results SET is_published = TRUE, result_lifecycle_status = 'PUBLISHED', published_at = CURRENT_TIMESTAMP, published_by = $2 WHERE examination_id = $1", [examinationId, actor?.id || null]);
       await client.query("UPDATE assessment_sessions SET status = 'published' WHERE examination_id = $1 AND status = 'approved'", [examinationId]);
 
       const prevVer = (await client.query('SELECT COALESCE(MAX(version_number), 0)::int AS mv FROM result_publications WHERE academic_year_id = $1', [ex.academic_year_id])).rows[0].mv;
@@ -312,9 +369,21 @@ export const ResultsAnalyticsService = {
              VALUES ($1,$2,$3,'EXAM_RESULT_PUBLISHED','/dashboard/student/marks')`,
             [fr.user_id, `Results Published: ${ex.title}`, `Your result (${fr.percentage}% — ${fr.result_status}) is now published.`]
           );
-          if (fr.college_email) recipients.push({ email: fr.college_email, name: fr.first_name, exam: ex.title, pct: fr.percentage, status: fr.result_status });
+          if (fr.college_email) recipients.push({ userId: fr.user_id, email: fr.college_email, name: fr.first_name, exam: ex.title, pct: fr.percentage, status: fr.result_status });
+          await client.query(
+            `INSERT INTO examination_notifications (examination_id, recipient_user_id, recipient_email, recipient_role, notification_type, event_key, subject, message, delivery_status)
+             VALUES ($1,$2,$3,'student','RESULTS_PUBLISHED',$4,$5,$6,'SENT')
+             ON CONFLICT (event_key) DO NOTHING`,
+            [examinationId, fr.user_id, fr.college_email || null, `RESULT_PUB:${examinationId}:${fr.student_id}`, `Results Published: ${ex.title}`, `Result released: ${fr.percentage}% (${fr.result_status})`]
+          ).catch(() => {});
         }
       }
+
+      await client.query(
+        `INSERT INTO examination_audit_logs (examination_id, actor_id, actor_role, action, entity_type, entity_id, details_json)
+         VALUES ($1,$2,$3,'RESULTS_PUBLISHED','examinations',$4,$5)`,
+        [examinationId, actor?.id || null, actor?.role || 'principal', String(examinationId), JSON.stringify({ publishedCount: finalRows.length, remarks })]
+      );
 
       invalidateExamCaches();
       return { examination: ex, publishedCount: finalRows.length, recipients };
@@ -328,7 +397,9 @@ export const ResultsAnalyticsService = {
       }).catch(() => {});
     }
 
-    await HomepageSourceEventListener.onExaminationResultsPublished(out.examination, actor).catch(() => {});
+    if (createHomepageAnnouncement !== false) {
+      await HomepageSourceEventListener.onExaminationResultsPublished(out.examination, actor).catch(() => {});
+    }
     return out;
   },
 
@@ -380,7 +451,13 @@ export const ResultsAnalyticsService = {
     return res.rows;
   },
 
-  async getRankings({ examinationId, branchId = null, sectionId = null } = {}) {
+  async getRankings({ examinationId, branchId = null, sectionId = null } = {}, actor = null) {
+    const role = String(actor?.role || '').toLowerCase();
+    const isPortalViewer = ['student', 'parent'].includes(role);
+    if (isPortalViewer) {
+      const setRow = (await query('SELECT hide_public_ranks FROM examination_settings WHERE institution_id = 1 LIMIT 1')).rows[0];
+      if (setRow?.hide_public_ranks) return [];
+    }
     return (
       await query(
         `SELECT ser.*, sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
@@ -393,9 +470,10 @@ export const ResultsAnalyticsService = {
          WHERE ($1::int IS NULL OR ser.examination_id = $1)
            AND ($2::int IS NULL OR ser.branch_id = $2)
            AND ($3::int IS NULL OR ser.section_id = $3)
+           AND ($4::boolean = FALSE OR ser.is_published = TRUE)
            AND ser.result_status = 'PASS' AND ser.rank_college IS NOT NULL
          ORDER BY ser.rank_college ASC, ser.percentage DESC LIMIT 100`,
-        [examinationId ? Number(examinationId) : null, branchId ? Number(branchId) : null, sectionId ? Number(sectionId) : null]
+        [examinationId ? Number(examinationId) : null, branchId ? Number(branchId) : null, sectionId ? Number(sectionId) : null, isPortalViewer]
       )
     ).rows;
   },
@@ -419,6 +497,14 @@ export const ResultsAnalyticsService = {
     const setRow = (await query('SELECT revaluation_fee_amount, enable_revaluation FROM examination_settings WHERE institution_id = 1 LIMIT 1')).rows[0];
     if (setRow && !setRow.enable_revaluation) {
       throw ApiError.forbidden('Revaluation requests are currently disabled in institutional examination settings');
+    }
+
+    const dup = await query(
+      `SELECT id FROM revaluation_requests WHERE examination_id = $1 AND student_id = $2 AND examination_subject_id IS NOT DISTINCT FROM $3 AND status = 'PENDING' LIMIT 1`,
+      [payload.examinationId, studentId, payload.examinationSubjectId || null]
+    );
+    if (dup.rows.length) {
+      throw ApiError.conflict('A pending revaluation request already exists for this examination/subject', 'DUPLICATE_REVALUATION_REQUEST');
     }
 
     let prevMarks = null;
@@ -498,9 +584,49 @@ export const ResultsAnalyticsService = {
           await query(
             `SELECT b.code AS branch_code, COUNT(ser.id)::int AS students,
                     COUNT(*) FILTER (WHERE ser.result_status = 'PASS')::int AS passed,
+                    COUNT(*) FILTER (WHERE ser.result_status = 'FAIL')::int AS failed,
                     ROUND(COALESCE(AVG(ser.percentage), 0), 1) AS avg_pct
              FROM branches b LEFT JOIN student_exam_results ser ON ser.branch_id = b.id AND ($1::int IS NULL OR ser.examination_id = $1)
              WHERE b.is_deleted = FALSE GROUP BY b.id ORDER BY b.display_order ASC`,
+            [exId]
+          )
+        ).rows;
+      case 'backlog_analysis':
+        return this.listBacklogs({ examinationId: exId, branchId: bId });
+      case 'supplementary_results':
+        return this.listSupplementaryRegistrations({ examinationId: exId });
+      case 'faculty_submission_status':
+        return (
+          await query(
+            `SELECT e.title AS exam_title, sub.code AS subject_code, sub.name AS subject_name,
+                    TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name,
+                    COALESCE(ats.status, 'not_started') AS submission_status,
+                    (SELECT COUNT(*)::int FROM student_marks sm WHERE sm.assessment_session_id = ats.id) AS marks_entered
+             FROM examination_subjects es
+             JOIN examinations e ON e.id = es.examination_id
+             JOIN subjects sub ON sub.id = es.subject_id
+             LEFT JOIN faculty_profiles fp ON fp.id = es.faculty_id
+             LEFT JOIN assessment_sessions ats ON ats.examination_subject_id = es.id
+             WHERE ($1::int IS NULL OR es.examination_id = $1)
+             ORDER BY e.id DESC, sub.name ASC LIMIT 250`,
+            [exId]
+          )
+        ).rows;
+      case 'pending_verification':
+        return (await query("SELECT ats.id, e.title AS exam_title, sub.name AS subject_name, ats.status, ats.updated_at FROM assessment_sessions ats JOIN examinations e ON e.id = ats.examination_id LEFT JOIN subjects sub ON sub.id = ats.subject_id WHERE ats.status = 'submitted' AND ($1::int IS NULL OR ats.examination_id = $1)", [exId])).rows;
+      case 'pending_approval':
+        return (await query("SELECT ats.id, e.title AS exam_title, sub.name AS subject_name, ats.status, ats.verified_at FROM assessment_sessions ats JOIN examinations e ON e.id = ats.examination_id LEFT JOIN subjects sub ON sub.id = ats.subject_id WHERE ats.status = 'verified' AND ($1::int IS NULL OR ats.examination_id = $1)", [exId])).rows;
+      case 'grade_distribution':
+        return (await query("SELECT COALESCE(grade, 'N/A') AS grade, COUNT(*)::int AS student_count FROM student_exam_results WHERE ($1::int IS NULL OR examination_id = $1) GROUP BY 1 ORDER BY student_count DESC", [exId])).rows;
+      case 'semester_performance':
+        return (
+          await query(
+            `SELECT y.name AS semester_or_year, COUNT(ser.id)::int AS students,
+                    COUNT(*) FILTER (WHERE ser.result_status = 'PASS')::int AS passed,
+                    ROUND(COALESCE(AVG(ser.percentage), 0), 1) AS avg_pct,
+                    ROUND(COALESCE(AVG(ser.gpa), 0), 2) AS avg_gpa
+             FROM years y LEFT JOIN student_exam_results ser ON ser.year_id = y.id AND ($1::int IS NULL OR ser.examination_id = $1)
+             GROUP BY y.id, y.name ORDER BY y.id ASC`,
             [exId]
           )
         ).rows;
@@ -521,5 +647,119 @@ export const ResultsAnalyticsService = {
           )
         ).rows;
     }
+  },
+
+  // ------------------ 7. Backlogs & Supplementary Examinations ------------------
+  async listBacklogs({ examinationId = null, branchId = null, studentId = null } = {}) {
+    const rows = (
+      await query(
+        `SELECT ser.id AS result_id, ser.examination_id, e.title AS exam_title, ser.student_id,
+                sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
+                b.code AS branch_code, s.code AS section_code, ser.subject_breakdown_json
+         FROM student_exam_results ser
+         JOIN examinations e ON e.id = ser.examination_id
+         JOIN student_profiles sp ON sp.id = ser.student_id
+         LEFT JOIN branches b ON b.id = ser.branch_id
+         LEFT JOIN sections s ON s.id = ser.section_id
+         WHERE ser.subjects_failed > 0
+           AND ($1::int IS NULL OR ser.examination_id = $1)
+           AND ($2::int IS NULL OR ser.branch_id = $2)
+           AND ($3::uuid IS NULL OR ser.student_id = $3)
+         ORDER BY ser.calculated_at DESC LIMIT 200`,
+        [examinationId ? Number(examinationId) : null, branchId ? Number(branchId) : null, studentId || null]
+      )
+    ).rows;
+
+    const backlogs = [];
+    for (const r of rows) {
+      const failedSubs = (r.subject_breakdown_json || []).filter((sb) => sb.status === 'FAIL' || sb.status === 'ABSENT');
+      for (const fs of failedSubs) {
+        backlogs.push({
+          result_id: r.result_id,
+          examination_id: r.examination_id,
+          exam_title: r.exam_title,
+          student_id: r.student_id,
+          admission_number: r.admission_number,
+          student_name: r.student_name,
+          branch_code: r.branch_code,
+          section_code: r.section_code,
+          examination_subject_id: fs.examinationSubjectId,
+          subject_code: fs.subjectCode,
+          subject_name: fs.subjectName,
+          obtained_marks: fs.obtainedMarks,
+          max_marks: fs.maxMarks,
+          passing_marks: fs.passingMarks,
+          status: fs.status,
+        });
+      }
+    }
+    return backlogs;
+  },
+
+  async listSupplementaryRegistrations({ examinationId = null } = {}) {
+    return (
+      await query(
+        `SELECT sr.*, sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
+                oe.title AS original_exam_title, se.title AS supplementary_exam_title,
+                sub.code AS subject_code, sub.name AS subject_name
+         FROM supplementary_registrations sr
+         JOIN student_profiles sp ON sp.id = sr.student_id
+         LEFT JOIN examinations oe ON oe.id = sr.original_examination_id
+         LEFT JOIN examinations se ON se.id = sr.supplementary_examination_id
+         LEFT JOIN subjects sub ON sub.id = sr.subject_id
+         WHERE ($1::int IS NULL OR sr.original_examination_id = $1 OR sr.supplementary_examination_id = $1)
+         ORDER BY sr.created_at DESC LIMIT 200`,
+        [examinationId ? Number(examinationId) : null]
+      )
+    ).rows;
+  },
+
+  async registerSupplementary(payload, actor) {
+    const attemptRow = (
+      await query(
+        `SELECT COALESCE(MAX(attempt_number), 0)::int AS max_att
+         FROM supplementary_registrations WHERE student_id = $1 AND subject_id IS NOT DISTINCT FROM $2`,
+        [payload.studentId, payload.subjectId || null]
+      )
+    ).rows[0];
+    const row = (
+      await query(
+        `INSERT INTO supplementary_registrations (
+           original_examination_id, supplementary_examination_id, subject_id, student_id,
+           attempt_number, previous_marks, fee_amount, registration_status, remarks, registered_by
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,'REGISTERED',$8,$9) RETURNING *`,
+        [
+          payload.originalExaminationId,
+          payload.supplementaryExaminationId || null,
+          payload.subjectId || null,
+          payload.studentId,
+          (attemptRow?.max_att || 0) + 1,
+          payload.previousMarks ?? null,
+          Number(payload.feeAmount || 0),
+          payload.remarks || null,
+          actor?.id || null,
+        ]
+      )
+    ).rows[0];
+    await query(
+      `INSERT INTO examination_audit_logs (examination_id, actor_id, actor_role, action, entity_type, entity_id, details_json)
+       VALUES ($1,$2,$3,'SUPPLEMENTARY_REGISTERED','supplementary_registrations',$4,$5)`,
+      [payload.originalExaminationId, actor?.id || null, actor?.role || 'principal', row.id, JSON.stringify(row)]
+    );
+    invalidateExamCaches();
+    return row;
+  },
+
+  async listNotifications({ examinationId = null } = {}) {
+    return (
+      await query(
+        `SELECT en.*, e.title AS exam_title
+         FROM examination_notifications en
+         LEFT JOIN examinations e ON e.id = en.examination_id
+         WHERE ($1::int IS NULL OR en.examination_id = $1)
+         ORDER BY en.created_at DESC LIMIT 200`,
+        [examinationId ? Number(examinationId) : null]
+      )
+    ).rows;
   },
 };

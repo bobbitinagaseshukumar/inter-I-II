@@ -20,6 +20,10 @@ import {
   revaluationCreateSchema,
   revaluationDecisionSchema,
   examSettingsSchema,
+  eligibilityReviewSchema,
+  moderationCreateSchema,
+  moderationDecisionSchema,
+  supplementaryCreateSchema,
 } from '../validators/examination.schemas.js';
 
 const router = Router();
@@ -85,6 +89,14 @@ router.post('/v2/revaluations/:id/decision', ...requireExecutive, wrapBody(reval
 
 router.get('/v2/reports', ...requireAcademic, ExamV2Controller.getReports);
 router.put('/v2/settings', ...requireChairman, wrapBody(examSettingsSchema), ExamV2Controller.updateSettings);
+router.patch('/v2/registrations/:registrationId/eligibility', ...requireExecutive, wrapBody(eligibilityReviewSchema), ExamV2Controller.reviewEligibility);
+router.get('/v2/moderations', ...requireAcademic, ExamV2Controller.listModerations);
+router.post('/v2/moderations', ...requireAcademic, wrapBody(moderationCreateSchema), ExamV2Controller.createModeration);
+router.post('/v2/moderations/:moderationId/decision', ...requireExecutive, wrapBody(moderationDecisionSchema), ExamV2Controller.reviewModeration);
+router.get('/v2/backlogs', ...requireAcademic, ExamV2Controller.listBacklogs);
+router.get('/v2/supplementary', ...requireAcademic, ExamV2Controller.listSupplementary);
+router.post('/v2/supplementary', ...requireExecutive, wrapBody(supplementaryCreateSchema), ExamV2Controller.registerSupplementary);
+router.get('/v2/notifications', ...requireExecutive, ExamV2Controller.listNotifications);
 
 // ==========================================
 // SECURED LEGACY COMPATIBLE ROUTES

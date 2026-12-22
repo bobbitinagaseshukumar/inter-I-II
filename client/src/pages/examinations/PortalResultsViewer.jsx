@@ -12,17 +12,20 @@ export default function PortalResultsViewer({ roleMode = 'student', defaultSecti
   const [results, setResults] = useState([]);
   const [selectedExamId, setSelectedExamId] = useState('');
   const [hallTicket, setHallTicket] = useState(null);
+  const [revaluations, setRevaluations] = useState([]);
   const [revalReason, setRevalReason] = useState('');
 
   const loadData = useCallback(async () => {
     try {
-      const [exRes, resRes] = await Promise.all([
+      const [exRes, resRes, revRes] = await Promise.all([
         apiClient.get('/examinations/v2/exams'),
         apiClient.get('/examinations/v2/portal/my-results'),
+        apiClient.get('/examinations/v2/revaluations').catch(() => ({ data: { data: [] } })),
       ]);
       const exList = (exRes.data?.data || exRes.data || []).filter((e) => e.schedule_published || e.results_published || e.is_published);
       setExams(exList);
       setResults(resRes.data?.data || resRes.data || []);
+      setRevaluations(revRes.data?.data || []);
       if (!selectedExamId && exList[0]?.id) setSelectedExamId(String(exList[0].id));
     } catch {
       toast.error('Unable to load examination portal data');
@@ -147,14 +150,19 @@ export default function PortalResultsViewer({ roleMode = 'student', defaultSecti
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(r.subject_breakdown_json || []).map((sb, idx) => (
-                      <tr key={idx}>
-                        <td className="p-2 font-semibold">{sb.subjectCode} — {sb.subjectName}</td>
-                        <td className="p-2 font-bold">{sb.obtained} / {sb.maxMarks}</td>
-                        <td className="p-2">{sb.pct}%</td>
-                        <td className="p-2 font-bold">{sb.passed ? 'PASS' : 'FAIL'}</td>
-                      </tr>
-                    ))}
+                    {(r.subject_breakdown_json || []).map((sb, idx) => {
+                      const obt = sb.obtainedMarks ?? sb.obtained;
+                      const pct = sb.percentage ?? sb.pct ?? 0;
+                      const st = sb.status || (sb.passed ? 'PASS' : 'FAIL');
+                      return (
+                        <tr key={idx}>
+                          <td className="p-2 font-semibold">{sb.subjectCode} — {sb.subjectName}</td>
+                          <td className="p-2 font-bold">{obt ?? '—'} / {sb.maxMarks}</td>
+                          <td className="p-2">{pct}%</td>
+                          <td className={`p-2 font-bold ${st === 'PASS' ? 'text-emerald-700' : 'text-rose-700'}`}>{st}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -174,6 +182,17 @@ export default function PortalResultsViewer({ roleMode = 'student', defaultSecti
                 <input required placeholder="Specify subject and clear reason for revaluation request..." className="flex-1 min-w-[240px] rounded-lg border border-slate-300 px-3 py-2 text-xs" value={revalReason} onChange={(e) => setRevalReason(e.target.value)} />
                 <button type="submit" className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Submit Revaluation Request</button>
               </div>
+              {revaluations.length > 0 && (
+                <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+                  <div className="font-bold text-slate-700">My Submitted Revaluation Requests</div>
+                  {revaluations.map((rv) => (
+                    <div key={rv.id} className="flex flex-wrap justify-between items-center py-1.5 border-b border-slate-100">
+                      <span><strong>{rv.exam_title}</strong> • {rv.request_type} — {rv.reason}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 font-bold text-[10px]">{rv.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </form>
           </div>
         )}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Award, Calendar, Printer, Plus, CheckCircle2, FileText } from 'lucide-react';
 import apiClient from '../../../api/client';
 import { PageTransition } from '../../../components/common/PageTransition';
+import { BarChart, PieChart } from '../../../components/charts';
 import { useToast } from '../../../hooks';
 
 export default function ExamDashboardPlanningPage({ mode = 'overview' }) {
@@ -17,13 +18,16 @@ export default function ExamDashboardPlanningPage({ mode = 'overview' }) {
 
   const [catForm, setCatForm] = useState({ name: '', code: '', defaultMaxMarks: 100, defaultPassingMarks: 35, defaultDurationMinutes: 180, categoryType: 'theory' });
   const [exForm, setExForm] = useState({
-    title: '', academicYearId: '', branchId: '', categoryId: '', examType: 'final', startDate: '2026-12-10', endDate: '2026-12-22',
-    maxMarks: 100, passingMarks: 35, theoryMarks: 80, practicalMarks: 0, internalMarks: 20, externalMarks: 80, requireAttendanceEligibility: true, minAttendancePercentage: 75,
+    title: '', examCode: '', academicYearId: '', branchId: '', categoryId: '', examType: 'final', startDate: '2026-12-10', endDate: '2026-12-22',
+    durationMinutes: 180, maxMarks: 100, passingMarks: 35, theoryMarks: 80, practicalMarks: 0, internalMarks: 20, externalMarks: 80, instructions: '',
+    requireAttendanceEligibility: true, minAttendancePercentage: 75,
   });
   const [schForm, setSchForm] = useState({
     examinationId: '', branchId: '', sectionId: '', subjectId: '', facultyId: '', classroomId: '',
-    examDate: '2026-12-12', startTime: '09:30', endTime: '12:30', maximumMarks: 100, passingMarks: 35, examinationMode: 'theory',
+    examDate: '2026-12-12', startTime: '09:30', endTime: '12:30', maximumMarks: 100, passingMarks: 35, credits: 1, examinationMode: 'theory',
   });
+  const [calMonth, setCalMonth] = useState(new Date().getMonth() + 1);
+  const [calYear, setCalYear] = useState(new Date().getFullYear());
 
   const loadData = useCallback(async () => {
     try {
@@ -46,7 +50,7 @@ export default function ExamDashboardPlanningPage({ mode = 'overview' }) {
       } else if (mode === 'categories') {
         const cRes = await apiClient.get('/examinations/v2/categories');
         setCategories(cRes.data?.data || cRes.data || []);
-      } else if (['schedule', 'exam-timetable', 'subject-wise', 'class-wise', 'branch-wise'].includes(mode)) {
+      } else if (['schedule', 'calendar', 'exam-timetable', 'subject-wise', 'class-wise', 'branch-wise'].includes(mode)) {
         const sRes = await apiClient.get('/examinations/v2/schedule', { params: filters });
         setSchedules(sRes.data?.data || sRes.data || []);
       }
@@ -112,19 +116,24 @@ export default function ExamDashboardPlanningPage({ mode = 'overview' }) {
     { label: 'Completed Exams', value: c.completed_exams ?? 0, to: '/dashboard/chairman/exams/results' },
     { label: 'Registered Students', value: c.registered_students ?? 0, to: '/dashboard/chairman/exams/registrations' },
     { label: 'Pending Registration', value: c.pending_registrations ?? 0, to: '/dashboard/chairman/exams/registrations' },
+    { label: 'Eligible Students', value: c.eligible_students ?? 0, to: '/dashboard/chairman/exams/registrations' },
+    { label: 'Ineligible Students', value: c.ineligible_students ?? 0, to: '/dashboard/chairman/exams/registrations' },
     { label: 'Subjects Marks Pending', value: c.subjects_marks_pending ?? 0, to: '/dashboard/chairman/exams/marks-entry' },
     { label: 'Pending Verification', value: c.marks_pending_verification ?? 0, to: '/dashboard/chairman/exams/verification' },
     { label: 'Pending Approval', value: c.marks_pending_approval ?? 0, to: '/dashboard/chairman/exams/approval' },
     { label: 'Ready to Publish', value: c.ready_to_publish ?? 0, to: '/dashboard/chairman/exams/publication' },
     { label: 'Published Results', value: c.published_results ?? 0, to: '/dashboard/chairman/exams/student-results' },
+    { label: 'Revaluation Requests', value: c.revaluation_requests ?? 0, to: '/dashboard/chairman/exams/revaluation' },
+    { label: 'Supplementary Regs', value: c.supplementary_registrations ?? 0, to: '/dashboard/chairman/exams/supplementary' },
     { label: 'Students Passed', value: c.passed_students ?? 0, to: '/dashboard/chairman/exams/rankings' },
-    { label: 'Students Failed', value: c.failed_students ?? 0, to: '/dashboard/chairman/exams/reports' },
+    { label: 'Students Failed', value: c.failed_students ?? 0, to: '/dashboard/chairman/exams/backlogs' },
     { label: 'Incomplete Results', value: c.incomplete_results ?? 0, to: '/dashboard/chairman/exams/calculation' },
   ];
 
   const titles = {
-    overview: 'Examination & Marks Overview Dashboard',
-    categories: 'Examination Categories Configuration',
+    overview: 'Examination & Results Dashboard',
+    calendar: 'Examination Calendar & Scheduled Papers',
+    categories: 'Examination Types & Categories Configuration',
     create: 'Create & Configure Examination',
     schedule: 'Examination Schedule & Hall Conflict Guard',
     'exam-timetable': 'Master College & Section Exam Timetable',
@@ -184,29 +193,24 @@ export default function ExamDashboardPlanningPage({ mode = 'overview' }) {
               ))}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
-                <h2 className="text-sm font-bold text-slate-900 mb-3">Branch Average Performance</h2>
-                <div className="space-y-3">
-                  {(overview?.charts?.branchComparison || []).map((b) => (
-                    <div key={b.branch_code}>
-                      <div className="flex justify-between text-xs font-medium mb-1"><span>{b.branch_code}</span><span>{b.avg_pct ?? b.avg_percentage}% avg ({b.pass_count}/{b.total_results} passed)</span></div>
-                      <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-blue-600 rounded-full" style={{ width: `${b.avg_percentage || 0}%` }} /></div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
-                <h2 className="text-sm font-bold text-slate-900 mb-3">Subject-wise Approved Marks Progress</h2>
-                <div className="space-y-2 max-h-44 overflow-y-auto">
-                  {(overview?.charts?.subjectCompletion || []).map((s) => (
-                    <div key={s.subject_code} className="flex justify-between text-xs py-1.5 border-b border-slate-100">
-                      <span className="font-semibold">{s.subject_code} — {s.subject_name}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">{s.approved_count}/{s.scheduled_count} approved</span>
-                    </div>
-                  ))}
-                  {!(overview?.charts?.subjectCompletion || []).length && <p className="text-xs text-slate-400">No exam subjects scheduled yet.</p>}
-                </div>
-              </div>
+              <BarChart
+                title="Branch Average Performance %"
+                subtitle="Mean examination percentage across branches"
+                data={(overview?.charts?.branchComparison || []).map((b) => ({ label: b.branch_code, avgPct: Number(b.avg_percentage || 0) }))}
+                series={[{ key: 'avgPct', name: 'Avg %', color: '#2563eb' }]}
+                xAxisKey="label"
+                yAxisFormatter={(v) => `${v}%`}
+                height={240}
+              />
+              <PieChart
+                title="Grade Distribution"
+                subtitle="Student counts across grading tiers"
+                data={(overview?.charts?.gradeDistribution || []).filter((g) => Number(g.count || 0) > 0).map((g) => ({ label: g.grade, value: Number(g.count || 0) }))}
+                labelKey="label"
+                dataKey="value"
+                height={240}
+                donut
+              />
             </div>
           </>
         )}
@@ -250,6 +254,10 @@ export default function ExamDashboardPlanningPage({ mode = 'overview' }) {
               <h2 className="text-sm font-bold text-slate-900">Configure New Examination</h2>
               <input value={exForm.title} onChange={(e) => setExForm((p) => ({ ...p, title: e.target.value }))} placeholder="Examination Title (e.g. Half-Yearly Dec 2026)" className="w-full px-3 py-2 border border-slate-200 rounded-xl" required />
               <div className="grid grid-cols-2 gap-2">
+                <input value={exForm.examCode} onChange={(e) => setExForm((p) => ({ ...p, examCode: e.target.value }))} placeholder="Exam Code (e.g. HY-2026)" className="px-2.5 py-2 border border-slate-200 rounded-xl uppercase" />
+                <input type="number" value={exForm.durationMinutes} onChange={(e) => setExForm((p) => ({ ...p, durationMinutes: Number(e.target.value) }))} placeholder="Duration (mins)" className="px-2.5 py-2 border border-slate-200 rounded-xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
                 <select value={exForm.academicYearId} onChange={(e) => setExForm((p) => ({ ...p, academicYearId: e.target.value }))} className="px-2.5 py-2 border border-slate-200 rounded-xl" required>
                   {refs.academicYears?.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}
                 </select>
@@ -286,6 +294,53 @@ export default function ExamDashboardPlanningPage({ mode = 'overview' }) {
             </div>
           </div>
         )}
+
+        {mode === 'calendar' && (() => {
+          const firstDay = new Date(calYear, calMonth - 1, 1).getDay();
+          const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+          const cells = [];
+          for (let i = 0; i < firstDay; i++) cells.push(null);
+          for (let d = 1; d <= daysInMonth; d++) cells.push(`${calYear}-${String(calMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+          const byDate = new Map();
+          schedules.forEach((sc) => {
+            const dt = String(sc.exam_date).slice(0, 10);
+            if (!byDate.has(dt)) byDate.set(dt, []);
+            byDate.get(dt).push(sc);
+          });
+          return (
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-slate-900">Examination Monthly Calendar</h2>
+                <div className="flex gap-2">
+                  <select value={calMonth} onChange={(e) => setCalMonth(Number(e.target.value))} className="px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white">
+                    {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                  </select>
+                  <input type="number" value={calYear} onChange={(e) => setCalYear(Number(e.target.value))} className="w-20 px-2.5 py-1.5 border border-slate-200 rounded-xl" />
+                </div>
+              </div>
+              <div className="grid grid-cols-7 gap-2 text-center font-bold text-[11px] text-slate-500">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d}>{d}</div>)}
+              </div>
+              <div className="grid grid-cols-7 gap-2">
+                {cells.map((dt, idx) => {
+                  if (!dt) return <div key={`e-${idx}`} className="h-20 bg-slate-50/40 rounded-xl" />;
+                  const items = byDate.get(dt) || [];
+                  return (
+                    <div key={dt} className={`min-h-[82px] p-2 rounded-xl border ${items.length ? 'bg-blue-50 border-blue-200' : 'bg-white border-slate-200'} space-y-1`}>
+                      <div className="font-bold text-slate-800">{Number(dt.slice(8, 10))}</div>
+                      {items.slice(0, 2).map((it) => (
+                        <div key={it.id} className="text-[10px] px-1.5 py-0.5 rounded bg-blue-600 text-white font-semibold truncate" title={`${it.subject_name} (${String(it.start_time).slice(0, 5)})`}>
+                          {it.subject_code} • {it.branch_code}
+                        </div>
+                      ))}
+                      {items.length > 2 && <div className="text-[10px] text-blue-700 font-bold">+{items.length - 2} more</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
 
         {['schedule', 'exam-timetable', 'subject-wise', 'class-wise', 'branch-wise'].includes(mode) && (
           <div className="space-y-5">
