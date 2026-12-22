@@ -343,4 +343,6 @@ export const hrSettingsSchema = z.object({
   require_onboarding_before_login: z.boolean().optional(),
   block_self_approval: z.boolean().optional(),
   default_retirement_age: z.coerce.number().int().min(50).max(75).optional(),
+  show_employee_birthdays: z.boolean().optional(),
+  probation_months_default: z.coerce.number().int().min(0).max(36).optional(),
 });

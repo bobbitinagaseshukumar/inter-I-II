@@ -11,7 +11,7 @@ export class HrV2Controller {
 
   static async getOverview(req, res, next) {
     try {
-      return res.status(200).json(new ApiResponse(200, await HREmployeesRecruitService.getOverview(req.user), 'HR dashboard overview loaded.'));
+      return res.status(200).json(new ApiResponse(200, await HREmployeesRecruitService.getOverview(req.user, req.query), 'HR dashboard overview loaded.'));
     } catch (e) { next(e); }
   }
 

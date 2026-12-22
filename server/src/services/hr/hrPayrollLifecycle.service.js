@@ -136,8 +136,27 @@ export const HRPayrollLifecycleService = {
         ? Promise.resolve({ rows: [] })
         : query(`SELECT r.*, e.employee_code, e.full_name FROM hr_salary_revision_requests r JOIN hr_employee_profiles e ON e.id = r.employee_id ORDER BY r.created_at DESC LIMIT 120`),
       isRestricted
-        ? query(`SELECT pi.*, pr.payroll_month, e.employee_code, e.full_name FROM hr_payroll_items pi JOIN hr_payroll_runs pr ON pr.id = pi.payroll_run_id JOIN hr_employee_profiles e ON e.id = pi.employee_id WHERE e.user_id = $1 ORDER BY pr.payroll_month DESC`, [actor.id])
-        : query(`SELECT r.*, er.request_number AS expense_request_number, COALESCE((SELECT json_agg(row_to_json(pi)) FROM hr_payroll_items pi WHERE pi.payroll_run_id = r.id), '[]'::json) AS items FROM hr_payroll_runs r LEFT JOIN expense_requests er ON er.id = r.expense_request_id ORDER BY r.payroll_month DESC LIMIT 40`),
+        ? query(`SELECT pi.*, pr.payroll_month, e.employee_code, e.full_name, e.designation_title, d.name AS department_name FROM hr_payroll_items pi JOIN hr_payroll_runs pr ON pr.id = pi.payroll_run_id JOIN hr_employee_profiles e ON e.id = pi.employee_id LEFT JOIN departments d ON d.id = e.department_id WHERE e.user_id = $1 ORDER BY pr.payroll_month DESC`, [actor.id])
+        : query(`SELECT r.*, er.request_number AS expense_request_number,
+                        COALESCE((
+                          SELECT json_agg(json_build_object(
+                            'id', pi.id, 'employee_id', pi.employee_id, 'employee_code', e.employee_code,
+                            'full_name', e.full_name, 'designation_title', e.designation_title,
+                            'department_name', COALESCE(d.name, '—'), 'payroll_month', r.payroll_month,
+                            'payslip_number', pi.payslip_number, 'gross_amount', pi.gross_amount,
+                            'deductions_amount', pi.deductions_amount, 'net_payable', pi.net_payable,
+                            'payment_status', pi.payment_status, 'working_days', pi.working_days,
+                            'present_days', pi.present_days, 'paid_leave_days', pi.paid_leave_days,
+                            'unpaid_leave_days', pi.unpaid_leave_days
+                          ) ORDER BY e.full_name ASC)
+                          FROM hr_payroll_items pi
+                          JOIN hr_employee_profiles e ON e.id = pi.employee_id
+                          LEFT JOIN departments d ON d.id = e.department_id
+                          WHERE pi.payroll_run_id = r.id
+                        ), '[]'::json) AS items
+                 FROM hr_payroll_runs r
+                 LEFT JOIN expense_requests er ON er.id = r.expense_request_id
+                 ORDER BY r.payroll_month DESC LIMIT 40`),
     ]);
     return { salary_versions: salRes.rows, revisions: revRes.rows, payroll_runs: runRes.rows };
   },
@@ -520,11 +539,12 @@ export const HRPayrollLifecycleService = {
     const res = await query(`
       SELECT e.id AS employee_id, e.employee_code, e.full_name, e.designation_title, d.name AS department_name,
              fp.max_weekly_periods,
-             COUNT(DISTINCT te.id)::int AS timetable_slots_count
+             COUNT(DISTINCT tse.id)::int AS timetable_slots_count
       FROM hr_employee_profiles e
       LEFT JOIN faculty_profiles fp ON fp.id = e.faculty_id
       LEFT JOIN departments d ON d.id = e.department_id
-      LEFT JOIN timetable_entries te ON te.faculty_id = fp.id
+      LEFT JOIN timetable_schedule_entries tse
+        ON tse.faculty_id = fp.id AND UPPER(COALESCE(tse.status,'ACTIVE')) IN ('SCHEDULED','ACTIVE','PUBLISHED')
       WHERE e.is_archived = FALSE
       GROUP BY e.id, e.employee_code, e.full_name, e.designation_title, d.name, fp.max_weekly_periods
       ORDER BY timetable_slots_count DESC, e.full_name ASC
@@ -541,9 +561,20 @@ export const HRPayrollLifecycleService = {
            require_onboarding_before_login = COALESCE($3, require_onboarding_before_login),
            block_self_approval = COALESCE($4, block_self_approval),
            default_retirement_age = COALESCE($5, default_retirement_age),
-           updated_by = $6, updated_at = CURRENT_TIMESTAMP
+           show_employee_birthdays = COALESCE($6, show_employee_birthdays),
+           probation_months_default = COALESCE($7, probation_months_default),
+           updated_by = $8, updated_at = CURRENT_TIMESTAMP
        WHERE id = 1 RETURNING *`,
-      [payload.chairman_approval_salary_threshold ?? null, payload.contract_expiry_alert_days ?? null, payload.require_onboarding_before_login ?? null, payload.block_self_approval ?? null, payload.default_retirement_age ?? null, actor?.id || null]
+      [
+        payload.chairman_approval_salary_threshold ?? null,
+        payload.contract_expiry_alert_days ?? null,
+        payload.require_onboarding_before_login ?? null,
+        payload.block_self_approval ?? null,
+        payload.default_retirement_age ?? null,
+        payload.show_employee_birthdays ?? null,
+        payload.probation_months_default ?? null,
+        actor?.id || null,
+      ]
     );
     return res.rows[0];
   },

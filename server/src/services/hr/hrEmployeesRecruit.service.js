@@ -42,7 +42,7 @@ export const HREmployeesRecruitService = {
     };
   },
 
-  async getOverview(actor) {
+  async getOverview(actor, filters = {}) {
     const role = String(actor?.role || '').toLowerCase();
     let hodDeptId = null;
     if (role === ROLES.DEPARTMENT_HEAD) {
@@ -55,32 +55,87 @@ export const HREmployeesRecruitService = {
       ).rows[0]?.department_id || -1;
     }
 
-    const scopeWhere = hodDeptId ? `AND department_id = $1` : '';
-    const params = hodDeptId ? [hodDeptId] : [];
+    const params = [];
+    const empConds = ['is_archived = FALSE'];
+    const empCondsE = ['e.is_archived = FALSE'];
+    if (hodDeptId) {
+      params.push(hodDeptId);
+      empConds.push(`department_id = $${params.length}`);
+      empCondsE.push(`e.department_id = $${params.length}`);
+    } else if (filters.departmentId) {
+      params.push(Number(filters.departmentId));
+      empConds.push(`department_id = $${params.length}`);
+      empCondsE.push(`e.department_id = $${params.length}`);
+    }
+    if (filters.branchId) {
+      params.push(Number(filters.branchId));
+      empConds.push(`branch_id = $${params.length}`);
+      empCondsE.push(`e.branch_id = $${params.length}`);
+    }
+    if (filters.designationId) {
+      params.push(filters.designationId);
+      empConds.push(`designation_id = $${params.length}`);
+      empCondsE.push(`e.designation_id = $${params.length}`);
+    }
+    if (filters.employmentType) {
+      params.push(filters.employmentType);
+      empConds.push(`LOWER(employment_type) = LOWER($${params.length})`);
+      empCondsE.push(`LOWER(e.employment_type) = LOWER($${params.length})`);
+    }
+    if (filters.status) {
+      params.push(filters.status);
+      empConds.push(`LOWER(employment_status) = LOWER($${params.length})`);
+      empCondsE.push(`LOWER(e.employment_status) = LOWER($${params.length})`);
+    }
+    const scopeWhere = empConds.join(' AND ');
+    const scopeWhereE = empCondsE.join(' AND ');
 
-    const [kpiRes, deptBreakRes, branchBreakRes] = await Promise.all([
+    const [kpiRes, extraKpiRes, deptBreakRes, branchBreakRes, settingsRes] = await Promise.all([
       query(
         `SELECT
-           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE is_archived = FALSE ${scopeWhere}) AS total_employees,
-           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE is_archived = FALSE AND employment_status = 'Active' ${scopeWhere}) AS active_employees,
-           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE is_archived = FALSE AND employee_scope = 'teaching' ${scopeWhere}) AS teaching_faculty,
-           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE is_archived = FALSE AND employee_scope = 'non_teaching' ${scopeWhere}) AS non_teaching_staff,
-           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE is_archived = FALSE AND employee_scope IN ('administrative','management') ${scopeWhere}) AS admin_staff,
-           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE is_archived = FALSE AND employment_status = 'On Leave' ${scopeWhere}) AS employees_on_leave,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere}) AS total_employees,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere} AND employment_status = 'Active') AS active_employees,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere} AND employment_status IN ('Inactive','Suspended','Resigned','Retired','Terminated')) AS inactive_employees,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere} AND joining_date >= CURRENT_DATE - INTERVAL '30 days') AS new_employees,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere} AND employee_scope = 'teaching') AS teaching_faculty,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere} AND employee_scope = 'non_teaching') AS non_teaching_staff,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere} AND employee_scope IN ('administrative','management')) AS admin_staff,
+           (SELECT COUNT(*)::int FROM hr_employee_profiles WHERE ${scopeWhere} AND employment_status = 'On Leave') AS employees_on_leave,
            (SELECT COUNT(*)::int FROM hr_job_vacancies WHERE status = 'published') AS open_vacancies,
            (SELECT COUNT(*)::int FROM hr_job_applications WHERE status IN ('applied','under_review','shortlisted','interview_scheduled')) AS active_applications,
+           (SELECT COUNT(*)::int FROM hr_interviews WHERE status IN ('scheduled','rescheduled') AND interview_date >= CURRENT_DATE) AS pending_interviews,
            (SELECT COUNT(*)::int FROM hr_employment_contracts WHERE status = 'active' AND end_date IS NOT NULL AND end_date <= CURRENT_DATE + INTERVAL '45 days') AS expiring_contracts,
            (SELECT COUNT(*)::int FROM hr_resignation_requests WHERE status IN ('submitted','manager_reviewed','hr_validated')) AS pending_resignations,
            (SELECT COUNT(*)::int FROM hr_exit_clearance_items WHERE status = 'pending') AS pending_clearances,
            (SELECT COALESCE(SUM(total_net), 0)::numeric(14,2) FROM hr_payroll_runs WHERE status = 'paid') AS total_payroll_paid,
+           (SELECT COUNT(*)::int FROM hr_payroll_items WHERE payment_status IN ('pending','approved')) AS pending_salary_payments,
            (SELECT COUNT(*)::int FROM hr_recruitment_requests WHERE status IN ('submitted','principal_reviewed')) AS pending_approvals`,
         params
+      ),
+      query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM faculty_attendance WHERE attendance_date = CURRENT_DATE AND status IN ('Present','Late','Half Day')) AS today_faculty_present,
+           (SELECT COUNT(*)::int FROM faculty_attendance WHERE attendance_date = CURRENT_DATE AND status = 'Absent') AS today_faculty_absent,
+           (SELECT COUNT(*)::int FROM faculty_attendance WHERE attendance_date = CURRENT_DATE AND (status = 'Late' OR is_late = TRUE)) AS today_late_arrivals,
+           (SELECT COUNT(*)::int FROM faculty_leave_requests WHERE status = 'PENDING') AS pending_leave_requests,
+           (SELECT total_net::numeric(14,2) FROM hr_payroll_runs WHERE status <> 'cancelled' ORDER BY payroll_month DESC LIMIT 1) AS monthly_payroll_amount,
+           (SELECT status FROM hr_payroll_runs WHERE status <> 'cancelled' ORDER BY payroll_month DESC LIMIT 1) AS payroll_status,
+           (SELECT payroll_month FROM hr_payroll_runs WHERE status <> 'cancelled' ORDER BY payroll_month DESC LIMIT 1) AS payroll_month,
+           (SELECT COUNT(*)::int FROM (
+              SELECT fp.id
+              FROM faculty_profiles fp
+              JOIN timetable_schedule_entries tse ON tse.faculty_id = fp.id
+              WHERE fp.is_deleted = FALSE AND fp.is_active = TRUE
+                AND UPPER(COALESCE(tse.status,'ACTIVE')) IN ('SCHEDULED','ACTIVE','PUBLISHED')
+              GROUP BY fp.id, fp.max_weekly_periods
+              HAVING COUNT(tse.id) > COALESCE(fp.max_weekly_periods, 24)
+            ) wl) AS workload_alerts`
       ),
       query(
         `SELECT COALESCE(d.name, 'Unassigned') AS department_name, COUNT(e.id)::int AS count
          FROM hr_employee_profiles e
          LEFT JOIN departments d ON d.id = e.department_id
-         WHERE e.is_archived = FALSE ${hodDeptId ? 'AND e.department_id = $1' : ''}
+         WHERE ${scopeWhereE}
          GROUP BY COALESCE(d.name, 'Unassigned') ORDER BY count DESC`,
         params
       ),
@@ -88,13 +143,48 @@ export const HREmployeesRecruitService = {
         `SELECT COALESCE(b.name, 'Central Campus') AS branch_name, COUNT(e.id)::int AS count
          FROM hr_employee_profiles e
          LEFT JOIN branches b ON b.id = e.branch_id
-         WHERE e.is_archived = FALSE ${hodDeptId ? 'AND e.department_id = $1' : ''}
+         WHERE ${scopeWhereE}
          GROUP BY COALESCE(b.name, 'Central Campus') ORDER BY count DESC`,
         params
       ),
+      query(`SELECT show_employee_birthdays, contract_expiry_alert_days FROM hr_settings WHERE id = 1 LIMIT 1`),
     ]);
 
-    return { kpis: kpiRes.rows[0] || {}, by_department: deptBreakRes.rows, by_branch: branchBreakRes.rows };
+    const hrCfg = settingsRes.rows[0] || {};
+    let upcomingBirthdays = [];
+    if (hrCfg.show_employee_birthdays) {
+      const bdayRes = await query(
+        `SELECT e.employee_code, e.full_name, COALESCE(d.name, '—') AS department_name,
+                TO_CHAR(e.date_of_birth, 'Mon DD') AS birthday_label
+         FROM hr_employee_profiles e
+         LEFT JOIN departments d ON d.id = e.department_id
+         WHERE e.is_archived = FALSE AND e.employment_status IN ('Active','Probation','On Leave')
+           AND e.date_of_birth IS NOT NULL
+           AND (
+             CASE WHEN TO_CHAR(CURRENT_DATE, 'MM-DD') <= TO_CHAR(CURRENT_DATE + INTERVAL '30 days', 'MM-DD')
+               THEN TO_CHAR(e.date_of_birth, 'MM-DD') BETWEEN TO_CHAR(CURRENT_DATE, 'MM-DD') AND TO_CHAR(CURRENT_DATE + INTERVAL '30 days', 'MM-DD')
+               ELSE TO_CHAR(e.date_of_birth, 'MM-DD') >= TO_CHAR(CURRENT_DATE, 'MM-DD')
+                 OR TO_CHAR(e.date_of_birth, 'MM-DD') <= TO_CHAR(CURRENT_DATE + INTERVAL '30 days', 'MM-DD')
+             END
+           )
+         ORDER BY TO_CHAR(e.date_of_birth, 'MM-DD') ASC LIMIT 12`
+      );
+      upcomingBirthdays = bdayRes.rows;
+    }
+
+    const mergedKpis = {
+      ...(kpiRes.rows[0] || {}),
+      ...(extraKpiRes.rows[0] || {}),
+      upcoming_birthdays_count: upcomingBirthdays.length,
+    };
+
+    return {
+      kpis: mergedKpis,
+      by_department: deptBreakRes.rows,
+      by_branch: branchBreakRes.rows,
+      upcoming_birthdays: upcomingBirthdays,
+      show_employee_birthdays: Boolean(hrCfg.show_employee_birthdays),
+    };
   },
 
   async saveCategory(payload, actor) {
@@ -158,6 +248,22 @@ export const HREmployeesRecruitService = {
     if (filters.departmentId) {
       params.push(Number(filters.departmentId));
       conds.push(`e.department_id = $${params.length}`);
+    }
+    if (filters.branchId) {
+      params.push(Number(filters.branchId));
+      conds.push(`e.branch_id = $${params.length}`);
+    }
+    if (filters.designationId) {
+      params.push(filters.designationId);
+      conds.push(`e.designation_id = $${params.length}`);
+    }
+    if (filters.scope) {
+      params.push(filters.scope);
+      conds.push(`LOWER(e.employee_scope) = LOWER($${params.length})`);
+    }
+    if (filters.employmentType) {
+      params.push(filters.employmentType);
+      conds.push(`LOWER(e.employment_type) = LOWER($${params.length})`);
     }
     if (filters.status) {
       params.push(filters.status);
@@ -306,7 +412,7 @@ export const HREmployeesRecruitService = {
     const canSeeSalary = isExecHr || isAccountant || isSelf;
     const canSeeConfidential = isExecHr;
 
-    const [deptHist, brHist, quals, exp, docs, statusHist, contracts, trfs, proms, sals, perf, train, disc, exits, att, lvs] = await Promise.all([
+    const [deptHist, brHist, quals, exp, docs, statusHist, contracts, trfs, proms, sals, payslips, perf, train, disc, exits, att, lvs, workloadSlots] = await Promise.all([
       query(`SELECT da.*, d.name AS department_name FROM hr_department_assignments da JOIN departments d ON d.id = da.department_id WHERE da.employee_id = $1 ORDER BY da.effective_date DESC`, [empId]),
       query(`SELECT ba.*, b.name AS branch_name FROM hr_branch_assignments ba JOIN branches b ON b.id = ba.branch_id WHERE ba.employee_id = $1 ORDER BY ba.effective_date DESC`, [empId]),
       query(`SELECT * FROM hr_qualifications WHERE employee_id = $1 ORDER BY created_at DESC`, [empId]),
@@ -317,12 +423,37 @@ export const HREmployeesRecruitService = {
       query(`SELECT * FROM hr_transfer_requests WHERE employee_id = $1 ORDER BY created_at DESC`, [empId]),
       query(`SELECT * FROM hr_promotion_records WHERE employee_id = $1 ORDER BY created_at DESC`, [empId]),
       canSeeSalary ? query(`SELECT * FROM hr_salary_structure_versions WHERE employee_id = $1 ORDER BY version_number DESC`, [empId]) : Promise.resolve({ rows: [] }),
+      canSeeSalary
+        ? query(
+            `SELECT pi.*, pr.payroll_month, pr.title AS payroll_title, pr.paid_at
+             FROM hr_payroll_items pi
+             JOIN hr_payroll_runs pr ON pr.id = pi.payroll_run_id
+             WHERE pi.employee_id = $1
+             ORDER BY pr.payroll_month DESC LIMIT 36`,
+            [empId]
+          )
+        : Promise.resolve({ rows: [] }),
       query(`SELECT id, employee_id, review_period, overall_rating, rating_label, evaluator_comments, ${canSeeConfidential ? 'confidential_mgmt_notes,' : ''} hod_recommendation, final_status, created_at FROM hr_performance_reviews WHERE employee_id = $1 ORDER BY created_at DESC`, [empId]),
       query(`SELECT tp.*, p.title, p.training_date, p.provider FROM hr_training_participants tp JOIN hr_training_programs p ON p.id = tp.program_id WHERE tp.employee_id = $1 ORDER BY p.training_date DESC`, [empId]),
       canSeeConfidential ? query(`SELECT * FROM hr_disciplinary_cases WHERE employee_id = $1 ORDER BY created_at DESC`, [empId]) : Promise.resolve({ rows: [] }),
       query(`SELECT * FROM hr_exit_clearance_items WHERE employee_id = $1 ORDER BY created_at DESC`, [empId]),
       emp.faculty_id ? query(`SELECT * FROM faculty_attendance WHERE faculty_id = $1 ORDER BY attendance_date DESC LIMIT 30`, [emp.faculty_id]) : Promise.resolve({ rows: [] }),
       emp.faculty_id || emp.user_id ? query(`SELECT * FROM faculty_leave_requests WHERE faculty_id = $1 OR staff_user_id = $2 ORDER BY created_at DESC LIMIT 20`, [emp.faculty_id || null, emp.user_id || null]) : Promise.resolve({ rows: [] }),
+      emp.faculty_id
+        ? query(
+            `SELECT tse.id, tse.day_of_week, tse.start_time, tse.end_time, tse.class_type,
+                    sub.code AS subject_code, sub.name AS subject_name,
+                    s.code AS section_code, c.room_number, tp.period_name, tp.period_number
+             FROM timetable_schedule_entries tse
+             LEFT JOIN subjects sub ON sub.id = tse.subject_id
+             LEFT JOIN sections s ON s.id = tse.section_id
+             LEFT JOIN classrooms c ON c.id = tse.classroom_id
+             LEFT JOIN timetable_periods tp ON tp.id = tse.period_id
+             WHERE tse.faculty_id = $1 AND UPPER(COALESCE(tse.status,'ACTIVE')) IN ('SCHEDULED','ACTIVE','PUBLISHED')
+             ORDER BY tse.day_of_week ASC, tp.period_number ASC LIMIT 60`,
+            [emp.faculty_id]
+          )
+        : Promise.resolve({ rows: [] }),
     ]);
 
     return {
@@ -337,12 +468,14 @@ export const HREmployeesRecruitService = {
       transfers: trfs.rows,
       promotions: proms.rows,
       salary_versions: sals.rows,
+      payslips: payslips.rows,
       performance_reviews: perf.rows,
       training: train.rows,
       disciplinary_cases: disc.rows,
       exit_clearance: exits.rows,
       attendance: att.rows,
       leaves: lvs.rows,
+      workload_slots: workloadSlots.rows,
     };
   },
 

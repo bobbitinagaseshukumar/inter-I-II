@@ -104,18 +104,30 @@ export default function PortalHrWorkspace({ role = 'faculty' }) {
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
-          <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2"><DollarSign className="w-4 h-4 text-emerald-600" /> My Salary Versions, Attendance & Training</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2"><DollarSign className="w-4 h-4 text-emerald-600" /> My Salary Versions, Payslips, Attendance, Leaves &amp; Workload</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div>
+              <h3 className="font-semibold text-slate-700 mb-1">Issued Payslips ({myData?.payslips?.length ?? 0})</h3>
+              {(myData?.payslips || []).map((ps) => (
+                <div key={ps.id} className="py-1.5 border-b">
+                  <div className="font-semibold">{ps.payroll_month} · ₹{Number(ps.net_payable || 0).toLocaleString()}</div>
+                  <div className="text-slate-500">{ps.payslip_number} ({ps.payment_status})</div>
+                </div>
+              ))}
+              {!(myData?.payslips || []).length && <div className="text-slate-400">No payslips issued yet.</div>}
+            </div>
             <div>
               <h3 className="font-semibold text-slate-700 mb-1">Salary Versions ({myData?.salary_versions?.length ?? 0})</h3>
-              {(myData?.salary_versions || []).map((s) => <div key={s.id} className="py-1 border-b">v{s.version_number}: Net ₹{s.net_salary} ({s.approval_status})</div>)}
+              {(myData?.salary_versions || []).map((s) => <div key={s.id} className="py-1 border-b">v{s.version_number}: Net ₹{Number(s.net_salary || 0).toLocaleString()} ({s.approval_status})</div>)}
             </div>
             <div>
-              <h3 className="font-semibold text-slate-700 mb-1">Recent Attendance ({myData?.attendance?.length ?? 0})</h3>
-              {(myData?.attendance || []).slice(0, 6).map((a) => <div key={a.id} className="py-1 border-b">{String(a.attendance_date).slice(0, 10)}: {a.status}</div>)}
+              <h3 className="font-semibold text-slate-700 mb-1">Recent Attendance &amp; Leaves</h3>
+              {(myData?.attendance || []).slice(0, 5).map((a) => <div key={a.id} className="py-1 border-b">{String(a.attendance_date).slice(0, 10)}: {a.status}</div>)}
+              {(myData?.leaves || []).slice(0, 3).map((lv) => <div key={lv.id} className="py-1 border-b text-indigo-700">Leave {lv.leave_type_code}: {String(lv.start_date).slice(0, 10)} ({lv.status})</div>)}
             </div>
             <div>
-              <h3 className="font-semibold text-slate-700 mb-1">Performance & Training ({(myData?.performance_reviews?.length ?? 0) + (myData?.training?.length ?? 0)})</h3>
+              <h3 className="font-semibold text-slate-700 mb-1">Performance, Training &amp; Load</h3>
+              <div className="py-1 border-b font-semibold text-blue-700">Weekly Teaching Slots: {myData?.workload_slots?.length ?? 0}</div>
               {(myData?.performance_reviews || []).map((p) => <div key={p.id} className="py-1 border-b">{p.review_period}: {p.overall_rating}/10 ({p.rating_label})</div>)}
             </div>
           </div>
