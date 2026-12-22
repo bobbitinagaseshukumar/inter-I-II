@@ -214,10 +214,71 @@ export default function StudentProfilePage() {
         )}
 
         {activeTab === 'attendance' && tabData?.summary && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <StatTile label="Attendance Rate" value={`${tabData.summary.attendance_pct}%`} tone="emerald" />
-            <StatTile label="Present Days" value={tabData.summary.present_days} sub={`out of ${tabData.summary.total_sessions} sessions`} tone="blue" />
-            <StatTile label="Absent Days" value={tabData.summary.absent_days} tone="rose" />
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+              <StatTile label="Attendance Rate" value={`${tabData.summary.attendance_pct}%`} tone={Number(tabData.summary.attendance_pct) >= Number(tabData.policy?.minimum_percentage || 75) ? 'emerald' : 'rose'} />
+              <StatTile label="Present Days" value={tabData.summary.present_days} sub={`of ${tabData.summary.total_sessions} eligible`} tone="blue" />
+              <StatTile label="Absent Days" value={tabData.summary.absent_days} tone="rose" />
+              <StatTile label="Approved Leave" value={tabData.summary.leave_days ?? 0} tone="slate" />
+              <StatTile label="Late Arrivals" value={tabData.summary.late_days ?? 0} tone="amber" />
+              <StatTile label="OD / Half Day" value={`${tabData.summary.od_days ?? 0} / ${tabData.summary.half_days ?? 0}`} tone="slate" />
+            </div>
+
+            {Number(tabData.summary.total_sessions) > 0 && Number(tabData.summary.attendance_pct) < Number(tabData.policy?.minimum_percentage || 75) && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 font-semibold">
+                Attendance Shortage Warning: Student is below the required institutional minimum of {tabData.policy?.minimum_percentage || 75}%.
+              </div>
+            )}
+
+            {Boolean(tabData.subjectWise?.length) && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase text-slate-500">Subject-Wise Attendance</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                  {tabData.subjectWise.map((sb) => {
+                    const pct = sb.total ? Math.round((sb.attended * 100) / sb.total) : 0;
+                    return (
+                      <div key={sb.subject_code} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+                        <div>
+                          <div className="font-bold text-slate-900">{sb.subject_name}</div>
+                          <div className="text-[11px] text-slate-500">{sb.attended}/{sb.total} attended • {sb.absent} abs</div>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full font-bold ${pct >= Number(tabData.policy?.minimum_percentage || 75) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{pct}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+              <div className="space-y-2">
+                <h4 className="font-bold uppercase text-slate-500">Monthly Summary</h4>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                  {(tabData.monthly || []).map((m) => (
+                    <div key={m.month_key} className="px-3 py-2 flex items-center justify-between bg-white">
+                      <span className="font-semibold text-slate-800">{m.month_key}</span>
+                      <span className="text-slate-600">{m.present} P • {m.absent ?? 0} A • {m.on_leave ?? 0} L / {m.total}</span>
+                    </div>
+                  ))}
+                  {!tabData.monthly?.length && <div className="px-3 py-4 text-slate-400 text-center">No monthly attendance records yet.</div>}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <h4 className="font-bold uppercase text-slate-500">Recent Daily History</h4>
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                  {(tabData.recent || []).map((r) => (
+                    <div key={r.id} className="px-3 py-2 flex items-center justify-between bg-white">
+                      <div>
+                        <div className="font-semibold text-slate-800">{String(r.session_date).slice(0, 10)} {r.session_period ? `• P${r.session_period}` : '• Daily'}</div>
+                        <div className="text-[11px] text-slate-500">{r.subject_name}</div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full font-bold ${String(r.status).toLowerCase() === 'present' ? 'bg-emerald-50 text-emerald-700' : String(r.status).toLowerCase() === 'absent' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}`}>{r.status}</span>
+                    </div>
+                  ))}
+                  {!tabData.recent?.length && <div className="px-3 py-4 text-slate-400 text-center">No daily attendance logs yet.</div>}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

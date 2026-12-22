@@ -7,7 +7,17 @@ import { useToast } from '../../../hooks';
 
 export default function AttendanceFacultyLeavePage({ mode = 'faculty' }) {
   const toast = useToast();
-  const [refs, setRefs] = useState({ faculty: [], branches: [] });
+  const [refs, setRefs] = useState({ faculty: [], branches: [], students: [] });
+  const [stuOptions, setStuOptions] = useState([]);
+  const [lateEarlyForm, setLateEarlyForm] = useState({
+    personType: 'student',
+    studentId: '',
+    facultyId: '',
+    attendanceDate: new Date().toISOString().slice(0, 10),
+    timeValue: mode === 'early-departures' ? '14:30' : '09:20',
+    scheduledTime: mode === 'early-departures' ? '16:00' : '09:00',
+    reason: '',
+  });
   const [facAtt, setFacAtt] = useState([]);
   const [facEvents, setFacEvents] = useState([]);
   const [facCorrections, setFacCorrections] = useState([]);
@@ -60,8 +70,16 @@ export default function AttendanceFacultyLeavePage({ mode = 'faculty' }) {
         const res = await apiClient.get('/attendance/v2/faculty-leave-impact');
         setFacLeaveImpact(res.data?.data || res.data || []);
       } else {
-        const res = await apiClient.get('/attendance/v2/reports', { params: { type: mode === 'early-departures' ? 'early_departure' : 'late_arrival' } });
+        const [res, stuRes] = await Promise.all([
+          apiClient.get('/attendance/v2/reports', { params: { type: mode === 'early-departures' ? 'early_departure' : 'late_arrival' } }),
+          apiClient.get('/attendance/v2/students').catch(() => ({ data: { data: [] } })),
+        ]);
         setLateEarlyRows(res.data?.data || res.data || []);
+        const slist = stuRes.data?.data || [];
+        setStuOptions(slist);
+        if (slist[0]?.student_id) {
+          setLateEarlyForm((p) => ({ ...p, studentId: p.studentId || slist[0].student_id, facultyId: p.facultyId || rData.faculty?.[0]?.id || '' }));
+        }
       }
     } catch {
       toast.error('Failed to load records');
@@ -130,6 +148,26 @@ export default function AttendanceFacultyLeavePage({ mode = 'faculty' }) {
     }
   };
 
+  const submitLateEarly = async (e) => {
+    e.preventDefault();
+    const isEarly = mode === 'early-departures';
+    try {
+      await apiClient.post(isEarly ? '/attendance/v2/early-departures' : '/attendance/v2/late-arrivals', {
+        studentId: lateEarlyForm.personType === 'student' ? lateEarlyForm.studentId || null : null,
+        facultyId: lateEarlyForm.personType === 'faculty' ? lateEarlyForm.facultyId || null : null,
+        attendanceDate: lateEarlyForm.attendanceDate,
+        timeValue: lateEarlyForm.timeValue,
+        scheduledTime: lateEarlyForm.scheduledTime,
+        reason: lateEarlyForm.reason,
+      });
+      toast.success(isEarly ? 'Early departure recorded cleanly' : 'Late arrival recorded cleanly');
+      setLateEarlyForm((p) => ({ ...p, reason: '' }));
+      loadAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to save entry');
+    }
+  };
+
   const titles = {
     faculty: 'Faculty Daily Attendance & Check-In / Check-Out Console',
     'faculty-records': 'All Faculty Attendance Records & Hours Log',
@@ -180,6 +218,8 @@ export default function AttendanceFacultyLeavePage({ mode = 'faculty' }) {
                     <option value="On Leave">On Leave</option>
                     <option value="Half Day">Half Day</option>
                     <option value="Late">Late</option>
+                    <option value="On Duty">On Duty</option>
+                    <option value="Work From Home">Work From Home</option>
                     <option value="Holiday">Holiday</option>
                   </select>
                 </div>
@@ -277,6 +317,9 @@ export default function AttendanceFacultyLeavePage({ mode = 'faculty' }) {
                   <option value="Late">Late</option>
                   <option value="Half Day">Half Day</option>
                   <option value="On Leave">On Leave</option>
+                  <option value="On Duty">On Duty</option>
+                  <option value="Work From Home">Work From Home</option>
+                  <option value="Holiday">Holiday</option>
                   <option value="Absent">Absent</option>
                 </select>
               </div>
@@ -385,28 +428,72 @@ export default function AttendanceFacultyLeavePage({ mode = 'faculty' }) {
         )}
 
         {(mode === 'late-arrivals' || mode === 'early-departures') && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-slate-200 text-[11px] text-slate-500 uppercase">
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Student</th>
-                  <th className="py-2 pr-3">Time</th>
-                  <th className="py-2">Details / Remarks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lateEarlyRows.map((r, i) => (
-                  <tr key={i} className="border-b border-slate-100">
-                    <td className="py-2 pr-3">{String(r.session_date || '').slice(0, 10)}</td>
-                    <td className="py-2 pr-3 font-semibold">{r.student_name} ({r.admission_number})</td>
-                    <td className="py-2 pr-3">{r.arrival_time || r.departure_time || 'Recorded'}</td>
-                    <td className="py-2">{r.late_minutes ? `${r.late_minutes} min delay` : r.early_departure_reason || r.remarks || '—'}</td>
+          <div className="space-y-5">
+            <form onSubmit={submitLateEarly} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs items-end">
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Person Type</label>
+                <select value={lateEarlyForm.personType} onChange={(e) => setLateEarlyForm((p) => ({ ...p, personType: e.target.value }))} className="w-full px-2.5 py-2 border border-slate-200 rounded-xl bg-white">
+                  <option value="student">Student</option>
+                  <option value="faculty">Faculty / Staff</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">{lateEarlyForm.personType === 'faculty' ? 'Faculty Member' : 'Student'}</label>
+                {lateEarlyForm.personType === 'faculty' ? (
+                  <select value={lateEarlyForm.facultyId} onChange={(e) => setLateEarlyForm((p) => ({ ...p, facultyId: e.target.value }))} className="w-full px-2.5 py-2 border border-slate-200 rounded-xl bg-white" required>
+                    {refs.faculty?.map((f) => <option key={f.id} value={f.id}>{f.full_name} ({f.employee_code})</option>)}
+                  </select>
+                ) : (
+                  <select value={lateEarlyForm.studentId} onChange={(e) => setLateEarlyForm((p) => ({ ...p, studentId: e.target.value }))} className="w-full px-2.5 py-2 border border-slate-200 rounded-xl bg-white" required>
+                    {stuOptions.map((s) => <option key={s.student_id} value={s.student_id}>{s.full_name} ({s.admission_number})</option>)}
+                  </select>
+                )}
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Date</label>
+                <input type="date" value={lateEarlyForm.attendanceDate} onChange={(e) => setLateEarlyForm((p) => ({ ...p, attendanceDate: e.target.value }))} className="w-full px-2.5 py-2 border border-slate-200 rounded-xl" required />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">{mode === 'early-departures' ? 'Scheduled / Actual' : 'Scheduled / Arrival'}</label>
+                <div className="grid grid-cols-2 gap-1">
+                  <input type="time" value={lateEarlyForm.scheduledTime} onChange={(e) => setLateEarlyForm((p) => ({ ...p, scheduledTime: e.target.value }))} className="px-1.5 py-2 border border-slate-200 rounded-xl" required />
+                  <input type="time" value={lateEarlyForm.timeValue} onChange={(e) => setLateEarlyForm((p) => ({ ...p, timeValue: e.target.value }))} className="px-1.5 py-2 border border-slate-200 rounded-xl" required />
+                </div>
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Reason</label>
+                <input value={lateEarlyForm.reason} onChange={(e) => setLateEarlyForm((p) => ({ ...p, reason: e.target.value }))} placeholder="Reason..." className="w-full px-2.5 py-2 border border-slate-200 rounded-xl" required />
+              </div>
+              <button type="submit" className="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                {mode === 'early-departures' ? 'Log Early Departure' : 'Log Late Arrival'}
+              </button>
+            </form>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 text-[11px] text-slate-500 uppercase">
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Person</th>
+                    <th className="py-2 pr-3">Time</th>
+                    <th className="py-2 pr-3">Delay / Early</th>
+                    <th className="py-2">Reason / Remarks</th>
                   </tr>
-                ))}
-                {!lateEarlyRows.length && <tr><td colSpan={4} className="py-6 text-center text-slate-400">No events logged yet.</td></tr>}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {lateEarlyRows.map((r, i) => (
+                    <tr key={i} className="border-b border-slate-100">
+                      <td className="py-2 pr-3">{String(r.session_date || '').slice(0, 10)}</td>
+                      <td className="py-2 pr-3 font-semibold">{r.student_name} {r.admission_number ? `(${r.admission_number})` : ''} <span className="text-[10px] uppercase text-slate-400">{r.person_type || 'student'}</span></td>
+                      <td className="py-2 pr-3">{r.arrival_time || r.departure_time || 'Recorded'}</td>
+                      <td className="py-2 pr-3">{r.late_minutes ? `${r.late_minutes} min late` : r.minutes_early ? `${r.minutes_early} min early` : '—'}</td>
+                      <td className="py-2">{r.early_departure_reason || r.remarks || '—'}</td>
+                    </tr>
+                  ))}
+                  {!lateEarlyRows.length && <tr><td colSpan={5} className="py-6 text-center text-slate-400">No events logged yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

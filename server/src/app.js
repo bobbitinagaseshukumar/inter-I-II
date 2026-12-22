@@ -48,6 +48,7 @@ app.use(cookieParser(env.COOKIE_SECRET));
 // 8. Enforce private, no-store on all sensitive/authenticated endpoints
 const PRIVATE_PATH_PREFIXES = [
   `${env.API_PREFIX}/auth`,
+  `${env.API_PREFIX}/attendance`,
   `${env.API_PREFIX}/students`,
   `${env.API_PREFIX}/guardians`,
   `${env.API_PREFIX}/portal`,

@@ -532,9 +532,12 @@ export const AppRouter = () => {
             <Route path="/dashboard/chairman/timetables/reports" element={<TimetableOpsGovPage mode="reports" />} />
             <Route path="/dashboard/chairman/timetables/settings" element={<TimetableOpsGovPage mode="settings" />} />
 
-            {/* 7. Complete Enterprise Student & Faculty Attendance Management System (26 Dedicated Modules) */}
+            {/* 7. Complete Enterprise Student & Faculty Attendance Management System (26+ Dedicated Modules) */}
             <Route path="/dashboard/chairman/attendance" element={<AttendanceDashboardStudentsPage mode="overview" />} />
             <Route path="/dashboard/chairman/attendance/overview" element={<AttendanceDashboardStudentsPage mode="overview" />} />
+            <Route path="/dashboard/chairman/attendance/today" element={<AttendanceDashboardStudentsPage mode="today" />} />
+            <Route path="/dashboard/chairman/attendance/semester-wise" element={<AttendanceDashboardStudentsPage mode="semester-wise" />} />
+            <Route path="/dashboard/chairman/attendance/analytics" element={<AttendanceDashboardStudentsPage mode="analytics" />} />
             <Route path="/dashboard/chairman/attendance/daily" element={<AttendanceMarkingWorkspacesPage mode="daily" />} />
             <Route path="/dashboard/chairman/attendance/period-wise" element={<AttendanceMarkingWorkspacesPage mode="period-wise" />} />
             <Route path="/dashboard/chairman/attendance/subject-wise" element={<AttendanceDashboardStudentsPage mode="subject-wise" />} />

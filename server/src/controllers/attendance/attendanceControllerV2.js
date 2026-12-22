@@ -223,32 +223,41 @@ export const AttendanceV2Controller = {
       if (p.minimumPercentage !== undefined) {
         const cur = (await query('SELECT id FROM attendance_policies WHERE is_active = TRUE ORDER BY created_at DESC LIMIT 1')).rows[0];
         if (cur) {
-          await query(
-            `UPDATE attendance_policies
-             SET policy_name = COALESCE($2, policy_name), minimum_percentage = $3, warning_percentage = $4, critical_percentage = $5,
-                 count_approved_leaves_as_present = COALESCE($6, count_approved_leaves_as_present),
-                 exclude_approved_leave_from_denominator = COALESCE($7, exclude_approved_leave_from_denominator),
-                 late_grace_minutes = COALESCE($8, late_grace_minutes),
-                 early_departure_grace_minutes = COALESCE($9, early_departure_grace_minutes),
-                 require_daily_approval = COALESCE($10, require_daily_approval),
-                 auto_absent_alert = COALESCE($11, auto_absent_alert),
-                 subject_minimum_percentage = COALESCE($12, subject_minimum_percentage),
-                 count_cancelled_classes_in_denominator = COALESCE($13, count_cancelled_classes_in_denominator),
-                 half_day_credit = COALESCE($14, half_day_credit),
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = $1`,
-            [
-              cur.id, p.policyName || null, p.minimumPercentage, p.warningPercentage, p.criticalPercentage,
-              p.countApprovedLeavesAsPresent ?? null, p.excludeApprovedLeaveFromDenominator ?? null,
-              p.lateGraceMinutes ?? null, p.earlyDepartureGraceMinutes ?? null, p.requireDailyApproval ?? null, p.autoAbsentAlert ?? null,
-              p.subjectMinimumPercentage ?? null, p.countCancelledClassesInDenominator ?? null, p.halfDayCredit ?? null,
-            ]
-          );
+        await query(
+          `UPDATE attendance_policies
+           SET policy_name = COALESCE($2, policy_name), minimum_percentage = $3, warning_percentage = $4, critical_percentage = $5,
+               count_approved_leaves_as_present = COALESCE($6, count_approved_leaves_as_present),
+               exclude_approved_leave_from_denominator = COALESCE($7, exclude_approved_leave_from_denominator),
+               late_grace_minutes = COALESCE($8, late_grace_minutes),
+               early_departure_grace_minutes = COALESCE($9, early_departure_grace_minutes),
+               require_daily_approval = COALESCE($10, require_daily_approval),
+               auto_absent_alert = COALESCE($11, auto_absent_alert),
+               subject_minimum_percentage = COALESCE($12, subject_minimum_percentage),
+               count_cancelled_classes_in_denominator = COALESCE($13, count_cancelled_classes_in_denominator),
+               half_day_credit = COALESCE($14, half_day_credit),
+               count_od_as_present = COALESCE($15, count_od_as_present),
+               count_medical_leave_as_present = COALESCE($16, count_medical_leave_as_present),
+               qr_token_ttl_seconds = COALESCE($17, qr_token_ttl_seconds),
+               calculation_method = COALESCE($18, calculation_method),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1`,
+          [
+            cur.id, p.policyName || null, p.minimumPercentage, p.warningPercentage, p.criticalPercentage,
+            p.countApprovedLeavesAsPresent ?? null, p.excludeApprovedLeaveFromDenominator ?? null,
+            p.lateGraceMinutes ?? null, p.earlyDepartureGraceMinutes ?? null, p.requireDailyApproval ?? null, p.autoAbsentAlert ?? null,
+            p.subjectMinimumPercentage ?? null, p.countCancelledClassesInDenominator ?? null, p.halfDayCredit ?? null,
+            p.countOdAsPresent ?? null, p.countMedicalLeaveAsPresent ?? null, p.qrTokenTtlSeconds ?? null, p.calculationMethod ?? null,
+          ]
+        );
         }
       }
       if (
         p.defaultMethod !== undefined || p.enableQrAttendance !== undefined || p.enableBiometricInterface !== undefined ||
-        p.facultyShiftStart !== undefined || p.facultyShiftEnd !== undefined || p.submissionDeadlineTime !== undefined || p.autoLockAfterHours !== undefined
+        p.facultyShiftStart !== undefined || p.facultyShiftEnd !== undefined || p.submissionDeadlineTime !== undefined ||
+        p.autoLockAfterHours !== undefined || p.notifyOnAbsent !== undefined || p.notifyOnLate !== undefined ||
+        p.notifyOnShortage !== undefined || p.notifyChannelEmail !== undefined || p.notifyChannelInApp !== undefined ||
+        p.notifyChannelSms !== undefined || p.notifyChannelWhatsapp !== undefined || p.notifyOnLeaveDecision !== undefined ||
+        p.notifyOnCorrectionDecision !== undefined
       ) {
         await query(
           `UPDATE attendance_settings
@@ -261,6 +270,15 @@ export const AttendanceV2Controller = {
                faculty_shift_end = COALESCE($7::time, faculty_shift_end),
                submission_deadline_time = COALESCE($8::time, submission_deadline_time),
                auto_lock_after_hours = COALESCE($9, auto_lock_after_hours),
+               notify_on_absent = COALESCE($11, notify_on_absent),
+               notify_on_late = COALESCE($12, notify_on_late),
+               notify_on_leave_decision = COALESCE($13, notify_on_leave_decision),
+               notify_on_correction_decision = COALESCE($14, notify_on_correction_decision),
+               notify_on_shortage = COALESCE($15, notify_on_shortage),
+               notify_channel_in_app = COALESCE($16, notify_channel_in_app),
+               notify_channel_email = COALESCE($17, notify_channel_email),
+               notify_channel_sms = COALESCE($18, notify_channel_sms),
+               notify_channel_whatsapp = COALESCE($19, notify_channel_whatsapp),
                updated_by = $10, updated_at = CURRENT_TIMESTAMP
            WHERE institution_id = 1`,
           [
@@ -268,6 +286,9 @@ export const AttendanceV2Controller = {
             p.allowStudentCorrectionRequest ?? null, p.allowParentLeaveRequest ?? null,
             p.facultyShiftStart || null, p.facultyShiftEnd || null, p.submissionDeadlineTime || null, p.autoLockAfterHours ?? null,
             getActor(req).id,
+            p.notifyOnAbsent ?? null, p.notifyOnLate ?? null, p.notifyOnLeaveDecision ?? null,
+            p.notifyOnCorrectionDecision ?? null, p.notifyOnShortage ?? null,
+            p.notifyChannelInApp ?? null, p.notifyChannelEmail ?? null, p.notifyChannelSms ?? null, p.notifyChannelWhatsapp ?? null,
           ]
         );
       }
@@ -419,6 +440,59 @@ export const AttendanceV2Controller = {
   async retryDeviceEvent(req, res, next) {
     try {
       return ApiResponse.success(res, await AttendanceDevicesService.retryFailedEvent(req.params.eventId, getActor(req)), 'Biometric event retried cleanly');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async recordLateArrivalV2(req, res, next) {
+    try {
+      return ApiResponse.created(res, await AttendanceMasterService.recordLateArrivalEntry(req.body, getActor(req)), 'Late arrival recorded cleanly');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async recordEarlyDepartureV2(req, res, next) {
+    try {
+      return ApiResponse.created(res, await AttendanceMasterService.recordEarlyDepartureEntry(req.body, getActor(req)), 'Early departure recorded cleanly');
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listFacultyTimetableToday(req, res, next) {
+    try {
+      const actor = getActor(req);
+      const fac = (await query('SELECT id, employee_code, TRIM(CONCAT(first_name,\' \',last_name)) AS full_name FROM faculty_profiles WHERE user_id = $1 AND is_deleted = FALSE LIMIT 1', [actor.id])).rows[0];
+      if (!fac) return ApiResponse.success(res, { faculty: null, slots: [] }, 'No linked faculty profile');
+      const targetDate = req.query.date || new Date().toISOString().slice(0, 10);
+      const jsDay = new Date(`${targetDate}T12:00:00Z`).getUTCDay();
+      const dayOfWeek = jsDay === 0 ? 7 : jsDay;
+      const slots = (
+        await query(
+          `SELECT tse.id, tse.day_of_week, tse.section_id, tse.subject_id, tse.academic_year_id,
+                  tp.period_number, tp.period_name, tp.start_time, tp.end_time,
+                  b.id AS branch_id, b.code AS branch_code, s.code AS section_code,
+                  sub.code AS subject_code, sub.name AS subject_name,
+                  EXISTS (
+                    SELECT 1 FROM attendance_sessions ats
+                    WHERE ats.section_id = tse.section_id AND ats.session_date = $2::date
+                      AND (ats.timetable_entry_id = tse.id OR ats.session_period = tp.period_number)
+                  ) AS attendance_submitted
+           FROM timetable_schedule_entries tse
+           LEFT JOIN timetable_periods tp ON tp.id = tse.period_id
+           LEFT JOIN sections s ON s.id = tse.section_id
+           LEFT JOIN branches b ON b.id = s.branch_id
+           LEFT JOIN subjects sub ON sub.id = tse.subject_id
+           WHERE tse.faculty_id = $1
+             AND tse.day_of_week = $3
+             AND UPPER(COALESCE(tse.status,'ACTIVE')) IN ('SCHEDULED','ACTIVE','PUBLISHED')
+           ORDER BY tp.period_number ASC NULLS LAST`,
+          [fac.id, targetDate, dayOfWeek]
+        )
+      ).rows;
+      return ApiResponse.success(res, { faculty: fac, date: targetDate, slots }, 'Faculty timetable loaded');
     } catch (err) {
       next(err);
     }

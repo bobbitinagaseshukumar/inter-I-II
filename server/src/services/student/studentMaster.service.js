@@ -814,19 +814,31 @@ export const StudentMasterService = {
 
   async getStudentTabAttendance(studentId, actor) {
     await assertActorCanAccessStudent(actor, studentId);
-    const [sumRes, monthlyRes] = await Promise.all([
+    const [sumRes, monthlyRes, subjectRes, recentRes, polRes] = await Promise.all([
       query(
-        `SELECT COUNT(ar.id)::int AS total_sessions,
-                COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('present','late'))::int AS present_days,
-                COUNT(ar.id) FILTER (WHERE LOWER(ar.status) = 'absent')::int AS absent_days,
-                CASE WHEN COUNT(ar.id) > 0 THEN ROUND((COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('present','late'))::numeric / COUNT(ar.id)) * 100, 1) ELSE 0 END AS attendance_pct
-         FROM attendance_records ar WHERE ar.student_id = $1`,
+        `SELECT COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) NOT IN ('holiday','not marked'))::int AS total_sessions,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'present')::int AS present_days,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'absent')::int AS absent_days,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) IN ('on leave','medical leave'))::int AS leave_days,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND (LOWER(ar.status) = 'late' OR ar.is_late = TRUE))::int AS late_days,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'half day')::int AS half_days,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'on duty')::int AS od_days,
+                CASE WHEN COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) NOT IN ('holiday','not marked')) > 0
+                     THEN ROUND((COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) IN ('present','late','on duty'))::numeric
+                          + COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'half day')::numeric * 0.5)
+                          / COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) NOT IN ('holiday','not marked')) * 100, 1)
+                     ELSE 0 END AS attendance_pct
+         FROM attendance_records ar
+         JOIN attendance_sessions ats ON ats.id = ar.session_id
+         WHERE ar.student_id = $1`,
         [studentId]
       ),
       query(
         `SELECT TO_CHAR(DATE_TRUNC('month', ats.session_date), 'YYYY-MM') AS month_key,
-                COUNT(ar.id)::int AS total,
-                COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('present','late'))::int AS present
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE)::int AS total,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) IN ('present','late','on duty'))::int AS present,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'absent')::int AS absent,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) IN ('on leave','medical leave'))::int AS on_leave
          FROM attendance_records ar
          JOIN attendance_sessions ats ON ats.id = ar.session_id
          WHERE ar.student_id = $1
@@ -834,8 +846,38 @@ export const StudentMasterService = {
          ORDER BY month_key DESC LIMIT 12`,
         [studentId]
       ),
+      query(
+        `SELECT COALESCE(sub.code, 'GEN') AS subject_code, COALESCE(sub.name, 'General / Daily') AS subject_name,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) NOT IN ('holiday','not marked'))::int AS total,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) IN ('present','late','on duty'))::int AS attended,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'absent')::int AS absent
+         FROM attendance_records ar
+         JOIN attendance_sessions ats ON ats.id = ar.session_id
+         LEFT JOIN subjects sub ON sub.id = ats.subject_id
+         WHERE ar.student_id = $1
+         GROUP BY sub.id, sub.code, sub.name
+         ORDER BY sub.name NULLS LAST`,
+        [studentId]
+      ),
+      query(
+        `SELECT ar.id, ats.session_date, ats.session_period, ats.session_type, ar.status, ar.is_late, ar.late_minutes, ar.remarks,
+                COALESCE(sub.name, 'Daily Session') AS subject_name
+         FROM attendance_records ar
+         JOIN attendance_sessions ats ON ats.id = ar.session_id
+         LEFT JOIN subjects sub ON sub.id = ats.subject_id
+         WHERE ar.student_id = $1
+         ORDER BY ats.session_date DESC, ats.session_period ASC NULLS LAST LIMIT 45`,
+        [studentId]
+      ),
+      query(`SELECT minimum_percentage, warning_percentage, critical_percentage FROM attendance_policies WHERE is_active = TRUE ORDER BY created_at DESC LIMIT 1`),
     ]);
-    return { summary: sumRes.rows[0], monthly: monthlyRes.rows };
+    return {
+      summary: sumRes.rows[0],
+      monthly: monthlyRes.rows,
+      subjectWise: subjectRes.rows,
+      recent: recentRes.rows,
+      policy: polRes.rows[0] || { minimum_percentage: 75, warning_percentage: 80, critical_percentage: 65 },
+    };
   },
 
   async getStudentTabExams(studentId, actor) {

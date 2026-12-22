@@ -19,6 +19,7 @@ import {
   sessionLockSchema,
   facultyCheckEventSchema,
   facultyCorrectionSchema,
+  lateEarlySchema,
   deviceCreateSchema,
   deviceIngestSchema,
   shortageAlertDispatchSchema,
@@ -83,6 +84,9 @@ router.get('/v2/faculty/corrections', ...requireAcademicStaff, AttendanceV2Contr
 router.post('/v2/faculty/corrections', ...requireAcademicStaff, enforceIdempotency(), wrapBody(facultyCorrectionSchema), AttendanceV2Controller.submitFacultyCorrection);
 router.post('/v2/faculty/corrections/:correctionId/decision', ...requireExecutive, wrapBody(decisionSchema), AttendanceV2Controller.reviewFacultyCorrection);
 router.post('/v2/shortage-alerts/dispatch', ...requireExecutive, wrapBody(shortageAlertDispatchSchema), AttendanceV2Controller.dispatchShortageAlerts);
+router.post('/v2/late-arrivals', ...requireAcademicStaff, wrapBody(lateEarlySchema), AttendanceV2Controller.recordLateArrivalV2);
+router.post('/v2/early-departures', ...requireAcademicStaff, wrapBody(lateEarlySchema), AttendanceV2Controller.recordEarlyDepartureV2);
+router.get('/v2/faculty/my-today-timetable', ...requireAcademicStaff, AttendanceV2Controller.listFacultyTimetableToday);
 router.get('/v2/parent/children', authenticateToken, authorizeRole(ROLES.PARENT), AttendanceV2Controller.listParentChildren);
 router.get('/v2/devices', ...requireExecutive, AttendanceV2Controller.listDevices);
 router.post('/v2/devices', ...requireChairman, wrapBody(deviceCreateSchema), AttendanceV2Controller.registerDevice);

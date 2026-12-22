@@ -28,7 +28,7 @@ export const saveSessionSchema = z.object({
       z.object({
         studentId: z.string().uuid(),
         enrollmentId: optInt,
-        status: z.enum(['Present', 'Absent', 'On Leave', 'Late', 'Half Day', 'Not Marked', 'Holiday']),
+        status: z.enum(['Present', 'Absent', 'On Leave', 'Late', 'Half Day', 'On Duty', 'Medical Leave', 'Not Marked', 'Holiday']),
         arrivalTime: optStr,
         departureTime: optStr,
         earlyDepartureReason: optStr,
@@ -59,7 +59,7 @@ export const facultyAttendanceV2Schema = z.object({
   attendanceDate: z.string().min(4),
   academicYearId: optInt,
   branchId: optInt,
-  status: z.enum(['Present', 'Absent', 'On Leave', 'Half Day', 'Late', 'Holiday']),
+  status: z.enum(['Present', 'Absent', 'On Leave', 'Half Day', 'Late', 'On Duty', 'Work From Home', 'Holiday']),
   checkInTime: optStr,
   checkOutTime: optStr,
   earlyDepartureReason: optStr,
@@ -87,7 +87,7 @@ export const correctionRequestSchema = z.object({
   studentId: z.string().uuid(),
   sessionId: z.string().uuid(),
   attendanceRecordId: optInt,
-  requestedStatus: z.enum(['Present', 'Absent', 'On Leave', 'Late', 'Half Day']),
+  requestedStatus: z.enum(['Present', 'Absent', 'On Leave', 'Late', 'Half Day', 'On Duty', 'Medical Leave']),
   reason: z.string().trim().min(3).max(1000),
   proofDocumentUrl: optStr,
 });
@@ -106,6 +106,7 @@ export const policyUpdateSchema = z.object({
   policyName: z.string().trim().min(2).max(180).optional(),
   academicYearId: optInt,
   branchId: optInt,
+  yearId: optInt,
   minimumPercentage: z.coerce.number().min(1).max(100),
   warningPercentage: z.coerce.number().min(1).max(100),
   criticalPercentage: z.coerce.number().min(1).max(100),
@@ -123,6 +124,7 @@ export const policyUpdateSchema = z.object({
   subjectMinimumPercentage: z.coerce.number().min(1).max(100).optional(),
   countCancelledClassesInDenominator: z.boolean().optional(),
   halfDayCredit: z.coerce.number().min(0).max(1).optional(),
+  calculationMethod: z.enum(['daily', 'period', 'hybrid']).optional(),
 });
 
 export const attendanceSettingsSchema = z.object({
@@ -137,6 +139,15 @@ export const attendanceSettingsSchema = z.object({
   facultyShiftEnd: optStr,
   submissionDeadlineTime: optStr,
   autoLockAfterHours: z.coerce.number().int().min(1).max(720).optional(),
+  notifyOnAbsent: z.boolean().optional(),
+  notifyOnLate: z.boolean().optional(),
+  notifyOnLeaveDecision: z.boolean().optional(),
+  notifyOnCorrectionDecision: z.boolean().optional(),
+  notifyOnShortage: z.boolean().optional(),
+  notifyChannelInApp: z.boolean().optional(),
+  notifyChannelEmail: z.boolean().optional(),
+  notifyChannelSms: z.boolean().optional(),
+  notifyChannelWhatsapp: z.boolean().optional(),
 });
 
 export const sessionLockSchema = z.object({
@@ -154,7 +165,7 @@ export const facultyCorrectionSchema = z.object({
   facultyId: optStr,
   facultyAttendanceId: optStr,
   attendanceDate: z.string().min(4),
-  requestedStatus: z.enum(['Present', 'Absent', 'On Leave', 'Half Day', 'Late']),
+  requestedStatus: z.enum(['Present', 'Absent', 'On Leave', 'Half Day', 'Late', 'On Duty', 'Work From Home', 'Holiday']),
   requestedCheckIn: optStr,
   requestedCheckOut: optStr,
   reason: z.string().trim().min(3).max(1000),

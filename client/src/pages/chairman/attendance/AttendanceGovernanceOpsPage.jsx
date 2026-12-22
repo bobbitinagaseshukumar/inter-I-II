@@ -6,14 +6,23 @@ import { useToast } from '../../../hooks';
 
 export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
   const toast = useToast();
-  const [refs, setRefs] = useState({ policy: {}, settings: {} });
+  const [refs, setRefs] = useState({ academicYears: [], sections: [], faculty: [], policy: {}, settings: {} });
   const [corrections, setCorrections] = useState([]);
   const [approvals, setApprovals] = useState({ pendingSessions: [], pendingLeaves: [], pendingCorrections: [] });
   const [alerts, setAlerts] = useState([]);
-  const [calendar, setCalendar] = useState({ holidays: [], studentDays: [] });
+  const [calendar, setCalendar] = useState({ month: new Date().getMonth() + 1, year: new Date().getFullYear(), holidays: [], studentDays: [], facultyDays: [] });
+  const [calFilter, setCalFilter] = useState({
+    month: new Date().getMonth() + 1,
+    year: new Date().getFullYear(),
+    academicYearId: '',
+    sectionId: '',
+    facultyId: '',
+    view: 'student',
+  });
   const [reportType, setReportType] = useState('daily_student');
   const [reportRows, setReportRows] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [expandedAuditId, setExpandedAuditId] = useState(null);
   const [policyForm, setPolicyForm] = useState({});
   const [settingsForm, setSettingsForm] = useState({});
 
@@ -35,8 +44,16 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
         const res = await apiClient.get('/attendance/v2/alerts');
         setAlerts(res.data?.data || res.data || []);
       } else if (mode === 'calendar') {
-        const res = await apiClient.get('/attendance/v2/calendar');
-        setCalendar(res.data?.data || res.data || { holidays: [], studentDays: [] });
+        const res = await apiClient.get('/attendance/v2/calendar', {
+          params: {
+            month: calFilter.month,
+            year: calFilter.year,
+            academicYearId: calFilter.academicYearId || undefined,
+            sectionId: calFilter.sectionId || undefined,
+            facultyId: calFilter.view === 'faculty' ? calFilter.facultyId || rData.faculty?.[0]?.id || undefined : undefined,
+          },
+        });
+        setCalendar(res.data?.data || res.data || { holidays: [], studentDays: [], facultyDays: [] });
       } else if (mode === 'reports') {
         const res = await apiClient.get('/attendance/v2/reports', { params: { type: reportType } });
         setReportRows(res.data?.data || res.data || []);
@@ -47,7 +64,7 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
     } catch {
       toast.error('Failed to load attendance governance records');
     }
-  }, [mode, reportType]);
+  }, [mode, reportType, calFilter]);
 
   useEffect(() => {
     loadData();
@@ -122,6 +139,19 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
         facultyShiftEnd: String(settingsForm.faculty_shift_end || '16:30').slice(0, 5),
         submissionDeadlineTime: String(settingsForm.submission_deadline_time || '11:30').slice(0, 5),
         autoLockAfterHours: Number(settingsForm.auto_lock_after_hours ?? 24),
+        countOdAsPresent: Boolean(policyForm.count_od_as_present ?? true),
+        countMedicalLeaveAsPresent: Boolean(policyForm.count_medical_leave_as_present ?? true),
+        qrTokenTtlSeconds: Number(policyForm.qr_token_ttl_seconds ?? 180),
+        calculationMethod: policyForm.calculation_method || 'hybrid',
+        notifyOnAbsent: Boolean(settingsForm.notify_on_absent ?? true),
+        notifyOnLate: Boolean(settingsForm.notify_on_late ?? true),
+        notifyOnLeaveDecision: Boolean(settingsForm.notify_on_leave_decision ?? true),
+        notifyOnCorrectionDecision: Boolean(settingsForm.notify_on_correction_decision ?? true),
+        notifyOnShortage: Boolean(settingsForm.notify_on_shortage ?? true),
+        notifyChannelInApp: Boolean(settingsForm.notify_channel_in_app ?? true),
+        notifyChannelEmail: Boolean(settingsForm.notify_channel_email ?? true),
+        notifyChannelSms: Boolean(settingsForm.notify_channel_sms ?? false),
+        notifyChannelWhatsapp: Boolean(settingsForm.notify_channel_whatsapp ?? false),
       });
       toast.success('Attendance policy & settings saved');
     } catch (err) {
@@ -132,12 +162,120 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
   const exportCsv = () => {
     if (!reportRows.length) return toast.error('No records to export');
     const cols = Object.keys(reportRows[0]);
-    const lines = [cols.join(','), ...reportRows.map((r) => cols.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))];
+    const safeCell = (v) => {
+      const s = String(v ?? '');
+      const clean = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${clean.replace(/"/g, '""')}"`;
+    };
+    const lines = [cols.join(','), ...reportRows.map((r) => cols.map((c) => safeCell(r[c])).join(','))];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `attendance_report_${reportType}.csv`;
     a.click();
+  };
+
+  const renderCalendarGrid = () => {
+    const yr = Number(calendar.year || calFilter.year);
+    const mo = Number(calendar.month || calFilter.month);
+    const firstDay = new Date(yr, mo - 1, 1).getDay();
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(`${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+
+    const holMap = new Map();
+    (calendar.holidays || []).forEach((h) => {
+      const start = String(h.start_date).slice(0, 10);
+      const end = String(h.end_date || h.start_date).slice(0, 10);
+      cells.forEach((dt) => { if (dt && dt >= start && dt <= end) holMap.set(dt, h); });
+    });
+    const stuMap = new Map((calendar.studentDays || []).map((d) => [String(d.date).slice(0, 10), d]));
+    const facMap = new Map((calendar.facultyDays || []).map((d) => [String(d.date).slice(0, 10), d]));
+
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-xl border border-slate-200 p-1 bg-slate-50">
+            <button onClick={() => setCalFilter((p) => ({ ...p, view: 'student' }))} className={`px-3 py-1 rounded-lg font-semibold ${calFilter.view === 'student' ? 'bg-white shadow-2xs text-blue-700' : 'text-slate-600'}`}>Student Calendar</button>
+            <button onClick={() => setCalFilter((p) => ({ ...p, view: 'faculty', facultyId: p.facultyId || refs.faculty?.[0]?.id || '' }))} className={`px-3 py-1 rounded-lg font-semibold ${calFilter.view === 'faculty' ? 'bg-white shadow-2xs text-blue-700' : 'text-slate-600'}`}>Faculty Calendar</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select value={calFilter.month} onChange={(e) => setCalFilter((p) => ({ ...p, month: Number(e.target.value) }))} className="px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white">
+              {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, idx) => <option key={m} value={idx + 1}>{m}</option>)}
+            </select>
+            <input type="number" value={calFilter.year} onChange={(e) => setCalFilter((p) => ({ ...p, year: Number(e.target.value) }))} className="w-20 px-2.5 py-1.5 border border-slate-200 rounded-xl" />
+            {calFilter.view === 'student' ? (
+              <>
+                <select value={calFilter.academicYearId} onChange={(e) => setCalFilter((p) => ({ ...p, academicYearId: e.target.value }))} className="px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white">
+                  <option value="">All Academic Years</option>
+                  {refs.academicYears?.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}
+                </select>
+                <select value={calFilter.sectionId} onChange={(e) => setCalFilter((p) => ({ ...p, sectionId: e.target.value }))} className="px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white">
+                  <option value="">All Sections</option>
+                  {refs.sections?.map((s) => <option key={s.id} value={s.id}>{s.code || s.name}</option>)}
+                </select>
+              </>
+            ) : (
+              <select value={calFilter.facultyId} onChange={(e) => setCalFilter((p) => ({ ...p, facultyId: e.target.value }))} className="px-2.5 py-1.5 border border-slate-200 rounded-xl bg-white">
+                {refs.faculty?.map((f) => <option key={f.id} value={f.id}>{f.full_name} ({f.employee_code})</option>)}
+              </select>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3 text-[11px] font-semibold">
+          <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Present</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Absent</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Approved Leave</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Late</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-orange-400" /> Half Day</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-purple-400" /> Holiday</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-slate-300" /> Not Marked</span>
+        </div>
+
+        <div className="grid grid-cols-7 gap-2 text-center font-bold text-[11px] text-slate-500">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d}>{d}</div>)}
+        </div>
+        <div className="grid grid-cols-7 gap-2">
+          {cells.map((dt, idx) => {
+            if (!dt) return <div key={`empty-${idx}`} className="h-20 rounded-xl bg-slate-50/40" />;
+            const hol = holMap.get(dt);
+            const stu = stuMap.get(dt);
+            const fac = facMap.get(dt);
+            const dayNum = Number(dt.slice(8, 10));
+            let bg = 'bg-slate-50 border-slate-200';
+            if (hol) bg = 'bg-purple-50 border-purple-200';
+            else if (calFilter.view === 'faculty' && fac) {
+              const st = String(fac.status).toLowerCase();
+              bg = st === 'present' ? 'bg-emerald-50 border-emerald-200' : st === 'absent' ? 'bg-rose-50 border-rose-200' : st === 'late' ? 'bg-amber-50 border-amber-200' : st.includes('leave') ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200';
+            } else if (calFilter.view === 'student' && stu) {
+              bg = (stu.present_count || 0) >= (stu.absent_count || 0) ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200';
+            }
+
+            return (
+              <div key={dt} className={`min-h-[82px] p-2 rounded-xl border ${bg} flex flex-col justify-between`}>
+                <div className="font-bold text-slate-800">{dayNum}</div>
+                <div className="text-[10px] leading-tight">
+                  {hol && <div className="font-bold text-purple-800 truncate">{hol.holiday_name}</div>}
+                  {calFilter.view === 'faculty' && fac && (
+                    <div className="font-semibold text-slate-700">{fac.status}{fac.check_in_time ? ` (${String(fac.check_in_time).slice(0, 5)})` : ''}</div>
+                  )}
+                  {calFilter.view === 'student' && stu && (
+                    <div className="space-y-0.5 text-slate-700">
+                      <div className="text-emerald-700 font-semibold">{stu.present_count ?? 0} P</div>
+                      <div className="text-rose-700 font-semibold">{stu.absent_count ?? 0} A • {stu.leave_count ?? 0} L</div>
+                    </div>
+                  )}
+                  {!hol && !stu && calFilter.view === 'student' && <div className="text-slate-400">Not marked</div>}
+                  {!hol && !fac && calFilter.view === 'faculty' && <div className="text-slate-400">Not marked</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
   };
 
   const titles = {
@@ -239,25 +377,7 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
           </div>
         )}
 
-        {mode === 'calendar' && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4 text-xs">
-            <div className="font-bold text-slate-800">Month {calendar.month}/{calendar.year} — Holidays ({calendar.holidays?.length || 0}) • Recorded Days ({calendar.studentDays?.length || 0})</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {calendar.holidays?.map((h) => (
-                <div key={h.id} className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                  <div className="font-bold text-amber-900">{h.holiday_name}</div>
-                  <div className="text-amber-700">{String(h.start_date).slice(0, 10)} • {h.day_category}</div>
-                </div>
-              ))}
-              {calendar.studentDays?.map((d, i) => (
-                <div key={i} className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="font-bold text-slate-900">{d.date}</div>
-                  <div className="text-slate-600">Present: {d.present_count ?? (d.status === 'Present' ? 1 : 0)} • Absent: {d.absent_count ?? (d.status === 'Absent' ? 1 : 0)}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {mode === 'calendar' && renderCalendarGrid()}
 
         {mode === 'notifications' && (
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs overflow-x-auto">
@@ -295,22 +415,37 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <select value={reportType} onChange={(e) => setReportType(e.target.value)} className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white">
-                <option value="daily_student">1. Daily Student Attendance</option>
-                <option value="daily_faculty">2. Daily Faculty Attendance</option>
-                <option value="monthly_faculty">4. Monthly Faculty Attendance</option>
-                <option value="branch_wise">5. Branch-wise Attendance</option>
-                <option value="section_wise">6. Section-wise Attendance</option>
-                <option value="subject_wise">7. Subject-wise & Period Attendance</option>
-                <option value="shortage">11. Attendance Shortage Report</option>
-                <option value="consecutive_absence">12. Consecutive Absence Alert Report</option>
-                <option value="leaves">13. Student Leave Report</option>
-                <option value="late_arrival">14. Late Arrival Report</option>
-                <option value="early_departure">15. Early Departure Report</option>
-                <option value="correction_history">16. Correction History</option>
-                <option value="not_marked">17. Attendance Not Marked Today</option>
-                <option value="approval_report">18. Attendance Approval Report</option>
-                <option value="biometric_sync">19. Biometric Sync Health Log</option>
-                <option value="faculty_late">20. Faculty Late Arrivals Report</option>
+                <optgroup label="Student Attendance Reports">
+                  <option value="daily_student">1. Daily Attendance Report</option>
+                  <option value="monthly_student">2. Monthly Student Attendance</option>
+                  <option value="branch_wise">3. Branch-wise Attendance</option>
+                  <option value="section_wise">4. Section-wise Attendance</option>
+                  <option value="subject_wise">5. Subject-wise & Period Attendance</option>
+                  <option value="semester_wise">6. Semester / Year-wise Attendance</option>
+                  <option value="individual_student">7. Individual Student Attendance</option>
+                  <option value="shortage">8. Attendance Shortage Report</option>
+                  <option value="absentee">9. Daily Absentee Report</option>
+                  <option value="late_arrival">10. Late Arrival Report</option>
+                  <option value="leaves">11. Student Leave Report</option>
+                  <option value="correction_history">12. Attendance Correction Report</option>
+                  <option value="early_departure">13. Early Departure Report</option>
+                  <option value="consecutive_absence">14. Consecutive Absence Alert Report</option>
+                  <option value="not_marked">15. Attendance Not Marked Today</option>
+                </optgroup>
+                <optgroup label="Faculty Attendance Reports">
+                  <option value="daily_faculty">16. Daily Faculty Attendance</option>
+                  <option value="monthly_faculty">17. Monthly Faculty Attendance</option>
+                  <option value="department_faculty">18. Department-wise Faculty Attendance</option>
+                  <option value="individual_faculty">19. Individual Faculty Attendance</option>
+                  <option value="faculty_late">20. Faculty Late Arrival Report</option>
+                  <option value="faculty_early_departure">21. Faculty Early Departure Report</option>
+                  <option value="faculty_leaves">22. Faculty Leave Report</option>
+                  <option value="working_hours">23. Faculty Working Hours Report</option>
+                </optgroup>
+                <optgroup label="Governance & Hardware">
+                  <option value="approval_report">24. Attendance Approval Report</option>
+                  <option value="biometric_sync">25. Biometric Sync Health Log</option>
+                </optgroup>
               </select>
               <div className="flex gap-2">
                 <button onClick={() => window.print()} className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl"><Printer className="w-3.5 h-3.5" /> Print</button>
@@ -385,8 +520,23 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
               </div>
             </div>
             <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(policyForm.count_approved_leaves_as_present)} onChange={(e) => setPolicyForm((p) => ({ ...p, count_approved_leaves_as_present: e.target.checked }))} /> Count approved leaves as attended</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(policyForm.count_od_as_present ?? true)} onChange={(e) => setPolicyForm((p) => ({ ...p, count_od_as_present: e.target.checked }))} /> Count On Duty (OD) as attended</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(policyForm.count_medical_leave_as_present ?? true)} onChange={(e) => setPolicyForm((p) => ({ ...p, count_medical_leave_as_present: e.target.checked }))} /> Count Medical Leave as attended</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(policyForm.exclude_approved_leave_from_denominator)} onChange={(e) => setPolicyForm((p) => ({ ...p, exclude_approved_leave_from_denominator: e.target.checked }))} /> Exclude approved leave days from denominator</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(policyForm.auto_absent_alert)} onChange={(e) => setPolicyForm((p) => ({ ...p, auto_absent_alert: e.target.checked }))} /> Send automatic parent & student alerts on absence</label>
+            <div className="pt-3 border-t border-slate-200 space-y-2">
+              <div className="font-bold text-slate-800">Notification Triggers & Channels</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_on_absent ?? true)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_on_absent: e.target.checked }))} /> Alert on Absent</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_on_late ?? true)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_on_late: e.target.checked }))} /> Alert on Late Arrival</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_on_leave_decision ?? true)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_on_leave_decision: e.target.checked }))} /> Alert on Leave Decision</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_on_shortage ?? true)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_on_shortage: e.target.checked }))} /> Alert on Attendance Shortage</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_channel_in_app ?? true)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_channel_in_app: e.target.checked }))} /> Channel: In-App</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_channel_email ?? true)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_channel_email: e.target.checked }))} /> Channel: Email (Brevo)</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_channel_sms ?? false)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_channel_sms: e.target.checked }))} /> Channel: SMS (Provider Required)</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.notify_channel_whatsapp ?? false)} onChange={(e) => setSettingsForm((p) => ({ ...p, notify_channel_whatsapp: e.target.checked }))} /> Channel: WhatsApp (Provider Required)</label>
+              </div>
+            </div>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(policyForm.auto_absent_alert)} onChange={(e) => setPolicyForm((p) => ({ ...p, auto_absent_alert: e.target.checked }))} /> Enable automated absence & late notifications</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.enable_qr_attendance)} onChange={(e) => setSettingsForm((p) => ({ ...p, enable_qr_attendance: e.target.checked }))} /> Enable time-limited dynamic QR self-check-in tokens</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.enable_biometric_interface)} onChange={(e) => setSettingsForm((p) => ({ ...p, enable_biometric_interface: e.target.checked }))} /> Enable standardized biometric integration push gateway</label>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600">Biometric Hardware Interface: <strong>Ready (No hardware terminal currently connected)</strong></div>
@@ -408,13 +558,31 @@ export default function AttendanceGovernanceOpsPage({ mode = 'corrections' }) {
               </thead>
               <tbody>
                 {auditLogs.map((l) => (
-                  <tr key={l.id} className="border-b border-slate-100">
-                    <td className="py-2 pr-3">{l.changed_at ? new Date(l.changed_at).toLocaleString() : '—'}</td>
-                    <td className="py-2 pr-3 font-bold">{l.action}</td>
-                    <td className="py-2 pr-3">{l.student_name || '—'}</td>
-                    <td className="py-2 pr-3">{l.changed_by_email}</td>
-                    <td className="py-2">{l.reason || '—'}</td>
-                  </tr>
+                  <React.Fragment key={l.id}>
+                    <tr className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer" onClick={() => setExpandedAuditId(expandedAuditId === l.id ? null : l.id)}>
+                      <td className="py-2 pr-3">{l.changed_at ? new Date(l.changed_at).toLocaleString() : '—'}</td>
+                      <td className="py-2 pr-3 font-bold uppercase text-[11px]">{l.action}</td>
+                      <td className="py-2 pr-3">{l.student_name || '—'}</td>
+                      <td className="py-2 pr-3">{l.changed_by_email}</td>
+                      <td className="py-2">{l.reason || '—'}</td>
+                    </tr>
+                    {expandedAuditId === l.id && (
+                      <tr className="bg-slate-50 border-b border-slate-200">
+                        <td colSpan={5} className="p-3">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono">
+                            <div className="p-2.5 rounded-lg bg-white border border-slate-200 overflow-x-auto">
+                              <div className="font-sans font-bold text-slate-500 uppercase mb-1">Previous Data</div>
+                              <pre className="whitespace-pre-wrap">{l.previous_values ? JSON.stringify(l.previous_values, null, 2) : 'None (New record)'}</pre>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-white border border-slate-200 overflow-x-auto">
+                              <div className="font-sans font-bold text-emerald-700 uppercase mb-1">New Data</div>
+                              <pre className="whitespace-pre-wrap">{l.new_values ? JSON.stringify(l.new_values, null, 2) : '—'}</pre>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
                 ))}
                 {!auditLogs.length && <tr><td colSpan={5} className="py-6 text-center text-slate-400">No attendance audit events recorded yet.</td></tr>}
               </tbody>

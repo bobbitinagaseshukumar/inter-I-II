@@ -206,28 +206,57 @@ export const FacultyProfilePage = () => {
             </div>
           )}
 
-          {tab === 'attendance_leave' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <h4 className="font-bold mb-2">Recent Faculty Attendance ({data.attendance?.length || 0})</h4>
-                {(data.attendance || []).slice(0, 10).map((a) => (
-                  <div key={a.id} className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span>{String(a.attendance_date).slice(0, 10)}</span>
-                    <strong>{a.status}</strong>
+          {tab === 'attendance_leave' && (() => {
+            const rows = data.attendance || [];
+            const total = rows.length;
+            const present = rows.filter((a) => ['present', 'late', 'on duty', 'work from home'].includes(String(a.status).toLowerCase())).length;
+            const absent = rows.filter((a) => String(a.status).toLowerCase() === 'absent').length;
+            const leave = rows.filter((a) => String(a.status).toLowerCase().includes('leave')).length;
+            const late = rows.filter((a) => a.is_late || String(a.status).toLowerCase() === 'late').length;
+            const early = rows.filter((a) => Number(a.early_departure_minutes || 0) > 0).length;
+            const pct = total ? ((present * 100) / total).toFixed(1) : '0.0';
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200"><div className="text-slate-500">Working Days</div><div className="text-xl font-bold text-slate-900 mt-0.5">{total}</div></div>
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div className="text-emerald-700">Present</div><div className="text-xl font-bold text-emerald-800 mt-0.5">{present}</div></div>
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200"><div className="text-rose-700">Absent</div><div className="text-xl font-bold text-rose-800 mt-0.5">{absent}</div></div>
+                  <div className="p-3 rounded-xl bg-blue-50 border border-blue-200"><div className="text-blue-700">On Leave</div><div className="text-xl font-bold text-blue-800 mt-0.5">{leave}</div></div>
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200"><div className="text-amber-700">Late / Early</div><div className="text-xl font-bold text-amber-800 mt-0.5">{late} / {early}</div></div>
+                  <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200"><div className="text-indigo-700">Attendance %</div><div className="text-xl font-bold text-indigo-800 mt-0.5">{pct}%</div></div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <h4 className="font-bold mb-2">Daily Faculty Attendance History ({rows.length})</h4>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl px-3">
+                      {rows.slice(0, 30).map((a) => (
+                        <div key={a.id} className="flex justify-between items-center py-2 text-xs">
+                          <div>
+                            <div className="font-semibold text-slate-800">{String(a.attendance_date).slice(0, 10)}</div>
+                            <div className="text-[11px] text-slate-500">{a.check_in_time || '—'} → {a.check_out_time || '—'} {a.working_hours ? `(${a.working_hours}h)` : ''}</div>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full font-bold ${String(a.status).toLowerCase() === 'present' ? 'bg-emerald-50 text-emerald-700' : String(a.status).toLowerCase() === 'absent' ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'}`}>{a.status}</span>
+                        </div>
+                      ))}
+                      {!rows.length && <p className="py-4 text-center text-slate-400">No attendance logged yet.</p>}
+                    </div>
                   </div>
-                ))}
-              </div>
-              <div>
-                <h4 className="font-bold mb-2">Leave Requests ({data.leaveRequests?.length || 0})</h4>
-                {(data.leaveRequests || []).map((l) => (
-                  <div key={l.id} className="flex justify-between py-1.5 border-b border-slate-100">
-                    <span>{l.leave_type_code}: {String(l.start_date).slice(0, 10)} → {String(l.end_date).slice(0, 10)}</span>
-                    <strong>{l.status}</strong>
+                  <div>
+                    <h4 className="font-bold mb-2">Leave Requests ({data.leaveRequests?.length || 0})</h4>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl px-3">
+                      {(data.leaveRequests || []).map((l) => (
+                        <div key={l.id} className="flex justify-between py-2 text-xs">
+                          <span>{l.leave_type_code}: {String(l.start_date).slice(0, 10)} → {String(l.end_date).slice(0, 10)}</span>
+                          <strong>{l.status}</strong>
+                        </div>
+                      ))}
+                      {!data.leaveRequests?.length && <p className="py-4 text-center text-slate-400">No leave requests found.</p>}
+                    </div>
                   </div>
-                ))}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {tab === 'salary' && (
             <div className="space-y-4">

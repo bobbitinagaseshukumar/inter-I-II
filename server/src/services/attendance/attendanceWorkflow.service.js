@@ -40,15 +40,22 @@ export const AttendanceWorkflowService = {
     const late = Number(counts.late_count || 0);
     const half = Number(counts.half_day_count || 0);
     const onLeave = Number(counts.leave_count || 0);
+    const medLeave = Number(counts.medical_leave_count || 0);
+    const onDuty = Number(counts.on_duty_count || 0);
     const absent = Number(counts.absent_count || 0);
 
     const lateCredit = late * Number(policy.count_late_as_present_ratio ?? 1.0);
     const halfCredit = Number(policy.half_day_credit ?? 0.5);
     const leaveAsPresent = policy.count_approved_leaves_as_present ? onLeave : 0;
+    const medAsPresent = policy.count_medical_leave_as_present ?? true ? medLeave : 0;
+    const odAsPresent = policy.count_od_as_present ?? true ? onDuty : 0;
     const excludeLeave = Boolean(policy.exclude_approved_leave_from_denominator);
 
-    const eligibleDenominator = excludeLeave ? present + late + half + absent : present + late + half + absent + onLeave;
-    const attended = present + lateCredit + half * halfCredit + (excludeLeave ? 0 : leaveAsPresent);
+    const totalLeaves = onLeave + medLeave;
+    const eligibleDenominator = excludeLeave
+      ? present + late + half + absent + onDuty
+      : present + late + half + absent + totalLeaves + onDuty;
+    const attended = present + lateCredit + half * halfCredit + odAsPresent + (excludeLeave ? 0 : leaveAsPresent + medAsPresent);
     const pct = eligibleDenominator > 0 ? Number(((attended * 100) / eligibleDenominator).toFixed(2)) : 100;
 
     const minPct = Number(policy.minimum_percentage || 75);
@@ -65,7 +72,6 @@ export const AttendanceWorkflowService = {
 
     let classesNeeded = 0;
     if (eligibleDenominator > 0 && pct < minPct && minPct < 100) {
-      // Solve (attended + x) / (denom + x) >= minPct/100 -> x >= (minPct*denom - 100*attended) / (100 - minPct)
       classesNeeded = Math.max(0, Math.ceil((minPct * eligibleDenominator - 100 * attended) / (100 - minPct)));
     }
 
@@ -74,7 +80,9 @@ export const AttendanceWorkflowService = {
       attendedClasses: Number(attended.toFixed(1)),
       presentDays: present,
       absentDays: absent,
-      approvedLeaveDays: onLeave,
+      approvedLeaveDays: totalLeaves,
+      onDutyDays: onDuty,
+      halfDays: half,
       lateArrivals: late,
       percentage: pct,
       requiredPercentage: minPct,
@@ -82,45 +90,72 @@ export const AttendanceWorkflowService = {
       shortagePercentage: Math.max(0, Number((minPct - pct).toFixed(2))),
       classesNeededForMinimum: classesNeeded,
       shortageCategory: category,
-      formulaExplanation: `Attended (${attended.toFixed(1)}) / Eligible Classes (${eligibleDenominator}) × 100 = ${pct}% [Approved leave ${excludeLeave ? 'excluded from denominator' : policy.count_approved_leaves_as_present ? 'counted per policy' : 'treated as non-present'}]`,
+      formulaExplanation: `Attended (${attended.toFixed(1)}) / Eligible Classes (${eligibleDenominator}) × 100 = ${pct}% [Approved leave ${excludeLeave ? 'excluded from denominator' : policy.count_approved_leaves_as_present ? 'counted per policy' : 'treated as non-present'}, OD ${policy.count_od_as_present ?? true ? 'counted' : 'not counted'}]`,
     };
   },
 
-  async listStudentAttendanceSummary({ academicYearId = null, branchId = null, sectionId = null, search = '', status = null } = {}) {
+  async listStudentAttendanceSummary({ academicYearId = null, branchId = null, sectionId = null, yearId = null, subjectId = null, minPct = null, maxPct = null, search = '', status = null, date = null } = {}) {
+    const todayDate = date || new Date().toISOString().slice(0, 10);
     const [polRes, rowsRes] = await Promise.all([
       query('SELECT * FROM attendance_policies WHERE is_active = TRUE ORDER BY created_at DESC LIMIT 1'),
       query(
         `SELECT sp.id AS student_id, sp.admission_number, se.roll_number, se.id AS enrollment_id,
                 TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS full_name, sp.profile_photo_url,
-                b.code AS branch_code, s.code AS section_code, y.name AS year_name,
-                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND ar.status = 'Present')::int AS present_count,
-                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND ar.status = 'Absent')::int AS absent_count,
-                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND ar.status = 'On Leave')::int AS leave_count,
-                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND (ar.status = 'Late' OR ar.is_late = TRUE))::int AS late_count,
-                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND ar.status = 'Half Day')::int AS half_day_count
+                ay.name AS academic_year_name, b.code AS branch_code, s.code AS section_code, y.name AS year_name,
+                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND LOWER(ar.status) = 'present')::int AS present_count,
+                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND LOWER(ar.status) = 'absent')::int AS absent_count,
+                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND LOWER(ar.status) = 'on leave')::int AS leave_count,
+                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND LOWER(ar.status) = 'medical leave')::int AS medical_leave_count,
+                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND LOWER(ar.status) = 'on duty')::int AS on_duty_count,
+                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND (LOWER(ar.status) = 'late' OR ar.is_late = TRUE))::int AS late_count,
+                COUNT(ar.id) FILTER (WHERE ats.id IS NOT NULL AND LOWER(ar.status) = 'half day')::int AS half_day_count,
+                (SELECT ar2.status FROM attendance_records ar2
+                   JOIN attendance_sessions ats2 ON ats2.id = ar2.session_id
+                   WHERE ar2.student_id = sp.id AND ats2.session_date = $6::date
+                   ORDER BY ats2.session_period DESC NULLS LAST, ar2.updated_at DESC LIMIT 1) AS today_status,
+                (SELECT MAX(aah.created_at) FROM attendance_alert_history aah WHERE aah.student_id = sp.id) AS last_notification_date
          FROM student_enrollments se
          JOIN student_profiles sp ON sp.id = se.student_id AND sp.is_deleted = FALSE
+         LEFT JOIN academic_years ay ON ay.id = se.academic_year_id
          JOIN branches b ON b.id = se.branch_id
          JOIN sections s ON s.id = se.section_id
          LEFT JOIN years y ON y.id = se.year_id
          LEFT JOIN attendance_records ar ON (ar.enrollment_id = se.id OR (ar.enrollment_id IS NULL AND ar.student_id = se.student_id))
-         LEFT JOIN attendance_sessions ats ON ats.id = ar.session_id AND COALESCE(ats.is_cancelled_class, FALSE) = FALSE
+         LEFT JOIN attendance_sessions ats ON ats.id = ar.session_id
+           AND COALESCE(ats.is_cancelled_class, FALSE) = FALSE
+           AND ($7::int IS NULL OR ats.subject_id = $7)
          WHERE se.status = 'enrolled'
            AND ($1::int IS NULL OR se.academic_year_id = $1)
            AND ($2::int IS NULL OR se.branch_id = $2)
            AND ($3::int IS NULL OR se.section_id = $3)
-           AND ($4::text = '' OR LOWER(sp.first_name || ' ' || COALESCE(sp.last_name,'')) LIKE LOWER($5) OR LOWER(sp.admission_number) LIKE LOWER($5))
-         GROUP BY sp.id, sp.admission_number, se.roll_number, se.id, b.code, s.code, y.name
+           AND ($8::int IS NULL OR se.year_id = $8)
+           AND ($4::text = '' OR LOWER(sp.first_name || ' ' || COALESCE(sp.last_name,'')) LIKE LOWER($5) OR LOWER(sp.admission_number) LIKE LOWER($5) OR LOWER(COALESCE(se.roll_number,'')) LIKE LOWER($5))
+         GROUP BY sp.id, sp.admission_number, se.roll_number, se.id, ay.name, b.code, s.code, y.name
          ORDER BY b.code, s.code, se.roll_number NULLS LAST, sp.first_name ASC
-         LIMIT 250`,
-        [academicYearId ? Number(academicYearId) : null, branchId ? Number(branchId) : null, sectionId ? Number(sectionId) : null, search.trim(), `%${search.trim()}%`]
+         LIMIT 300`,
+        [
+          academicYearId ? Number(academicYearId) : null,
+          branchId ? Number(branchId) : null,
+          sectionId ? Number(sectionId) : null,
+          search.trim(),
+          `%${search.trim()}%`,
+          todayDate,
+          subjectId ? Number(subjectId) : null,
+          yearId ? Number(yearId) : null,
+        ]
       ),
     ]);
 
     const policy = polRes.rows[0] || {};
-    const list = rowsRes.rows.map((r) => ({ ...r, ...this.computeStudentPercentage(r, policy) }));
+    let list = rowsRes.rows.map((r) => ({ ...r, ...this.computeStudentPercentage(r, policy) }));
     if (status) {
-      return list.filter((x) => x.shortageCategory.toLowerCase() === status.toLowerCase());
+      list = list.filter((x) => x.shortageCategory.toLowerCase() === status.toLowerCase());
+    }
+    if (minPct !== null && minPct !== '' && !Number.isNaN(Number(minPct))) {
+      list = list.filter((x) => x.percentage >= Number(minPct));
+    }
+    if (maxPct !== null && maxPct !== '' && !Number.isNaN(Number(maxPct))) {
+      list = list.filter((x) => x.percentage <= Number(maxPct));
     }
     return list;
   },
@@ -157,11 +192,13 @@ export const AttendanceWorkflowService = {
     const recs = histRes.rows;
     const validRecs = recs.filter((r) => !r.is_cancelled_class);
     const counts = {
-      present_count: validRecs.filter((r) => r.status === 'Present').length,
-      absent_count: validRecs.filter((r) => r.status === 'Absent').length,
-      leave_count: validRecs.filter((r) => r.status === 'On Leave').length,
-      late_count: validRecs.filter((r) => r.status === 'Late' || r.is_late).length,
-      half_day_count: validRecs.filter((r) => r.status === 'Half Day').length,
+      present_count: validRecs.filter((r) => String(r.status).toLowerCase() === 'present').length,
+      absent_count: validRecs.filter((r) => String(r.status).toLowerCase() === 'absent').length,
+      leave_count: validRecs.filter((r) => String(r.status).toLowerCase() === 'on leave').length,
+      medical_leave_count: validRecs.filter((r) => String(r.status).toLowerCase() === 'medical leave').length,
+      on_duty_count: validRecs.filter((r) => String(r.status).toLowerCase() === 'on duty').length,
+      late_count: validRecs.filter((r) => String(r.status).toLowerCase() === 'late' || r.is_late).length,
+      half_day_count: validRecs.filter((r) => String(r.status).toLowerCase() === 'half day').length,
     };
 
     const subjectBreakdown = await this.getStudentSubjectBreakdown(studentId, policy);
@@ -279,6 +316,54 @@ export const AttendanceWorkflowService = {
           [leaveId, dbDecision, actor?.id || null, remarks || null]
         )
       ).rows[0];
+
+      // When APPROVED: reflect approved leave into unlocked attendance_records in [start_date, end_date] & link via attendance_leave_links
+      if (dbDecision === 'approved') {
+        const appliedStatus =
+          String(lr.leave_type).toLowerCase() === 'medical'
+            ? 'Medical Leave'
+            : String(lr.leave_type).toLowerCase() === 'official_duty'
+            ? 'On Duty'
+            : 'On Leave';
+
+        const matchingRecords = (
+          await client.query(
+            `SELECT ar.id, ar.session_id, ar.status, ats.session_date
+             FROM attendance_records ar
+             JOIN attendance_sessions ats ON ats.id = ar.session_id
+             WHERE ar.student_id = $1
+               AND ats.session_date BETWEEN $2::date AND $3::date
+               AND COALESCE(ats.is_locked, FALSE) = FALSE
+               AND LOWER(ar.status) = 'absent'`,
+            [lr.student_id, lr.start_date, lr.end_date]
+          )
+        ).rows;
+
+        for (const rec of matchingRecords) {
+          await client.query(
+            `UPDATE attendance_records SET status = $2, remarks = COALESCE($3, remarks), updated_by = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+            [rec.id, appliedStatus, `Approved ${lr.leave_type} leave reflected`, actor?.id || null]
+          );
+          await client.query(
+            `INSERT INTO attendance_leave_links (attendance_record_id, leave_request_id, student_id, attendance_date, applied_status, created_by)
+             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (attendance_record_id, leave_request_id) DO NOTHING`,
+            [rec.id, leaveId, lr.student_id, rec.session_date, appliedStatus, actor?.id || null]
+          ).catch(() => {});
+          await client.query(
+            `INSERT INTO attendance_audit_logs (attendance_record_id, session_id, student_id, action, previous_values, new_values, changed_by, reason)
+             VALUES ($1,$2,$3,'corrected',$4,$5,$6,$7)`,
+            [
+              rec.id,
+              rec.session_id,
+              lr.student_id,
+              JSON.stringify({ status: rec.status }),
+              JSON.stringify({ status: appliedStatus, leave_request_id: leaveId }),
+              actor?.id || null,
+              `Approved ${lr.leave_type} leave applied automatically`,
+            ]
+          );
+        }
+      }
 
       await client.query(
         `INSERT INTO attendance_approval_history (entity_type, entity_id, action, actor_id, actor_role, remarks)
@@ -558,9 +643,16 @@ export const AttendanceWorkflowService = {
     const mo = Number(month || now.getMonth() + 1);
     const start = `${yr}-${String(mo).padStart(2, '0')}-01`;
 
+    const role = String(actor?.role || '').toLowerCase();
     let scopedStudentId = studentId;
-    if (['student', 'parent'].includes(String(actor?.role || '').toLowerCase())) {
+    let scopedFacultyId = facultyId || null;
+    if (['student', 'parent'].includes(role)) {
       scopedStudentId = await this.resolveAuthorizedStudentId(actor, studentId || null);
+      // Students and parents must NEVER access private faculty attendance calendars
+      scopedFacultyId = null;
+    } else if (role === 'faculty' && !scopedStudentId) {
+      const own = (await query('SELECT id FROM faculty_profiles WHERE user_id = $1 AND is_deleted = FALSE LIMIT 1', [actor.id])).rows[0];
+      scopedFacultyId = own?.id || null;
     }
 
     const [holidaysRes, stuDaysRes, facDaysRes] = await Promise.all([
@@ -583,8 +675,11 @@ export const AttendanceWorkflowService = {
           )
         : query(
             `SELECT ats.session_date::text AS date,
-                    COUNT(*) FILTER (WHERE ar.status IN ('Present','Late'))::int AS present_count,
-                    COUNT(*) FILTER (WHERE ar.status = 'Absent')::int AS absent_count
+                    COUNT(*) FILTER (WHERE LOWER(ar.status) IN ('present','late','on duty'))::int AS present_count,
+                    COUNT(*) FILTER (WHERE LOWER(ar.status) = 'absent')::int AS absent_count,
+                    COUNT(*) FILTER (WHERE LOWER(ar.status) IN ('on leave','medical leave'))::int AS leave_count,
+                    COUNT(*) FILTER (WHERE LOWER(ar.status) = 'late')::int AS late_count,
+                    COUNT(*) FILTER (WHERE LOWER(ar.status) = 'half day')::int AS half_day_count
              FROM attendance_sessions ats
              JOIN attendance_records ar ON ar.session_id = ats.id
              WHERE DATE_TRUNC('month', ats.session_date) = DATE_TRUNC('month', $1::date)
@@ -593,11 +688,12 @@ export const AttendanceWorkflowService = {
              GROUP BY ats.session_date ORDER BY ats.session_date ASC`,
             [start, academicYearId ? Number(academicYearId) : null, sectionId ? Number(sectionId) : null]
           ),
-      facultyId
+      scopedFacultyId
         ? query(
-            `SELECT attendance_date::text AS date, status, check_in_time, check_out_time
-             FROM faculty_attendance WHERE faculty_id = $1 AND DATE_TRUNC('month', attendance_date) = DATE_TRUNC('month', $2::date)`,
-            [facultyId, start]
+            `SELECT attendance_date::text AS date, status, check_in_time, check_out_time, working_hours, late_minutes
+             FROM faculty_attendance WHERE faculty_id = $1 AND DATE_TRUNC('month', attendance_date) = DATE_TRUNC('month', $2::date)
+             ORDER BY attendance_date ASC`,
+            [scopedFacultyId, start]
           )
         : Promise.resolve({ rows: [] }),
     ]);
@@ -680,19 +776,49 @@ export const AttendanceWorkflowService = {
       case 'late_arrival':
         return (
           await query(
-            `SELECT ats.session_date, sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
-                    ar.arrival_time, ar.late_minutes, ar.remarks
-             FROM attendance_records ar JOIN attendance_sessions ats ON ats.id = ar.session_id JOIN student_profiles sp ON sp.id = ar.student_id
-             WHERE ar.is_late = TRUE OR ar.status = 'Late' ORDER BY ats.session_date DESC LIMIT 200`
+            `SELECT * FROM (
+               SELECT sla.arrival_date AS session_date, sp.admission_number,
+                      COALESCE(TRIM(CONCAT(sp.first_name,' ',sp.last_name)), TRIM(CONCAT(fp.first_name,' ',fp.last_name)), 'Staff') AS student_name,
+                      sla.arrival_time, sla.minutes_late AS late_minutes, sla.reason AS remarks, sla.person_type
+               FROM student_late_arrivals sla
+               LEFT JOIN student_profiles sp ON sp.id = sla.student_id
+               LEFT JOIN faculty_profiles fp ON fp.id = sla.faculty_id
+               UNION ALL
+               SELECT ats.session_date, sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
+                      ar.arrival_time, ar.late_minutes, ar.remarks, 'student' AS person_type
+               FROM attendance_records ar
+               JOIN attendance_sessions ats ON ats.id = ar.session_id
+               JOIN student_profiles sp ON sp.id = ar.student_id
+               WHERE (ar.is_late = TRUE OR LOWER(ar.status) = 'late')
+                 AND NOT EXISTS (
+                   SELECT 1 FROM student_late_arrivals sla2
+                   WHERE sla2.student_id = ar.student_id AND sla2.arrival_date = ats.session_date
+                 )
+             ) combined ORDER BY session_date DESC LIMIT 200`
           )
         ).rows;
       case 'early_departure':
         return (
           await query(
-            `SELECT ats.session_date, sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
-                    ar.departure_time, ar.early_departure_reason
-             FROM attendance_records ar JOIN attendance_sessions ats ON ats.id = ar.session_id JOIN student_profiles sp ON sp.id = ar.student_id
-             WHERE ar.departure_time IS NOT NULL OR ar.early_departure_reason IS NOT NULL ORDER BY ats.session_date DESC LIMIT 200`
+            `SELECT * FROM (
+               SELECT sed.departure_date AS session_date, sp.admission_number,
+                      COALESCE(TRIM(CONCAT(sp.first_name,' ',sp.last_name)), TRIM(CONCAT(fp.first_name,' ',fp.last_name)), 'Staff') AS student_name,
+                      sed.departure_time, sed.reason AS early_departure_reason, sed.minutes_early, sed.approval_status, sed.person_type
+               FROM student_early_departures sed
+               LEFT JOIN student_profiles sp ON sp.id = sed.student_id
+               LEFT JOIN faculty_profiles fp ON fp.id = sed.faculty_id
+               UNION ALL
+               SELECT ats.session_date, sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
+                      ar.departure_time, ar.early_departure_reason, ar.early_departure_minutes AS minutes_early, 'APPROVED' AS approval_status, 'student' AS person_type
+               FROM attendance_records ar
+               JOIN attendance_sessions ats ON ats.id = ar.session_id
+               JOIN student_profiles sp ON sp.id = ar.student_id
+               WHERE (ar.departure_time IS NOT NULL OR ar.early_departure_reason IS NOT NULL)
+                 AND NOT EXISTS (
+                   SELECT 1 FROM student_early_departures sed2
+                   WHERE sed2.student_id = ar.student_id AND sed2.departure_date = ats.session_date
+                 )
+             ) combined ORDER BY session_date DESC LIMIT 200`
           )
         ).rows;
       case 'correction_history':
@@ -727,7 +853,135 @@ export const AttendanceWorkflowService = {
           )
         ).rows;
       case 'faculty_late':
-        return this.getFacultySummaryAndRecords({ lateOnly: true });
+        return (await this.getFacultySummaryAndRecords({ lateOnly: true })).records;
+      case 'monthly_student':
+        return (
+          await query(
+            `SELECT sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
+                    b.code AS branch_code, s.code AS section_code,
+                    TO_CHAR(DATE_TRUNC('month', ats.session_date), 'YYYY-MM') AS month,
+                    COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('present','late','on duty'))::int AS present_count,
+                    COUNT(ar.id) FILTER (WHERE LOWER(ar.status) = 'absent')::int AS absent_count,
+                    COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('on leave','medical leave'))::int AS leave_count,
+                    ROUND(COALESCE(COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('present','late','on duty')) * 100.0 / NULLIF(COUNT(ar.id), 0), 0), 1) AS percentage
+             FROM attendance_records ar
+             JOIN attendance_sessions ats ON ats.id = ar.session_id AND COALESCE(ats.is_cancelled_class, FALSE) = FALSE
+             JOIN student_profiles sp ON sp.id = ar.student_id AND sp.is_deleted = FALSE
+             LEFT JOIN branches b ON b.id = ats.branch_id
+             LEFT JOIN sections s ON s.id = ats.section_id
+             WHERE ($1::int IS NULL OR ats.branch_id = $1)
+               AND ($2::int IS NULL OR ats.section_id = $2)
+             GROUP BY sp.id, sp.admission_number, sp.first_name, sp.last_name, b.code, s.code, DATE_TRUNC('month', ats.session_date)
+             ORDER BY month DESC, sp.first_name ASC LIMIT 300`,
+            [bId, sId]
+          )
+        ).rows;
+      case 'semester_wise':
+        return (
+          await query(
+            `SELECT y.name AS semester_or_year, b.code AS branch_code,
+                    COUNT(ar.id) FILTER (WHERE LOWER(ar.status) NOT IN ('holiday','not marked'))::int AS total_marks,
+                    COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('present','late','on duty','half day'))::int AS attended_marks,
+                    COUNT(ar.id) FILTER (WHERE LOWER(ar.status) = 'absent')::int AS absent_marks,
+                    ROUND(COALESCE(COUNT(ar.id) FILTER (WHERE LOWER(ar.status) IN ('present','late','on duty','half day')) * 100.0 / NULLIF(COUNT(ar.id) FILTER (WHERE LOWER(ar.status) NOT IN ('holiday','not marked')), 0), 0), 1) AS percentage
+             FROM years y
+             LEFT JOIN attendance_sessions ats ON ats.year_id = y.id AND COALESCE(ats.is_cancelled_class, FALSE) = FALSE
+             LEFT JOIN branches b ON b.id = ats.branch_id
+             LEFT JOIN attendance_records ar ON ar.session_id = ats.id
+             GROUP BY y.id, y.name, b.code
+             ORDER BY y.id ASC, b.code ASC`
+          )
+        ).rows;
+      case 'absentee':
+        return (
+          await query(
+            `SELECT ats.session_date, ats.session_period, b.code AS branch_code, s.code AS section_code,
+                    sp.admission_number, TRIM(CONCAT(sp.first_name,' ',sp.last_name)) AS student_name,
+                    COALESCE(sub.name, 'Daily Roll Call') AS subject_name, ar.remarks
+             FROM attendance_records ar
+             JOIN attendance_sessions ats ON ats.id = ar.session_id
+             JOIN student_profiles sp ON sp.id = ar.student_id
+             LEFT JOIN branches b ON b.id = ats.branch_id
+             LEFT JOIN sections s ON s.id = ats.section_id
+             LEFT JOIN subjects sub ON sub.id = ats.subject_id
+             WHERE LOWER(ar.status) = 'absent'
+               AND ($1::int IS NULL OR ats.branch_id = $1)
+               AND ($2::int IS NULL OR ats.section_id = $2)
+               AND ats.session_date = $3::date
+             ORDER BY b.code, s.code, sp.first_name ASC LIMIT 300`,
+            [bId, sId, dt]
+          )
+        ).rows;
+      case 'department_faculty':
+        return (
+          await query(
+            `SELECT COALESCE(d.name, 'General') AS department,
+                    COUNT(fa.id)::int AS total_marks,
+                    COUNT(fa.id) FILTER (WHERE LOWER(fa.status) IN ('present','late','on duty','work from home'))::int AS present_marks,
+                    COUNT(fa.id) FILTER (WHERE LOWER(fa.status) = 'absent')::int AS absent_marks,
+                    COUNT(fa.id) FILTER (WHERE LOWER(fa.status) = 'on leave')::int AS leave_marks,
+                    ROUND(COALESCE(COUNT(fa.id) FILTER (WHERE LOWER(fa.status) IN ('present','late','on duty','work from home')) * 100.0 / NULLIF(COUNT(fa.id), 0), 0), 1) AS percentage
+             FROM faculty_attendance fa
+             JOIN faculty_profiles fp ON fp.id = fa.faculty_id
+             LEFT JOIN departments d ON d.id = fp.department_id
+             GROUP BY d.name ORDER BY department ASC`
+          )
+        ).rows;
+      case 'faculty_early_departure':
+        return (
+          await query(
+            `SELECT fa.attendance_date, fp.employee_code, TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name,
+                    fa.check_out_time, fa.early_departure_minutes, fa.early_departure_reason
+             FROM faculty_attendance fa
+             JOIN faculty_profiles fp ON fp.id = fa.faculty_id
+             WHERE COALESCE(fa.early_departure_minutes, 0) > 0 OR fa.early_departure_reason IS NOT NULL
+             ORDER BY fa.attendance_date DESC LIMIT 200`
+          )
+        ).rows;
+      case 'faculty_leaves':
+        return (
+          await query(
+            `SELECT flr.start_date, flr.end_date, fp.employee_code, TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name,
+                    flr.leave_type_code, flr.total_days, flr.status, flr.reason
+             FROM faculty_leave_requests flr
+             JOIN faculty_profiles fp ON fp.id = flr.faculty_id
+             ORDER BY flr.start_date DESC LIMIT 200`
+          )
+        ).rows;
+      case 'working_hours':
+        return (
+          await query(
+            `SELECT fp.employee_code, TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name,
+                    COUNT(fa.id)::int AS days_logged,
+                    ROUND(COALESCE(SUM(fa.working_hours), 0), 2) AS total_hours,
+                    ROUND(COALESCE(AVG(fa.working_hours), 0), 2) AS avg_daily_hours
+             FROM faculty_attendance fa
+             JOIN faculty_profiles fp ON fp.id = fa.faculty_id
+             WHERE fa.working_hours IS NOT NULL
+             GROUP BY fp.id, fp.employee_code, fp.first_name, fp.last_name
+             ORDER BY total_hours DESC LIMIT 200`
+          )
+        ).rows;
+      case 'individual_student':
+        return this.listStudentAttendanceSummary({ branchId: bId, sectionId: sId, search: filters.search || '' });
+      case 'individual_faculty':
+        return (
+          await query(
+            `SELECT fp.employee_code, TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name,
+                    COALESCE(d.name, 'General') AS department,
+                    COUNT(fa.id)::int AS total_days,
+                    COUNT(fa.id) FILTER (WHERE LOWER(fa.status) IN ('present','late','on duty','work from home'))::int AS present_days,
+                    COUNT(fa.id) FILTER (WHERE LOWER(fa.status) = 'absent')::int AS absent_days,
+                    COUNT(fa.id) FILTER (WHERE LOWER(fa.status) = 'on leave')::int AS leave_days,
+                    ROUND(COALESCE(COUNT(fa.id) FILTER (WHERE LOWER(fa.status) IN ('present','late','on duty','work from home')) * 100.0 / NULLIF(COUNT(fa.id), 0), 0), 1) AS percentage
+             FROM faculty_profiles fp
+             LEFT JOIN departments d ON d.id = fp.department_id
+             LEFT JOIN faculty_attendance fa ON fa.faculty_id = fp.id
+             WHERE fp.is_deleted = FALSE AND fp.is_active = TRUE
+             GROUP BY fp.id, fp.employee_code, fp.first_name, fp.last_name, d.name
+             ORDER BY fp.first_name ASC LIMIT 250`
+          )
+        ).rows;
       default:
         return (
           await query(
@@ -755,11 +1009,13 @@ export const AttendanceWorkflowService = {
     const rows = (
       await query(
         `SELECT sub.id AS subject_id, COALESCE(sub.code, 'GEN') AS subject_code, COALESCE(sub.name, 'General / Daily Session') AS subject_name,
-                COUNT(ar.id) FILTER (WHERE ar.status = 'Present')::int AS present_count,
-                COUNT(ar.id) FILTER (WHERE ar.status = 'Absent')::int AS absent_count,
-                COUNT(ar.id) FILTER (WHERE ar.status = 'On Leave')::int AS leave_count,
-                COUNT(ar.id) FILTER (WHERE ar.status = 'Late' OR ar.is_late = TRUE)::int AS late_count,
-                COUNT(ar.id) FILTER (WHERE ar.status = 'Half Day')::int AS half_day_count
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'present')::int AS present_count,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'absent')::int AS absent_count,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'on leave')::int AS leave_count,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'medical leave')::int AS medical_leave_count,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'on duty')::int AS on_duty_count,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND (LOWER(ar.status) = 'late' OR ar.is_late = TRUE))::int AS late_count,
+                COUNT(ar.id) FILTER (WHERE COALESCE(ats.is_cancelled_class, FALSE) = FALSE AND LOWER(ar.status) = 'half day')::int AS half_day_count
          FROM attendance_records ar
          JOIN attendance_sessions ats ON ats.id = ar.session_id AND COALESCE(ats.is_cancelled_class, FALSE) = FALSE
          LEFT JOIN subjects sub ON sub.id = ats.subject_id
