@@ -148,6 +148,9 @@ export default function TimetableOpsGovPage({ mode = 'substitutions' }) {
         enforceLabRoomForPractical: Boolean(settingsForm.enforce_lab_room_for_practical),
         blockSlotOnApprovedLeave: settingsForm.block_slot_on_approved_leave !== false,
         enforceDoublePeriodForLab: settingsForm.enforce_double_period_for_lab !== false,
+        enforceRoomCapacity: settingsForm.enforce_room_capacity !== false,
+        blockExamDates: settingsForm.block_exam_dates !== false,
+        autoHomepageAnnouncementOnPublish: Boolean(settingsForm.auto_homepage_announcement_on_publish),
       });
       toast.success('Timetable governance settings saved');
     } catch (err) {
@@ -158,7 +161,11 @@ export default function TimetableOpsGovPage({ mode = 'substitutions' }) {
   const exportReportCsv = () => {
     if (!reportRows.length) return toast.error('No rows to export');
     const cols = Object.keys(reportRows[0]);
-    const lines = [cols.join(','), ...reportRows.map((r) => cols.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))];
+    const safeCell = (val) => {
+      const s = String(val ?? '');
+      return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+    };
+    const lines = [cols.join(','), ...reportRows.map((r) => cols.map((c) => safeCell(r[c])).join(','))];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -248,14 +255,14 @@ export default function TimetableOpsGovPage({ mode = 'substitutions' }) {
               <span className="px-3 py-1 rounded-full bg-rose-50 text-rose-700">Critical: {conflicts.criticalCount || 0}</span>
               <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-700">Warnings: {conflicts.warningCount || 0}</span>
             </div>
-            {(conflicts.conflicts || []).filter((c) => mode !== 'leave-impact' || c.conflictType === 'FACULTY_ON_LEAVE' || c.conflictType === 'HOLIDAY_CONFLICT').map((c, idx) => (
+            {(conflicts.conflicts || []).filter((c) => mode !== 'leave-impact' || ['FACULTY_ON_LEAVE', 'HOLIDAY_CONFLICT', 'EXAM_SCHEDULE_CONFLICT'].includes(c.conflictType)).map((c, idx) => (
               <div key={idx} className={`p-3.5 rounded-xl border text-xs ${c.severity === 'CRITICAL' ? 'bg-rose-50/70 border-rose-200' : 'bg-amber-50/70 border-amber-200'}`}>
                 <div className="font-bold text-slate-900">[{c.severity}] {c.conflictType}</div>
                 <div className="text-slate-700 mt-0.5">{c.description}</div>
                 <div className="text-slate-500 mt-1">Suggested fix: {c.suggestedResolution}</div>
               </div>
             ))}
-            {!(conflicts.conflicts || []).filter((c) => mode !== 'leave-impact' || c.conflictType === 'FACULTY_ON_LEAVE' || c.conflictType === 'HOLIDAY_CONFLICT').length && (
+            {!(conflicts.conflicts || []).filter((c) => mode !== 'leave-impact' || ['FACULTY_ON_LEAVE', 'HOLIDAY_CONFLICT', 'EXAM_SCHEDULE_CONFLICT'].includes(c.conflictType)).length && (
               <div className="text-sm text-emerald-700 font-semibold py-6 text-center">Zero active scheduling conflicts or leave alerts!</div>
             )}
           </div>
@@ -495,6 +502,9 @@ export default function TimetableOpsGovPage({ mode = 'substitutions' }) {
             <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.allow_cross_branch_faculty)} onChange={(e) => setSettingsForm((p) => ({ ...p, allow_cross_branch_faculty: e.target.checked }))} /> Allow faculty members to teach across branches (subject to overlap checks)</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={settingsForm.block_slot_on_approved_leave !== false} onChange={(e) => setSettingsForm((p) => ({ ...p, block_slot_on_approved_leave: e.target.checked }))} /> Block substitute / flag alerts when faculty is on approved leave</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={settingsForm.enforce_double_period_for_lab !== false} onChange={(e) => setSettingsForm((p) => ({ ...p, enforce_double_period_for_lab: e.target.checked }))} /> Default double-period reservation for practical lab blocks</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={settingsForm.enforce_room_capacity !== false} onChange={(e) => setSettingsForm((p) => ({ ...p, enforce_room_capacity: e.target.checked }))} /> Enforce classroom capacity ≥ enrolled student strength during scheduling</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={settingsForm.block_exam_dates !== false} onChange={(e) => setSettingsForm((p) => ({ ...p, block_exam_dates: e.target.checked }))} /> Block timetable slots that overlap scheduled examination rooms or sections</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settingsForm.auto_homepage_announcement_on_publish)} onChange={(e) => setSettingsForm((p) => ({ ...p, auto_homepage_announcement_on_publish: e.target.checked }))} /> Automatically publish a public homepage announcement when a timetable is published</label>
             <button type="submit" className="px-5 py-2.5 font-semibold rounded-xl bg-blue-600 text-white">Save Institutional Timetable Settings</button>
           </form>
         )}

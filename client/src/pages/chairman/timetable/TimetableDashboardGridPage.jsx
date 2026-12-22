@@ -6,7 +6,14 @@ import {
 } from 'lucide-react';
 import apiClient from '../../../api/client';
 import { PageTransition } from '../../../components/common/PageTransition';
+import { BarChart, PieChart } from '../../../components/charts';
 import { useToast } from '../../../hooks';
+
+const sanitizeCsvCell = (val) => {
+  const s = String(val ?? '');
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 
 const DAYS = [
   { id: 1, label: 'Monday', short: 'Mon' },
@@ -86,12 +93,12 @@ export default function TimetableDashboardGridPage({ mode = 'overview' }) {
         `${String(e.start_time || '').slice(0, 5)}-${String(e.end_time || '').slice(0, 5)}`,
         e.branch_code || '',
         e.section_code || e.section_name || '',
-        `"${e.subject_name || ''}"`,
-        `"${e.faculty_name || ''}"`,
+        e.subject_name || '',
+        e.faculty_name || '',
         e.room_number || 'Unassigned',
         e.class_type || 'THEORY',
         e.config_status || e.status || 'ACTIVE',
-      ].join(',')),
+      ].map(sanitizeCsvCell).join(',')),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
@@ -128,18 +135,46 @@ export default function TimetableDashboardGridPage({ mode = 'overview' }) {
   const cards = overview?.cards || {};
   const charts = overview?.charts || {};
 
+  const dailyChartData = useMemo(
+    () =>
+      DAYS.map((d) => {
+        const row = (charts.dailyDistribution || []).find((x) => Number(x.day_of_week) === d.id);
+        return { label: d.short, periods: Number(row?.period_count || 0) };
+      }),
+    [charts.dailyDistribution]
+  );
+
+  const conflictPieData = useMemo(() => {
+    const grouped = new Map();
+    for (const cs of charts.conflictStats || []) {
+      const k = String(cs.severity || 'INFO').toUpperCase();
+      grouped.set(k, (grouped.get(k) || 0) + Number(cs.count || 0));
+    }
+    const palette = { CRITICAL: '#DC2626', WARNING: '#D97706', INFO: '#2563EB' };
+    return [...grouped.entries()]
+      .filter(([, v]) => v > 0)
+      .map(([label, value]) => ({ label, value, color: palette[label] || '#64748B' }));
+  }, [charts.conflictStats]);
+
   const kpiCards = [
-    { label: 'Active Timetables', value: cards.active_timetables ?? 0, icon: Layers, tone: 'blue', to: '/dashboard/chairman/timetables/academic' },
     { label: 'Total Branches', value: cards.total_branches ?? 0, icon: Building, tone: 'indigo', to: '/dashboard/chairman/timetables/branch-wise' },
+    { label: 'Total Sections', value: cards.total_sections ?? 0, icon: Layers, tone: 'blue', to: '/dashboard/chairman/timetables/section-wise' },
+    { label: 'Active Faculty', value: cards.total_active_faculty ?? 0, icon: Users, tone: 'cyan', to: '/dashboard/chairman/timetables/faculty-wise' },
+    { label: 'Total Subjects', value: cards.total_subjects ?? 0, icon: BookOpen, tone: 'violet', to: '/dashboard/chairman/timetables/subject-wise' },
+    { label: 'Classrooms', value: cards.total_classrooms ?? 0, icon: Building, tone: 'slate', to: '/dashboard/chairman/timetables/classroom-wise' },
+    { label: 'Laboratories', value: cards.total_laboratories ?? 0, icon: Building, tone: 'indigo', to: '/dashboard/chairman/timetables/lab-wise' },
+    { label: 'Active Timetables', value: cards.active_timetables ?? 0, icon: Layers, tone: 'blue', to: '/dashboard/chairman/timetables/academic' },
+    { label: 'Published Timetables', value: cards.published_timetables ?? 0, icon: CheckCircle2, tone: 'emerald', to: '/dashboard/chairman/timetables/publishing' },
+    { label: 'Pending Approvals', value: cards.pending_approvals ?? 0, icon: Calendar, tone: 'amber', to: '/dashboard/chairman/timetables/publishing' },
     { label: 'Sections Scheduled', value: cards.sections_with_timetables ?? 0, icon: BookOpen, tone: 'emerald', to: '/dashboard/chairman/timetables/section-wise' },
-    { label: 'Assigned Faculty', value: cards.assigned_faculty ?? 0, icon: Users, tone: 'cyan', to: '/dashboard/chairman/timetables/faculty-wise' },
-    { label: 'Scheduled Subjects', value: cards.scheduled_subjects ?? 0, icon: BookOpen, tone: 'violet', to: '/dashboard/chairman/timetables/subject-wise' },
+    { label: 'Faculty Allocation', value: `${cards.faculty_allocation_pct ?? 0}%`, icon: Users, tone: 'cyan', to: '/dashboard/chairman/timetables/faculty-wise' },
+    { label: 'Room Allocation', value: `${cards.room_allocation_pct ?? 0}%`, icon: Building, tone: 'blue', to: '/dashboard/chairman/timetables/room-allocation' },
     { label: 'Total Weekly Periods', value: cards.total_weekly_periods ?? 0, icon: Clock, tone: 'slate', to: '/dashboard/chairman/timetables/class-wise' },
     { label: 'Unassigned Periods', value: cards.unassigned_periods ?? 0, icon: AlertTriangle, tone: cards.unassigned_periods > 0 ? 'amber' : 'emerald', to: '/dashboard/chairman/timetables/subject-wise' },
     { label: 'Faculty Conflicts', value: cards.faculty_conflicts ?? 0, icon: AlertTriangle, tone: cards.faculty_conflicts > 0 ? 'rose' : 'emerald', to: '/dashboard/chairman/timetables/conflicts' },
     { label: 'Classroom Conflicts', value: cards.classroom_conflicts ?? 0, icon: AlertTriangle, tone: cards.classroom_conflicts > 0 ? 'rose' : 'emerald', to: '/dashboard/chairman/timetables/conflicts' },
-    { label: 'Pending Approvals', value: cards.pending_approvals ?? 0, icon: Calendar, tone: 'amber', to: '/dashboard/chairman/timetables/publishing' },
-    { label: 'Published Timetables', value: cards.published_timetables ?? 0, icon: CheckCircle2, tone: 'emerald', to: '/dashboard/chairman/timetables/publishing' },
+    { label: 'Workload Alerts', value: cards.workload_alerts ?? 0, icon: AlertTriangle, tone: cards.workload_alerts > 0 ? 'amber' : 'emerald', to: '/dashboard/chairman/timetables/faculty-summary' },
+    { label: 'Upcoming Changes', value: cards.upcoming_changes ?? 0, icon: Calendar, tone: 'amber', to: '/dashboard/chairman/timetables/change-requests' },
   ];
 
   const modeTitles = {
@@ -291,26 +326,32 @@ export default function TimetableDashboardGridPage({ mode = 'overview' }) {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
-                <h2 className="text-sm font-bold text-slate-900 mb-3">Daily Scheduled Periods (Mon–Sat)</h2>
-                <div className="grid grid-cols-6 gap-2 pt-2 items-end h-36">
-                  {DAYS.map((d) => {
-                    const row = (charts.dailyDistribution || []).find((x) => Number(x.day_of_week) === d.id);
-                    const cnt = row?.period_count || 0;
-                    return (
-                      <div key={d.id} className="flex flex-col items-center gap-1 h-full justify-end">
-                        <span className="text-[11px] font-bold text-slate-700">{cnt}</span>
-                        <div className="w-full max-w-[34px] bg-blue-600 rounded-t-lg transition-all" style={{ height: `${Math.min(100, Math.max(8, cnt * 8))}%` }} />
-                        <span className="text-[11px] text-slate-500">{d.short}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <BarChart
+                title="Daily Scheduled Periods (Mon–Sat)"
+                subtitle="Active teaching periods distributed across the week"
+                data={dailyChartData}
+                xAxisKey="label"
+                series={[{ key: 'periods', name: 'Periods', color: '#2563EB' }]}
+                height={240}
+                empty={dailyChartData.every((d) => d.periods === 0)}
+              />
 
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs">
-                <h2 className="text-sm font-bold text-slate-900 mb-3">Subject Period Allocations & Conflicts</h2>
-                <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+              <PieChart
+                title="Open Conflict Severity Breakdown"
+                subtitle="Live backend-validated conflicts across active schedules"
+                data={conflictPieData}
+                labelKey="label"
+                dataKey="value"
+                donut
+                donutLabel="Open Issues"
+                donutValue={conflictPieData.reduce((s, x) => s + x.value, 0)}
+                height={240}
+                empty={!conflictPieData.length}
+              />
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs lg:col-span-2">
+                <h2 className="text-sm font-bold text-slate-900 mb-3">Subject Period Allocations</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 max-h-48 overflow-y-auto pr-1">
                   {(charts.subjectDistribution || []).map((s) => (
                     <div key={s.subject_code} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100">
                       <span className="font-medium text-slate-800">{s.subject_code} — {s.subject_name}</span>

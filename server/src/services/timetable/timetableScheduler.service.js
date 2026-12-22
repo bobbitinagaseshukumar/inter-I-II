@@ -33,7 +33,7 @@ export const TimetableSchedulerService = {
               sub.code AS subject_code, sub.name AS subject_name,
               TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name,
               fp.max_weekly_periods, fp.max_daily_periods,
-              c.room_number
+              c.room_number, c.capacity AS room_capacity
        FROM timetable_schedule_entries tse
        JOIN timetable_configs tc ON tc.id = tse.timetable_config_id
        LEFT JOIN timetable_periods tp ON tp.id = tse.period_id
@@ -218,19 +218,105 @@ export const TimetableSchedulerService = {
       }
     }
 
-    // 4. Faculty unavailability, approved leaves, lab overlaps & room maintenance checks
-    const [unavailRes, activeLeavesRes, maintRoomsRes, maintLabsRes] = await Promise.all([
+    // 4. Faculty unavailability, approved leaves, lab overlaps, room maintenance, capacity, holidays & exam conflicts
+    const [unavailRes, activeLeavesRes, maintRoomsRes, maintLabsRes, settingsRes, secEnrollRes, holidaysRes, examSubjRes] = await Promise.all([
       query("SELECT * FROM faculty_availability WHERE COALESCE(is_active, TRUE) = TRUE AND UPPER(COALESCE(availability_status,'')) = 'UNAVAILABLE'"),
       query("SELECT flr.*, TRIM(CONCAT(fp.first_name,' ',fp.last_name)) AS faculty_name FROM faculty_leave_requests flr JOIN faculty_profiles fp ON fp.id = flr.faculty_id WHERE flr.status = 'APPROVED' AND flr.end_date >= CURRENT_DATE"),
       query("SELECT id, room_number, maintenance_reason FROM classrooms WHERE LOWER(COALESCE(maintenance_status,'')) = 'maintenance'"),
       query("SELECT id, name, maintenance_reason FROM labs WHERE LOWER(COALESCE(maintenance_status,'')) = 'maintenance'"),
+      query('SELECT * FROM timetable_settings WHERE institution_id = 1 LIMIT 1'),
+      query(
+        `SELECT section_id, COUNT(*)::int AS enrolled_count
+         FROM student_enrollments
+         WHERE academic_year_id = $1 AND status = 'enrolled'
+         GROUP BY section_id`,
+        [ayId]
+      ),
+      query(
+        `SELECT id, holiday_name, start_date, end_date, day_category, suspend_normal_timetable
+         FROM college_holidays
+         WHERE COALESCE(is_active, TRUE) = TRUE
+           AND UPPER(COALESCE(status, 'PUBLISHED')) = 'PUBLISHED'
+           AND (COALESCE(suspend_normal_timetable, TRUE) = TRUE OR LOWER(COALESCE(day_category,'')) = 'exam day')
+           AND ($1::date IS NULL OR COALESCE(end_date, start_date) >= $1::date)
+           AND ($2::date IS NULL OR start_date <= $2::date)
+         ORDER BY start_date ASC LIMIT 50`,
+        [cfg.effective_from || null, cfg.effective_to || null]
+      ),
+      query(
+        `SELECT es.id, es.exam_date, es.start_time, es.end_time, es.classroom_id, es.section_id, es.subject_id,
+                EXTRACT(ISODOW FROM es.exam_date)::int AS day_of_week,
+                ex.title AS exam_title, c.room_number, s.code AS section_code
+         FROM examination_subjects es
+         JOIN examinations ex ON ex.id = es.examination_id
+         LEFT JOIN classrooms c ON c.id = es.classroom_id
+         LEFT JOIN sections s ON s.id = es.section_id
+         WHERE LOWER(COALESCE(es.status,'scheduled')) NOT IN ('cancelled','completed')
+           AND ($1::date IS NULL OR es.exam_date >= $1::date)
+           AND ($2::date IS NULL OR es.exam_date <= $2::date)
+         LIMIT 200`,
+        [cfg.effective_from || null, cfg.effective_to || null]
+      ),
     ]);
+    const settings = settingsRes.rows[0] || {};
+    const enforceCapacity = settings.enforce_room_capacity !== false;
+    const blockExamDates = settings.block_exam_dates !== false;
+    const enrolledBySection = new Map(secEnrollRes.rows.map((r) => [Number(r.section_id), Number(r.enrolled_count || 0)]));
     const unavail = unavailRes.rows;
     const maintRoomMap = new Map(maintRoomsRes.rows.map((r) => [r.id, r]));
     const maintLabMap = new Map(maintLabsRes.rows.map((l) => [l.id, l]));
     const byLabSlot = new Map();
 
+    // 4A. Holiday & Exam Day window notices inside this config effective window
+    for (const h of holidaysRes.rows) {
+      conflicts.push({
+        timetableConfigId: cfg.id,
+        conflictType: 'HOLIDAY_CONFLICT',
+        severity: 'WARNING',
+        description: `Academic calendar event "${h.holiday_name}" (${h.day_category || 'Holiday'}, ${String(h.start_date).slice(0, 10)}${h.end_date && h.end_date !== h.start_date ? ` to ${String(h.end_date).slice(0, 10)}` : ''}) suspends normal classes during this timetable period`,
+        suggestedResolution: 'Exclude holiday/exam dates from attendance sessions and notify affected sections.',
+      });
+    }
+
     for (const e of entries) {
+      if (e.classroom_id && e.room_capacity != null) {
+        const enrolled = enrolledBySection.get(Number(e.section_id)) || 0;
+        if (enrolled > Number(e.room_capacity)) {
+          conflicts.push({
+            timetableConfigId: cfg.id,
+            scheduleEntryId: e.id,
+            conflictType: 'ROOM_CAPACITY_EXCEEDED',
+            severity: enforceCapacity ? 'CRITICAL' : 'WARNING',
+            sectionId: e.section_id,
+            classroomId: e.classroom_id,
+            dayOfWeek: e.day_of_week,
+            periodId: e.period_id,
+            description: `Classroom ${e.room_number} capacity (${e.room_capacity}) is below enrolled strength (${enrolled}) for Section ${e.section_code} on Day ${e.day_of_week} Period ${e.period_number}`,
+            suggestedResolution: 'Assign a larger classroom or split the section into batches.',
+          });
+        }
+      }
+      for (const es of examSubjRes.rows) {
+        if (Number(es.day_of_week) !== Number(e.day_of_week)) continue;
+        if (!(e.start_time < es.end_time && e.end_time > es.start_time)) continue;
+        const sameRoom = es.classroom_id && e.classroom_id && Number(es.classroom_id) === Number(e.classroom_id);
+        const sameSec = es.section_id && e.section_id && Number(es.section_id) === Number(e.section_id);
+        if (sameRoom || sameSec) {
+          conflicts.push({
+            timetableConfigId: cfg.id,
+            scheduleEntryId: e.id,
+            conflictType: 'EXAM_SCHEDULE_CONFLICT',
+            severity: blockExamDates ? 'CRITICAL' : 'WARNING',
+            sectionId: e.section_id,
+            classroomId: e.classroom_id,
+            subjectId: e.subject_id,
+            dayOfWeek: e.day_of_week,
+            periodId: e.period_id,
+            description: `Overlaps examination "${es.exam_title}" on ${String(es.exam_date).slice(0, 10)} (${String(es.start_time).slice(0, 5)}–${String(es.end_time).slice(0, 5)})${sameRoom ? ` in Room ${es.room_number || e.room_number}` : ` for Section ${es.section_code || e.section_code}`}`,
+            suggestedResolution: sameRoom ? 'Reassign class to a non-exam room or suspend normal lecture on exam date.' : 'Suspend normal classes for this section during the scheduled examination.',
+          });
+        }
+      }
       if (e.lab_id) {
         const slotKey = `${e.day_of_week}:${e.period_number ?? `${e.start_time}-${e.end_time}`}`;
         const lKey = `${e.lab_id}:${slotKey}`;
@@ -370,7 +456,7 @@ export const TimetableSchedulerService = {
     ).rows[0];
     if (!section) throw ApiError.notFound('Target section not found');
 
-    const [periodsRes, reqsRes, fallbackSubRes, roomsRes, existingYearEntriesRes, availRes] = await Promise.all([
+    const [periodsRes, reqsRes, fallbackSubRes, roomsRes, existingYearEntriesRes, availRes, setRes, enrolledRes] = await Promise.all([
       query(
         'SELECT * FROM timetable_periods WHERE timetable_config_id = $1 AND is_active = TRUE AND COALESCE(is_break, FALSE) = FALSE ORDER BY period_number ASC',
         [cfg.id]
@@ -394,7 +480,7 @@ export const TimetableSchedulerService = {
          WHERE ssa.section_id = $1 AND ssa.academic_year_id = $2 AND ssa.status = 'ACTIVE'`,
         [sectionId, cfg.academic_year_id]
       ),
-      query('SELECT * FROM classrooms WHERE COALESCE(is_active, TRUE) = TRUE ORDER BY id ASC'),
+      query('SELECT * FROM classrooms WHERE COALESCE(is_active, TRUE) = TRUE ORDER BY capacity ASC, id ASC'),
       query(
         `SELECT tse.*, tp.period_number
          FROM timetable_schedule_entries tse
@@ -406,7 +492,13 @@ export const TimetableSchedulerService = {
         [cfg.academic_year_id, cfg.id, sectionId]
       ),
       query("SELECT * FROM faculty_availability WHERE UPPER(COALESCE(availability_status,'')) = 'UNAVAILABLE'"),
+      query('SELECT * FROM timetable_settings WHERE institution_id = 1 LIMIT 1'),
+      query("SELECT COUNT(*)::int AS cnt FROM student_enrollments WHERE section_id = $1 AND academic_year_id = $2 AND status = 'enrolled'", [sectionId, cfg.academic_year_id]),
     ]);
+    const genSettings = setRes.rows[0] || {};
+    const enforceRoomCapacity = genSettings.enforce_room_capacity !== false;
+    const enrolledStudentCount = enrolledRes.rows[0]?.cnt || 0;
+    const capacityWarnings = [];
 
     const periods = periodsRes.rows.filter((p) => !['break', 'lunch', 'assembly'].includes(String(p.period_type || '').toLowerCase()));
     const workingDays = Array.isArray(cfg.working_days) && cfg.working_days.length ? cfg.working_days.map(Number) : [1, 2, 3, 4, 5, 6];
@@ -471,17 +563,32 @@ export const TimetableSchedulerService = {
 
     const pickRoom = (req, day, period) => {
       const pKey = `${day}:${period.period_number}`;
+      const roomMap = new Map(rooms.map((rm) => [Number(rm.id), rm]));
       if (req.classroom_id && !busyRoomSlots.has(`${req.classroom_id}:${pKey}`)) {
-        return req.classroom_id;
+        const pref = roomMap.get(Number(req.classroom_id));
+        if (!enforceRoomCapacity || !enrolledStudentCount || Number(pref?.capacity || 0) >= enrolledStudentCount) {
+          return req.classroom_id;
+        }
       }
       const needsLab = Boolean(req.practical_required || req.is_practical);
-      const candidates = rooms.filter((rm) => {
+      const isFreeCapable = (rm) => {
         if (busyRoomSlots.has(`${rm.id}:${pKey}`)) return false;
-        if (needsLab && !/lab|computer/i.test(String(rm.room_type || ''))) return false;
+        if (String(rm.maintenance_status || '').toLowerCase() === 'maintenance') return false;
+        if (enforceRoomCapacity && enrolledStudentCount > 0 && Number(rm.capacity || 0) < enrolledStudentCount) return false;
         return true;
-      });
+      };
+      const candidates = rooms.filter((rm) => isFreeCapable(rm) && (!needsLab || /lab|computer/i.test(String(rm.room_type || ''))));
       if (candidates.length) return candidates[0].id;
-      // Fallback any free room if lab filter returned empty
+      // Fallback: any free room meeting capacity
+      const anyCapable = rooms.find((rm) => isFreeCapable(rm));
+      if (anyCapable) return anyCapable.id;
+      // Strict capacity mode returns null so unscheduled reports the constraint gap cleanly
+      if (enforceRoomCapacity && enrolledStudentCount > 0) {
+        if (capacityWarnings.length < 10) {
+          capacityWarnings.push(`No free classroom with capacity >= ${enrolledStudentCount} for Day ${day} Period ${period.period_number}`);
+        }
+        return null;
+      }
       const anyRoom = rooms.find((rm) => !busyRoomSlots.has(`${rm.id}:${pKey}`));
       return anyRoom ? anyRoom.id : null;
     };
@@ -634,6 +741,9 @@ export const TimetableSchedulerService = {
       jobId: jobRecord.id,
       scheduledCount: scheduled.length,
       requiredCount: totalRequired,
+      enrolledStudentCount,
+      roomCapacityEnforced: enforceRoomCapacity,
+      capacityWarnings,
       unscheduled,
       validation,
     };

@@ -51,7 +51,8 @@ export const TimetableMasterService = {
     if (hit) return hit;
 
     const [
-      cfgKpiRes, branchRes, secWithTtRes, entryAggRes, facultyConflictsRes, roomConflictsRes,
+      cfgKpiRes, branchRes, totalsRes, secWithTtRes, roomAllocRes, entryAggRes,
+      facultyConflictsRes, roomConflictsRes, workloadAlertsRes, upcomingChangesRes,
       byBranchChartRes, bySectionChartRes, facultyDistRes, dailyDistRes, subjectDistRes, conflictStatsRes
     ] = await Promise.all([
       query(
@@ -68,6 +69,15 @@ export const TimetableMasterService = {
       ),
       query('SELECT COUNT(*)::int AS total_branches FROM branches WHERE is_deleted = FALSE AND is_active = TRUE'),
       query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM sections WHERE COALESCE(is_deleted, FALSE) = FALSE AND UPPER(COALESCE(status,'ACTIVE')) <> 'ARCHIVED' AND ($1::int IS NULL OR branch_id = $1)) AS total_sections,
+           (SELECT COUNT(*)::int FROM faculty_profiles WHERE is_deleted = FALSE AND is_active = TRUE) AS total_active_faculty,
+           (SELECT COUNT(*)::int FROM subjects WHERE is_active = TRUE AND ($1::int IS NULL OR branch_id = $1)) AS total_subjects,
+           (SELECT COUNT(*)::int FROM classrooms WHERE COALESCE(is_active, TRUE) = TRUE) AS total_classrooms,
+           (SELECT COUNT(*)::int FROM labs WHERE is_active = TRUE) AS total_laboratories`,
+        [bId]
+      ),
+      query(
         `SELECT COUNT(DISTINCT tse.section_id)::int AS sections_with_timetables,
                 COUNT(DISTINCT tse.faculty_id)::int AS assigned_faculty,
                 COUNT(DISTINCT tse.subject_id)::int AS scheduled_subjects,
@@ -80,6 +90,17 @@ export const TimetableMasterService = {
            AND ($3::int IS NULL OR tse.section_id = $3)
            AND ($4::uuid IS NULL OR tse.faculty_id = $4)`,
         [ayId, bId, sId, facultyId || null]
+      ),
+      query(
+        `SELECT COUNT(DISTINCT tse.classroom_id) FILTER (WHERE tse.classroom_id IS NOT NULL)::int AS allocated_classrooms,
+                COUNT(DISTINCT tse.lab_id) FILTER (WHERE tse.lab_id IS NOT NULL)::int AS allocated_labs
+         FROM timetable_schedule_entries tse
+         JOIN timetable_configs tc ON tc.id = tse.timetable_config_id
+         WHERE UPPER(COALESCE(tse.status, 'ACTIVE')) IN ('SCHEDULED','ACTIVE','PUBLISHED')
+           AND ($1::int IS NULL OR tc.academic_year_id = $1)
+           AND ($2::int IS NULL OR tse.branch_id = $2)
+           AND ($3::int IS NULL OR tse.section_id = $3)`,
+        [ayId, bId, sId]
       ),
       query(
         `SELECT COALESCE(SUM(GREATEST(0, COALESCE(tsr.weekly_period_count, 0) - COALESCE(cnt.scheduled, 0))), 0)::int AS unassigned_periods
@@ -120,6 +141,25 @@ export const TimetableMasterService = {
            HAVING COUNT(*) > 1
          ) y`,
         [ayId]
+      ),
+      query(
+        `SELECT COUNT(*)::int AS cnt FROM (
+           SELECT fp.id
+           FROM faculty_profiles fp
+           JOIN timetable_schedule_entries tse ON tse.faculty_id = fp.id
+           JOIN timetable_configs tc ON tc.id = tse.timetable_config_id
+           WHERE fp.is_deleted = FALSE AND fp.is_active = TRUE
+             AND UPPER(COALESCE(tse.status,'ACTIVE')) IN ('SCHEDULED','ACTIVE','PUBLISHED')
+             AND ($1::int IS NULL OR tc.academic_year_id = $1)
+           GROUP BY fp.id, fp.max_weekly_periods
+           HAVING COUNT(tse.id) > COALESCE(fp.max_weekly_periods, 24)
+         ) w`,
+        [ayId]
+      ),
+      query(
+        `SELECT
+           ((SELECT COUNT(*)::int FROM timetable_change_requests WHERE UPPER(COALESCE(status,'')) IN ('SUBMITTED','UNDER_REVIEW'))
+            + (SELECT COUNT(*)::int FROM timetable_substitutions WHERE effective_date >= CURRENT_DATE AND LOWER(COALESCE(status,'')) IN ('confirmed','pending','approved'))) AS cnt`
       ),
       query(
         `SELECT b.code AS branch_code, b.name AS branch_name,
@@ -171,17 +211,34 @@ export const TimetableMasterService = {
 
     const cKpi = cfgKpiRes.rows[0] || {};
     const eAgg = secWithTtRes.rows[0] || {};
+    const totals = totalsRes.rows[0] || {};
+    const rAlloc = roomAllocRes.rows[0] || {};
+    const totalActiveFaculty = totals.total_active_faculty || 0;
+    const totalClassrooms = totals.total_classrooms || 0;
+    const totalLabs = totals.total_laboratories || 0;
+    const assignedFaculty = eAgg.assigned_faculty || 0;
+    const allocatedRooms = (rAlloc.allocated_classrooms || 0) + (rAlloc.allocated_labs || 0);
+    const totalRooms = totalClassrooms + totalLabs;
     const out = {
       cards: {
         active_timetables: cKpi.active_timetables || 0,
         total_branches: branchRes.rows[0]?.total_branches || 0,
+        total_sections: totals.total_sections || 0,
+        total_active_faculty: totalActiveFaculty,
+        total_subjects: totals.total_subjects || 0,
+        total_classrooms: totalClassrooms,
+        total_laboratories: totalLabs,
         sections_with_timetables: eAgg.sections_with_timetables || 0,
-        assigned_faculty: eAgg.assigned_faculty || 0,
+        assigned_faculty: assignedFaculty,
         scheduled_subjects: eAgg.scheduled_subjects || 0,
         total_weekly_periods: eAgg.total_weekly_periods || 0,
         unassigned_periods: entryAggRes.rows[0]?.unassigned_periods || 0,
         faculty_conflicts: facultyConflictsRes.rows[0]?.cnt || 0,
         classroom_conflicts: roomConflictsRes.rows[0]?.cnt || 0,
+        faculty_allocation_pct: totalActiveFaculty > 0 ? Math.min(100, Math.round((assignedFaculty / totalActiveFaculty) * 100)) : 0,
+        room_allocation_pct: totalRooms > 0 ? Math.min(100, Math.round((allocatedRooms / totalRooms) * 100)) : 0,
+        workload_alerts: workloadAlertsRes.rows[0]?.cnt || 0,
+        upcoming_changes: upcomingChangesRes.rows[0]?.cnt || 0,
         pending_approvals: cKpi.pending_approvals || 0,
         published_timetables: cKpi.published_timetables || 0,
       },
@@ -846,7 +903,10 @@ export const TimetableMasterService = {
            block_slot_on_approved_leave = COALESCE($8, block_slot_on_approved_leave),
            enforce_double_period_for_lab = COALESCE($9, enforce_double_period_for_lab),
            allow_draft_preview_for_hod = COALESCE($10, allow_draft_preview_for_hod),
-           updated_by = $11, updated_at = CURRENT_TIMESTAMP
+           enforce_room_capacity = COALESCE($11, enforce_room_capacity),
+           block_exam_dates = COALESCE($12, block_exam_dates),
+           auto_homepage_announcement_on_publish = COALESCE($13, auto_homepage_announcement_on_publish),
+           updated_by = $14, updated_at = CURRENT_TIMESTAMP
        WHERE institution_id = 1 RETURNING *`,
       [
         payload.defaultMaxConsecutivePeriods ?? null,
@@ -859,6 +919,9 @@ export const TimetableMasterService = {
         payload.blockSlotOnApprovedLeave ?? null,
         payload.enforceDoublePeriodForLab ?? null,
         payload.allowDraftPreviewForHOD ?? null,
+        payload.enforceRoomCapacity ?? null,
+        payload.blockExamDates ?? null,
+        payload.autoHomepageAnnouncementOnPublish ?? null,
         actor?.id || null,
       ]
     );

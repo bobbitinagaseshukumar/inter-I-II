@@ -151,6 +151,9 @@ export const timetableSettingsSchema = z.object({
   blockSlotOnApprovedLeave: z.boolean().optional(),
   enforceDoublePeriodForLab: z.boolean().optional(),
   allowDraftPreviewForHOD: z.boolean().optional(),
+  enforceRoomCapacity: z.boolean().optional(),
+  blockExamDates: z.boolean().optional(),
+  autoHomepageAnnouncementOnPublish: z.boolean().optional(),
 });
 
 export const workingSettingsSchema = z.object({

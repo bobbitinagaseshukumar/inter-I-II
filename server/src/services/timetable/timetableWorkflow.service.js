@@ -2,6 +2,7 @@ import { query, withTransaction } from '../../database/index.js';
 import { ApiError } from '../../utils/apiError.js';
 import { AuditRepository } from '../../repositories/index.js';
 import { sendTransactionalEmail } from '../email.service.js';
+import { HomepageSourceEventListener } from '../homepageUpdates.service.js';
 import { invalidateTimetableCaches } from './timetableMaster.service.js';
 import { TimetableSchedulerService } from './timetableScheduler.service.js';
 
@@ -85,6 +86,7 @@ export const TimetableWorkflowService = {
   async getStudentOrParentSchedule(actor, { studentId = null, date = null } = {}) {
     const role = String(actor?.role || '').toLowerCase();
     let targetStudent = null;
+    let linkedChildren = [];
 
     if (role === 'student') {
       targetStudent = (
@@ -98,21 +100,28 @@ export const TimetableWorkflowService = {
         )
       ).rows[0];
     } else if (role === 'parent') {
-      const link = await query(
-        `SELECT sp.id, sp.first_name, sp.last_name, sp.admission_number, se.academic_year_id, se.branch_id, se.year_id, se.section_id
+      const linksRes = await query(
+        `SELECT DISTINCT ON (sp.id)
+                sp.id, sp.first_name, sp.last_name, sp.admission_number,
+                se.academic_year_id, se.branch_id, se.year_id, se.section_id,
+                psl.is_primary_contact
          FROM parent_student_links psl
          JOIN parent_profiles pp ON pp.id = psl.parent_id
-         JOIN student_profiles sp ON sp.id = psl.student_id
+         JOIN student_profiles sp ON sp.id = psl.student_id AND sp.is_deleted = FALSE
          JOIN student_enrollments se ON se.student_id = sp.id AND se.status = 'enrolled'
          WHERE pp.user_id = $1
-           AND ($2::uuid IS NULL OR sp.id = $2)
-         ORDER BY psl.is_primary_contact DESC, se.id DESC LIMIT 1`,
-        [actor.id, studentId || null]
+         ORDER BY sp.id, se.id DESC`,
+        [actor.id]
       );
-      if (studentId && !link.rows.length) {
-        throw ApiError.forbidden('Parents may only view published timetables for linked children', 'PARENT_OWN_WARD_ONLY');
+      linkedChildren = linksRes.rows.sort((a, b) => Number(Boolean(b.is_primary_contact)) - Number(Boolean(a.is_primary_contact)));
+      if (studentId) {
+        targetStudent = linkedChildren.find((c) => String(c.id) === String(studentId)) || null;
+        if (!targetStudent) {
+          throw ApiError.forbidden('Parents may only view published timetables for linked children', 'PARENT_OWN_WARD_ONLY');
+        }
+      } else {
+        targetStudent = linkedChildren[0] || null;
       }
-      targetStudent = link.rows[0];
     } else if (['chairman', 'super_admin', 'principal', 'faculty'].includes(role) && studentId) {
       targetStudent = (
         await query(
@@ -126,7 +135,7 @@ export const TimetableWorkflowService = {
     }
 
     if (!targetStudent) {
-      return { student: null, entries: [], periods: [], holidays: [] };
+      return { student: null, children: linkedChildren, entries: [], periods: [], holidays: [] };
     }
 
     const [entries, periodsRes, holidaysRes] = await Promise.all([
@@ -146,7 +155,7 @@ export const TimetableWorkflowService = {
       ),
     ]);
 
-    return { student: targetStudent, entries, periods: periodsRes.rows, holidays: holidaysRes.rows };
+    return { student: targetStudent, children: linkedChildren, entries, periods: periodsRes.rows, holidays: holidaysRes.rows };
   },
 
   async getFacultyPortalSchedule(actor, { facultyId = null, date = null } = {}) {
@@ -223,7 +232,13 @@ export const TimetableWorkflowService = {
         );
       }
 
-      // Classroom & Lab existence + maintenance guards
+      // Classroom & Lab existence, maintenance & capacity guards
+      const enrolledCountRes = await client.query(
+        "SELECT COUNT(*)::int AS cnt FROM student_enrollments WHERE section_id = $1 AND academic_year_id = $2 AND status = 'enrolled'",
+        [payload.sectionId, cfg.academic_year_id]
+      );
+      const enrolledCount = enrolledCountRes.rows[0]?.cnt || 0;
+
       let classroomRow = null;
       if (payload.classroomId) {
         classroomRow = (await client.query('SELECT * FROM classrooms WHERE id = $1', [payload.classroomId])).rows[0];
@@ -234,6 +249,12 @@ export const TimetableWorkflowService = {
           throw ApiError.conflict(
             `Classroom ${classroomRow.room_number} is currently under maintenance${classroomRow.maintenance_reason ? ` (${classroomRow.maintenance_reason})` : ''}`,
             'ROOM_UNDER_MAINTENANCE'
+          );
+        }
+        if (settings.enforce_room_capacity !== false && enrolledCount > 0 && Number(classroomRow.capacity || 0) < enrolledCount) {
+          throw ApiError.conflict(
+            `Classroom ${classroomRow.room_number} capacity (${classroomRow.capacity}) is below section enrolled student count (${enrolledCount})`,
+            'ROOM_CAPACITY_EXCEEDED'
           );
         }
       }
@@ -359,6 +380,34 @@ export const TimetableWorkflowService = {
             throw ApiError.conflict(
               `Classroom ${classroomRow.room_number} is blocked (${roomBlock.rows[0].availability_status})${roomBlock.rows[0].reason ? `: ${roomBlock.rows[0].reason}` : ''}`,
               'ROOM_BLOCKED'
+            );
+          }
+        }
+
+        // Cross-module Examination Schedule overlap protection (room & section)
+        if (settings.block_exam_dates !== false) {
+          const examOverlap = await client.query(
+            `SELECT ex.title AS exam_title, es.exam_date, es.start_time, es.end_time, es.classroom_id, es.section_id
+             FROM examination_subjects es
+             JOIN examinations ex ON ex.id = es.examination_id
+             WHERE LOWER(COALESCE(es.status,'scheduled')) NOT IN ('cancelled','completed')
+               AND ($1::date IS NULL OR es.exam_date >= $1::date)
+               AND ($2::date IS NULL OR es.exam_date <= $2::date)
+               AND EXTRACT(ISODOW FROM es.exam_date)::int = $3
+               AND es.start_time < $5::time AND es.end_time > $4::time
+               AND (
+                 ($6::int IS NOT NULL AND es.classroom_id = $6::int)
+                 OR ($7::int IS NOT NULL AND es.section_id = $7::int)
+               )
+             LIMIT 1`,
+            [cfg.effective_from || null, cfg.effective_to || null, payload.dayOfWeek, p.start_time, p.end_time, payload.classroomId || null, payload.sectionId || null]
+          );
+          if (examOverlap.rows.length) {
+            const eo = examOverlap.rows[0];
+            const isRoomHit = payload.classroomId && Number(eo.classroom_id) === Number(payload.classroomId);
+            throw ApiError.conflict(
+              `Conflicts with examination "${eo.exam_title}" on ${String(eo.exam_date).slice(0, 10)} (${String(eo.start_time).slice(0, 5)}–${String(eo.end_time).slice(0, 5)})${isRoomHit ? ` — Room ${classroomRow?.room_number} reserved` : ` — Section ${sec.rows[0].code} has an exam`}`,
+              'EXAM_SCHEDULE_CONFLICT'
             );
           }
         }
@@ -922,53 +971,77 @@ export const TimetableWorkflowService = {
         [configId, nextVersionNum, action, actor?.id || null, actor?.role || 'principal', remarks || action]
       );
 
-      // Queue in-app notifications on publish
+      // Queue in-app notifications on publish (honoring institutional timetable_settings)
       let recipientUsers = [];
+      let ttSettings = {};
       if (action === 'PUBLISH') {
-        const facUsers = await client.query(
-          `SELECT DISTINCT fp.user_id, fp.official_email
-           FROM timetable_schedule_entries tse
-           JOIN faculty_profiles fp ON fp.id = tse.faculty_id
-           WHERE tse.timetable_config_id = $1 AND fp.user_id IS NOT NULL`,
-          [configId]
-        );
-        const stuUsers = await client.query(
-          `SELECT DISTINCT sp.user_id, sp.college_email
-           FROM timetable_schedule_entries tse
-           JOIN student_enrollments se ON se.section_id = tse.section_id AND se.academic_year_id = $2 AND se.status = 'enrolled'
-           JOIN student_profiles sp ON sp.id = se.student_id
-           WHERE tse.timetable_config_id = $1 AND sp.user_id IS NOT NULL`,
-          [configId, cfg.academic_year_id]
-        );
-        for (const u of facUsers.rows) {
-          await client.query(
-            `INSERT INTO notifications (user_id, title, message, notification_type, action_url)
-             VALUES ($1, $2, $3, 'TIMETABLE_PUBLISHED', '/dashboard/faculty/timetable')`,
-            [u.user_id, `Timetable Published (v${nextVersionNum})`, `${cfg.name} has been published and is now active on your portal.`]
+        ttSettings = (await client.query('SELECT * FROM timetable_settings WHERE institution_id = 1 LIMIT 1')).rows[0] || {};
+        if (ttSettings.notify_on_publish !== false) {
+          const facUsers = await client.query(
+            `SELECT DISTINCT fp.user_id, fp.official_email
+             FROM timetable_schedule_entries tse
+             JOIN faculty_profiles fp ON fp.id = tse.faculty_id
+             WHERE tse.timetable_config_id = $1 AND fp.user_id IS NOT NULL`,
+            [configId]
           );
-          if (u.official_email) recipientUsers.push({ email: u.official_email, role: 'faculty' });
-        }
-        for (const s of stuUsers.rows) {
-          await client.query(
-            `INSERT INTO notifications (user_id, title, message, notification_type, action_url)
-             VALUES ($1, $2, $3, 'TIMETABLE_PUBLISHED', '/dashboard/student/timetable')`,
-            [s.user_id, `Class Timetable Published (v${nextVersionNum})`, `Your updated class timetable "${cfg.name}" has been published.`]
+          const stuUsers = await client.query(
+            `SELECT DISTINCT sp.user_id, sp.college_email
+             FROM timetable_schedule_entries tse
+             JOIN student_enrollments se ON se.section_id = tse.section_id AND se.academic_year_id = $2 AND se.status = 'enrolled'
+             JOIN student_profiles sp ON sp.id = se.student_id
+             WHERE tse.timetable_config_id = $1 AND sp.user_id IS NOT NULL`,
+            [configId, cfg.academic_year_id]
           );
-          if (s.college_email) recipientUsers.push({ email: s.college_email, role: 'student' });
+          for (const u of facUsers.rows) {
+            await client.query(
+              `INSERT INTO notifications (user_id, title, message, notification_type, action_url)
+               VALUES ($1, $2, $3, 'TIMETABLE_PUBLISHED', '/dashboard/faculty/timetable')`,
+              [u.user_id, `Timetable Published (v${nextVersionNum})`, `${cfg.name} has been published and is now active on your portal.`]
+            );
+            if (u.official_email) recipientUsers.push({ email: u.official_email, role: 'faculty' });
+          }
+          for (const s of stuUsers.rows) {
+            await client.query(
+              `INSERT INTO notifications (user_id, title, message, notification_type, action_url)
+               VALUES ($1, $2, $3, 'TIMETABLE_PUBLISHED', '/dashboard/student/timetable')`,
+              [s.user_id, `Class Timetable Published (v${nextVersionNum})`, `Your updated class timetable "${cfg.name}" has been published.`]
+            );
+            if (s.college_email) recipientUsers.push({ email: s.college_email, role: 'student' });
+          }
         }
       }
 
       invalidateTimetableCaches();
-      return { approvalStatus: nextApprovalStatus, versionNumber: nextVersionNum, config: cfg, recipientUsers };
+      return { approvalStatus: nextApprovalStatus, versionNumber: nextVersionNum, config: cfg, recipientUsers, ttSettings };
     });
 
-    // Dispatch async email notification post-commit safely
-    if (action === 'PUBLISH' && out.recipientUsers.length) {
-      for (const r of out.recipientUsers.slice(0, 20)) {
-        await sendTransactionalEmail({
-          to: r.email,
-          subject: `Timetable Published: ${out.config.name} (v${out.versionNumber})`,
-          textContent: `The institutional timetable "${out.config.name}" (Version ${out.versionNumber}) has been approved and published. Please view your schedule in the ERP portal.`,
+    // Dispatch async email notification & optional homepage announcement post-commit safely
+    if (action === 'PUBLISH') {
+      if (out.recipientUsers.length) {
+        for (const r of out.recipientUsers.slice(0, 20)) {
+          await sendTransactionalEmail({
+            to: r.email,
+            subject: `Timetable Published: ${out.config.name} (v${out.versionNumber})`,
+            textContent: `The institutional timetable "${out.config.name}" (Version ${out.versionNumber}) has been approved and published. Please view your schedule in the ERP portal.`,
+          }).catch(() => {});
+        }
+      }
+      if (out.ttSettings?.auto_homepage_announcement_on_publish) {
+        await HomepageSourceEventListener.upsertSourceUpdate({
+          sourceModule: 'timetable',
+          sourceEntityType: 'timetable_publication',
+          sourceEntityId: String(out.config.id),
+          title: `${out.config.name} Published (v${out.versionNumber})`,
+          shortDescription: `The official academic timetable "${out.config.name}" (Version ${out.versionNumber}) has been approved and published. Students and faculty may log in to view their updated schedule.`,
+          category: 'Academic Calendar',
+          priority: 'Important',
+          destinationType: 'login',
+          destination: '/login?role=student&redirect=/dashboard/student/timetable',
+          actionButtonText: 'View Timetable',
+          audienceType: 'public',
+          publicationStatus: 'published',
+          publishedAt: new Date(),
+          actor,
         }).catch(() => {});
       }
     }

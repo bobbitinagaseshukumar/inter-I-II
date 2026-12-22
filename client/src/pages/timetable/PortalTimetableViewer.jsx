@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Calendar, Printer, Clock, AlertCircle } from 'lucide-react';
+import { Calendar, Printer, Clock, Users, BookOpen } from 'lucide-react';
 import apiClient from '../../api/client';
 import { PageTransition } from '../../components/common/PageTransition';
 
@@ -8,19 +8,51 @@ const DAYS = [
   { id: 4, label: 'Thursday' }, { id: 5, label: 'Friday' }, { id: 6, label: 'Saturday' },
 ];
 
+const getTodayIsoDay = () => {
+  const d = new Date().getDay();
+  return d === 0 ? 7 : d;
+};
+
 export default function PortalTimetableViewer({ roleMode = 'student' }) {
-  const [data, setData] = useState({ entries: [], periods: [], holidays: [], substitutions: [] });
+  const [data, setData] = useState({ entries: [], periods: [], holidays: [], substitutions: [], children: [], faculty: null, student: null });
   const [loading, setLoading] = useState(true);
-  const [activeDay, setActiveDay] = useState(1);
+  const todayIsoDay = getTodayIsoDay();
+  const [activeDay, setActiveDay] = useState(todayIsoDay <= 6 ? todayIsoDay : 1);
+  const [selectedStudentId, setSelectedStudentId] = useState('');
 
   useEffect(() => {
     setLoading(true);
+    const params = { portal: roleMode };
+    if (roleMode === 'parent' && selectedStudentId) params.studentId = selectedStudentId;
     apiClient
-      .get('/timetables/v2/portal/my-timetable', { params: { portal: roleMode } })
-      .then((res) => setData(res.data?.data || res.data || { entries: [], periods: [], holidays: [] }))
-      .catch(() => setData({ entries: [], periods: [], holidays: [] }))
+      .get('/timetables/v2/portal/my-timetable', { params })
+      .then((res) => {
+        const d = res.data?.data || res.data || { entries: [], periods: [], holidays: [], children: [] };
+        setData(d);
+        if (roleMode === 'parent' && !selectedStudentId && d.student?.id) {
+          setSelectedStudentId(String(d.student.id));
+        }
+      })
+      .catch(() => setData({ entries: [], periods: [], holidays: [], children: [] }))
       .finally(() => setLoading(false));
-  }, [roleMode]);
+  }, [roleMode, selectedStudentId]);
+
+  const todaysClasses = useMemo(
+    () =>
+      (data.entries || [])
+        .filter((e) => Number(e.day_of_week) === todayIsoDay)
+        .sort((a, b) => Number(a.period_number || 0) - Number(b.period_number || 0)),
+    [data.entries, todayIsoDay]
+  );
+
+  const facultySummary = useMemo(() => {
+    if (roleMode !== 'faculty') return null;
+    const weeklyCount = (data.entries || []).length;
+    const maxWeekly = Number(data.faculty?.max_weekly_periods || 24);
+    const sections = new Set((data.entries || []).map((e) => e.section_code).filter(Boolean)).size;
+    const subjects = new Set((data.entries || []).map((e) => e.subject_name || e.subject_code).filter(Boolean)).size;
+    return { weeklyCount, maxWeekly, freeSlots: Math.max(0, maxWeekly - weeklyCount), sections, subjects };
+  }, [roleMode, data.entries, data.faculty]);
 
   const uniquePeriods = useMemo(() => {
     const map = new Map();
@@ -40,11 +72,88 @@ export default function PortalTimetableViewer({ roleMode = 'student' }) {
               {roleMode === 'faculty' ? 'Faculty Teaching Timetable' : roleMode === 'parent' ? "Linked Child's Published Timetable" : 'Class Published Timetable'}
             </span>
             <h1 className="text-xl font-bold text-slate-900 mt-0.5">Weekly Schedule & Holiday Notices</h1>
+            {data.student && (
+              <p className="text-xs text-slate-500 mt-0.5">
+                {data.student.first_name} {data.student.last_name} ({data.student.admission_number || 'Enrolled'})
+              </p>
+            )}
           </div>
-          <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl hover:bg-slate-50">
-            <Printer className="w-3.5 h-3.5" /> Print Schedule
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {roleMode === 'parent' && (data.children || []).length > 1 && (
+              <select
+                value={selectedStudentId}
+                onChange={(e) => setSelectedStudentId(e.target.value)}
+                className="px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl bg-white"
+              >
+                {data.children.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.first_name} {c.last_name} ({c.admission_number || 'Ward'})
+                  </option>
+                ))}
+              </select>
+            )}
+            <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl hover:bg-slate-50">
+              <Printer className="w-3.5 h-3.5" /> Print Schedule
+            </button>
+          </div>
         </div>
+
+        {/* Today's Classes Highlight Strip */}
+        {!loading && (
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-blue-600" /> Today&apos;s Classes ({DAYS.find((d) => d.id === todayIsoDay)?.label || 'Sunday'})
+              </h2>
+              <span className="text-[11px] font-semibold text-slate-500">{todaysClasses.length} session(s)</span>
+            </div>
+            {todaysClasses.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {todaysClasses.map((ce) => (
+                  <div key={ce.id} className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs">
+                    <div className="flex justify-between font-bold text-blue-900">
+                      <span>{ce.period_name || `P${ce.period_number}`}</span>
+                      <span className="font-medium text-blue-700">{String(ce.start_time || '').slice(0, 5)}–{String(ce.end_time || '').slice(0, 5)}</span>
+                    </div>
+                    <div className="font-bold text-slate-900 mt-1">{ce.subject_name || ce.subject_code}</div>
+                    <div className="text-[11px] text-slate-600 mt-0.5">
+                      {roleMode === 'faculty' ? `Sec ${ce.section_code}` : ce.faculty_name} • Room {ce.room_number || 'TBA'}
+                    </div>
+                    {ce.active_substitution_id && (
+                      <div className="mt-1 text-[10px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded inline-block">
+                        Sub: {ce.substitute_faculty_name}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">No regular classes scheduled for today.</p>
+            )}
+          </div>
+        )}
+
+        {/* Faculty Workload Summary */}
+        {!loading && facultySummary && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-blue-600" /> Weekly Load</div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{facultySummary.weeklyCount} / {facultySummary.maxWeekly}</div>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-semibold text-slate-500">Free Capacity</div>
+              <div className="text-xl font-bold text-emerald-700 mt-1">{facultySummary.freeSlots} periods</div>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1"><Users className="w-3.5 h-3.5 text-indigo-600" /> Assigned Sections</div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{facultySummary.sections}</div>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+              <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1"><BookOpen className="w-3.5 h-3.5 text-violet-600" /> Assigned Subjects</div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{facultySummary.subjects}</div>
+            </div>
+          </div>
+        )}
 
         {(data.holidays || []).length > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 flex items-start gap-2.5">
