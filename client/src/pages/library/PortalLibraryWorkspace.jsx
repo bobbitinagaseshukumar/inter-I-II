@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { BookOpen, RefreshCw, Bookmark, DollarSign, Globe } from 'lucide-react';
+import { BookOpen, RefreshCw, Bookmark, DollarSign, Globe, ExternalLink, Printer } from 'lucide-react';
 import apiClient from '../../api/client';
 import { PageTransition } from '../../components/common/PageTransition';
 import { useToast } from '../../hooks';
@@ -60,6 +60,20 @@ export default function PortalLibraryWorkspace({ role = 'student' }) {
       loadAll();
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not reconcile fine');
+    }
+  };
+
+  const handleOpenDigital = async (resource) => {
+    try {
+      await apiClient.post(`/library/v2/digital-resources/${resource.id}/access`).catch(() => {});
+      const url = String(resource.file_url || '').trim();
+      if (/^(https?:\/\/|\/(?!\/))/i.test(url)) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        toast?.info('Access logged. No external file URL attached to this resource.');
+      }
+    } catch {
+      toast?.error('Could not open digital resource');
     }
   };
 
@@ -152,11 +166,16 @@ export default function PortalLibraryWorkspace({ role = 'student' }) {
   return (
     <PageTransition>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">My College Library Portal</h1>
-          <p className="text-sm text-slate-600">
-            Card: <span className="font-semibold">{data?.membership?.member_number || 'Pending Activation'}</span> · Issued books, self-renewals, reservations, fines & e-library.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">My College Library Portal</h1>
+            <p className="text-sm text-slate-600">
+              Card: <span className="font-semibold">{data?.membership?.member_number || 'Pending Activation'}</span> · Issued books, self-renewals, reservations, fines &amp; e-library.
+            </p>
+          </div>
+          <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <Printer className="w-3.5 h-3.5" /> Print Summary
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -221,9 +240,14 @@ export default function PortalLibraryWorkspace({ role = 'student' }) {
               <h3 className="text-sm font-semibold text-slate-800 mb-2">Digital Learning Resources ({digital.length})</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 {digital.map((d) => (
-                  <div key={d.id} className="p-2.5 rounded border border-slate-200 text-xs">
-                    <div className="font-semibold text-slate-900">{d.title}</div>
-                    <div className="text-slate-500">{d.category} · {d.access_type}</div>
+                  <div key={d.id} className="p-2.5 rounded border border-slate-200 text-xs flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-slate-900">{d.title}</div>
+                      <div className="text-slate-500">{d.category} · {d.access_type}</div>
+                    </div>
+                    <button type="button" onClick={() => handleOpenDigital(d)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white font-medium hover:bg-emerald-700">
+                      Open <ExternalLink className="w-3 h-3" />
+                    </button>
                   </div>
                 ))}
               </div>

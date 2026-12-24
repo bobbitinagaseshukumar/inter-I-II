@@ -1,8 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Bookmark, Clock, DollarSign, ShieldCheck } from 'lucide-react';
+import { Bookmark, Clock, DollarSign, ShieldCheck, Download } from 'lucide-react';
 import apiClient from '../../../api/client';
 import { PageTransition } from '../../../components/common/PageTransition';
 import { useToast } from '../../../hooks';
+
+const sanitizeCsvCell = (val) => {
+  const s = String(val ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
 
 export default function LibReservationsOverdueFinesPage({ mode = 'fines' }) {
   const toast = useToast();
@@ -100,18 +105,39 @@ export default function LibReservationsOverdueFinesPage({ mode = 'fines' }) {
     }
   };
 
+  const exportFinesCsv = () => {
+    if (!fines.length) return toast?.error('No fines to export');
+    const rows = [
+      ['Ref', 'Member', 'Member #', 'Reason', 'Total', 'Paid', 'Waived', 'Balance', 'Status'],
+      ...fines.map((f) => [
+        f.fine_reference, f.member_name, f.member_number, f.fine_reason,
+        f.calculated_amount, f.paid_amount, f.waived_amount, f.balance_amount, f.status,
+      ]),
+    ];
+    const csv = rows.map((r) => r.map(sanitizeCsvCell).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = `library_fines_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+
   return (
     <PageTransition>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {mode === 'reservations' || mode === 'queue' ? 'Book Reservations & Fair Waitlist Queue'
-              : mode === 'overdue' ? 'Overdue Loans & Auto-Fine Tracking'
-                : mode === 'waivers' ? 'Fine Waiver Requests & Approvals'
-                  : mode === 'fine-collection' ? 'Fine Payment Collection & Receipts'
-                    : 'Library Fines Ledger'}
-          </h1>
-          <p className="text-sm text-slate-600">FIFO waitlist reservations, overdue scanning, fine payments & Chairman/Principal waiver authorizations.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              {mode === 'reservations' || mode === 'queue' ? 'Book Reservations & Fair Waitlist Queue'
+                : mode === 'overdue' ? 'Overdue Loans & Auto-Fine Tracking'
+                  : mode === 'waivers' ? 'Fine Waiver Requests & Approvals'
+                    : mode === 'fine-collection' ? 'Fine Payment Collection & Receipts'
+                      : 'Library Fines Ledger'}
+            </h1>
+            <p className="text-sm text-slate-600">FIFO waitlist reservations, overdue scanning, fine payments &amp; Chairman/Principal waiver authorizations.</p>
+          </div>
+          <button type="button" onClick={exportFinesCsv} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50">
+            <Download className="w-3.5 h-3.5" /> Export Fines CSV
+          </button>
         </div>
 
         {(mode === 'reservations' || mode === 'queue') && (

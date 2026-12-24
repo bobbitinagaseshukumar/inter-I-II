@@ -14,7 +14,7 @@ export class LibraryV2Controller {
 
   static async getOverview(req, res, next) {
     try {
-      const data = await LibraryCatalogOpsService.getDashboardOverview();
+      const data = await LibraryCatalogOpsService.getDashboardOverview(req.query);
       return res.status(200).json(new ApiResponse(200, data, 'Library executive overview loaded cleanly.'));
     } catch (err) {
       next(err);

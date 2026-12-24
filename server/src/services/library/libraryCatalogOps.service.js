@@ -89,7 +89,12 @@ export const LibraryCatalogOpsService = {
     };
   },
 
-  async getDashboardOverview() {
+  async getDashboardOverview(filters = {}) {
+    const ayId = filters.academicYearId ? Number(filters.academicYearId) : null;
+    const branchId = filters.branchId ? Number(filters.branchId) : null;
+    const categoryId = filters.categoryId || null;
+    const loanStatus = filters.status || null;
+
     const [
       summaryRes,
       catDistRes,
@@ -101,18 +106,21 @@ export const LibraryCatalogOpsService = {
     ] = await Promise.all([
       query(`
         SELECT
-          (SELECT COUNT(*)::int FROM library_books WHERE is_archived = FALSE) AS total_titles,
-          (SELECT COUNT(*)::int FROM library_book_copies WHERE is_deleted = FALSE AND status NOT IN ('withdrawn', 'archived')) AS total_copies,
-          (SELECT COUNT(*)::int FROM library_book_copies WHERE is_deleted = FALSE AND status = 'available') AS available_copies,
-          (SELECT COUNT(*)::int FROM library_book_copies WHERE is_deleted = FALSE AND status = 'issued') AS issued_copies,
-          (SELECT COUNT(*)::int FROM library_book_copies WHERE is_deleted = FALSE AND status = 'reserved') AS reserved_copies,
-          (SELECT COUNT(*)::int FROM library_book_copies WHERE is_deleted = FALSE AND status = 'lost') AS lost_copies,
-          (SELECT COUNT(*)::int FROM library_book_copies WHERE is_deleted = FALSE AND status IN ('damaged', 'under_maintenance')) AS damaged_copies,
-          (SELECT COUNT(*)::int FROM library_memberships WHERE status = 'active') AS active_members,
-          (SELECT COUNT(*)::int FROM library_memberships WHERE status = 'active' AND member_category = 'student') AS student_members,
-          (SELECT COUNT(*)::int FROM library_memberships WHERE status = 'active' AND member_category = 'faculty') AS faculty_members,
-          (SELECT COUNT(*)::int FROM library_loans WHERE status IN ('active', 'overdue')) AS active_loans,
-          (SELECT COUNT(*)::int FROM library_loans WHERE status = 'overdue' OR (status = 'active' AND due_date < CURRENT_TIMESTAMP)) AS overdue_loans,
+          (SELECT COUNT(*)::int FROM library_books b WHERE b.is_archived = FALSE AND ($1::int IS NULL OR b.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2)) AS total_titles,
+          (SELECT COUNT(*)::int FROM library_book_copies cp JOIN library_books b ON b.id = cp.book_id WHERE cp.is_deleted = FALSE AND cp.status NOT IN ('withdrawn', 'archived') AND ($1::int IS NULL OR b.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2)) AS total_copies,
+          (SELECT COUNT(*)::int FROM library_book_copies cp JOIN library_books b ON b.id = cp.book_id WHERE cp.is_deleted = FALSE AND cp.status = 'available' AND ($1::int IS NULL OR b.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2)) AS available_copies,
+          (SELECT COUNT(*)::int FROM library_book_copies cp JOIN library_books b ON b.id = cp.book_id WHERE cp.is_deleted = FALSE AND cp.status = 'issued' AND ($1::int IS NULL OR b.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2)) AS issued_copies,
+          (SELECT COUNT(*)::int FROM library_book_copies cp JOIN library_books b ON b.id = cp.book_id WHERE cp.is_deleted = FALSE AND cp.status = 'reserved' AND ($1::int IS NULL OR b.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2)) AS reserved_copies,
+          (SELECT COUNT(*)::int FROM library_book_copies cp JOIN library_books b ON b.id = cp.book_id WHERE cp.is_deleted = FALSE AND cp.status = 'lost' AND ($1::int IS NULL OR b.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2)) AS lost_copies,
+          (SELECT COUNT(*)::int FROM library_book_copies cp JOIN library_books b ON b.id = cp.book_id WHERE cp.is_deleted = FALSE AND cp.status IN ('damaged', 'under_maintenance') AND ($1::int IS NULL OR b.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2)) AS damaged_copies,
+          (SELECT COUNT(*)::int FROM library_memberships WHERE status = 'active' AND ($1::int IS NULL OR branch_id = $1)) AS active_members,
+          (SELECT COUNT(*)::int FROM library_memberships WHERE status = 'active' AND member_category = 'student' AND ($1::int IS NULL OR branch_id = $1)) AS student_members,
+          (SELECT COUNT(*)::int FROM library_memberships WHERE status = 'active' AND member_category = 'faculty' AND ($1::int IS NULL OR branch_id = $1)) AS faculty_members,
+          (SELECT COUNT(*)::int FROM library_loans l JOIN library_books b ON b.id = l.book_id WHERE l.status IN ('active', 'overdue') AND ($1::int IS NULL OR l.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2) AND ($3::int IS NULL OR l.academic_year_id = $3)) AS active_loans,
+          (SELECT COUNT(*)::int FROM library_loans l JOIN library_books b ON b.id = l.book_id WHERE l.status = 'returned' AND ($1::int IS NULL OR l.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2) AND ($3::int IS NULL OR l.academic_year_id = $3)) AS returned_loans,
+          (SELECT COUNT(*)::int FROM library_loans l JOIN library_books b ON b.id = l.book_id WHERE (l.status = 'overdue' OR (l.status = 'active' AND l.due_date < CURRENT_TIMESTAMP)) AND ($1::int IS NULL OR l.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2) AND ($3::int IS NULL OR l.academic_year_id = $3)) AS overdue_loans,
+          (SELECT COUNT(*)::int FROM library_loans l JOIN library_books b ON b.id = l.book_id WHERE l.issued_at >= DATE_TRUNC('month', CURRENT_DATE) AND ($1::int IS NULL OR l.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2) AND ($3::int IS NULL OR l.academic_year_id = $3)) AS monthly_issues,
+          (SELECT COUNT(*)::int FROM library_loans l JOIN library_books b ON b.id = l.book_id WHERE l.returned_at >= DATE_TRUNC('month', CURRENT_DATE) AND ($1::int IS NULL OR l.branch_id = $1) AND ($2::uuid IS NULL OR b.category_id = $2) AND ($3::int IS NULL OR l.academic_year_id = $3)) AS monthly_returns,
           (SELECT COUNT(*)::int FROM library_reservations WHERE status IN ('requested', 'queued', 'available_for_collection')) AS active_reservations,
           (SELECT COALESCE(SUM(balance_amount), 0)::numeric(12,2) FROM library_fines WHERE status IN ('unpaid', 'partially_paid')) AS pending_fines_amount,
           (SELECT COALESCE(SUM(paid_amount), 0)::numeric(12,2) FROM library_fines) AS collected_fines_amount,
@@ -120,7 +128,7 @@ export const LibraryCatalogOpsService = {
           (SELECT COUNT(*)::int FROM library_visits WHERE visit_date = CURRENT_DATE) AS visits_today,
           (SELECT COUNT(*)::int FROM library_visits WHERE status = 'checked_in') AS current_reading_room_occupancy,
           (SELECT COUNT(*)::int FROM library_reading_room_seats WHERE is_active = TRUE) AS total_reading_room_seats
-      `),
+      `, [branchId, categoryId, ayId]),
       query(`
         SELECT COALESCE(c.name, b.category_name, 'Uncategorized') AS category_name,
                COUNT(DISTINCT b.id)::int AS titles_count,
@@ -129,19 +137,23 @@ export const LibraryCatalogOpsService = {
         LEFT JOIN library_categories c ON c.id = b.category_id
         LEFT JOIN library_book_copies cp ON cp.book_id = b.id
         WHERE b.is_archived = FALSE
+          AND ($1::int IS NULL OR b.branch_id = $1)
+          AND ($2::uuid IS NULL OR b.category_id = $2)
         GROUP BY COALESCE(c.name, b.category_name, 'Uncategorized')
         ORDER BY copies_count DESC
         LIMIT 8
-      `),
+      `, [branchId, categoryId]),
       query(`
         SELECT b.id, b.title, b.primary_author, b.subject, COUNT(l.id)::int AS issue_count
         FROM library_books b
         LEFT JOIN library_loans l ON l.book_id = b.id
         WHERE b.is_archived = FALSE
+          AND ($1::int IS NULL OR b.branch_id = $1)
+          AND ($2::uuid IS NULL OR b.category_id = $2)
         GROUP BY b.id
         ORDER BY issue_count DESC, b.created_at DESC
         LIMIT 8
-      `),
+      `, [branchId, categoryId]),
       query(`
         SELECT l.id, l.loan_number, l.due_date, l.status,
                b.title AS book_title, cp.accession_number, cp.barcode,
@@ -155,10 +167,13 @@ export const LibraryCatalogOpsService = {
         JOIN users u ON u.id = l.user_id
         LEFT JOIN student_profiles sp ON sp.id = m.student_profile_id
         LEFT JOIN faculty_profiles fp ON fp.id = m.faculty_profile_id
-        WHERE l.status = 'overdue' OR (l.status = 'active' AND l.due_date < CURRENT_TIMESTAMP)
+        WHERE (l.status = 'overdue' OR (l.status = 'active' AND l.due_date < CURRENT_TIMESTAMP))
+          AND ($1::int IS NULL OR l.branch_id = $1)
+          AND ($2::uuid IS NULL OR b.category_id = $2)
+          AND ($3::int IS NULL OR l.academic_year_id = $3)
         ORDER BY l.due_date ASC
         LIMIT 12
-      `),
+      `, [branchId, categoryId, ayId]),
       query(`
         SELECT l.*, b.title AS book_title, cp.accession_number, cp.barcode,
                m.member_number, m.member_category,
@@ -170,9 +185,13 @@ export const LibraryCatalogOpsService = {
         JOIN users u ON u.id = l.user_id
         LEFT JOIN student_profiles sp ON sp.id = m.student_profile_id
         LEFT JOIN faculty_profiles fp ON fp.id = m.faculty_profile_id
+        WHERE ($1::int IS NULL OR l.branch_id = $1)
+          AND ($2::uuid IS NULL OR b.category_id = $2)
+          AND ($3::int IS NULL OR l.academic_year_id = $3)
+          AND ($4::text IS NULL OR LOWER(l.status) = LOWER($4))
         ORDER BY l.issued_at DESC
         LIMIT 12
-      `),
+      `, [branchId, categoryId, ayId, loanStatus]),
       query(`
         SELECT al.*, u.email AS actor_name
         FROM library_audit_logs al
@@ -268,6 +287,14 @@ export const LibraryCatalogOpsService = {
     if (filters.branchId) {
       params.push(Number(filters.branchId));
       conds.push(`b.branch_id = $${params.length}`);
+    }
+    if (filters.publicationYear) {
+      params.push(Number(filters.publicationYear));
+      conds.push(`b.publication_year = $${params.length}`);
+    }
+    if (filters.subject) {
+      params.push(`%${filters.subject.trim()}%`);
+      conds.push(`COALESCE(b.subject, '') ILIKE $${params.length}`);
     }
     if (filters.search) {
       params.push(`%${filters.search.trim()}%`);

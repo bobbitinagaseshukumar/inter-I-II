@@ -1,8 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { BookOpen, PlusCircle, Tag, Users } from 'lucide-react';
+import { BookOpen, PlusCircle, Tag, Users, Download } from 'lucide-react';
 import apiClient from '../../../api/client';
 import { PageTransition } from '../../../components/common/PageTransition';
 import { useToast } from '../../../hooks';
+
+const sanitizeCsvCell = (val) => {
+  const s = String(val ?? '');
+  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
 
 export default function LibCatalogTaxonomiesPage({ mode = 'catalogue' }) {
   const toast = useToast();
@@ -10,10 +15,12 @@ export default function LibCatalogTaxonomiesPage({ mode = 'catalogue' }) {
   const [books, setBooks] = useState([]);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
+  const [yearFilter, setYearFilter] = useState('');
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [bookForm, setBookForm] = useState({
     title: '', primary_author: '', isbn_13: '', publisher_name: '', edition: '2026 Edition',
-    publication_year: 2026, category_id: '', branch_id: '', subject: '', call_number: '',
-    shelf_location: 'RACK-A1', rack_number: '101', is_reference_only: false, initial_copies_count: 2,
+    publication_year: 2026, language: 'English', category_id: '', branch_id: '', subject: '', call_number: '',
+    shelf_location: 'RACK-A1', rack_number: '101', description: '', is_reference_only: false, initial_copies_count: 2,
     purchase_price: 450,
   });
   const [catForm, setCatForm] = useState({ code: '', name: '', category_type: 'academic', description: '' });
@@ -24,7 +31,14 @@ export default function LibCatalogTaxonomiesPage({ mode = 'catalogue' }) {
     try {
       const [rRes, bRes] = await Promise.all([
         apiClient.get('/library/v2/reference-options'),
-        apiClient.get('/library/v2/books', { params: { search: search || undefined, categoryId: catFilter || undefined } }),
+        apiClient.get('/library/v2/books', {
+          params: {
+            search: search || undefined,
+            categoryId: catFilter || undefined,
+            publicationYear: yearFilter || undefined,
+            availableOnly: availableOnly ? 'true' : undefined,
+          },
+        }),
       ]);
       const rf = rRes.data?.data || {};
       setRefs(rf);
@@ -33,7 +47,24 @@ export default function LibCatalogTaxonomiesPage({ mode = 'catalogue' }) {
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Failed to load library catalog');
     }
-  }, [search, catFilter, toast]);
+  }, [search, catFilter, yearFilter, availableOnly, toast]);
+
+  const exportCatalogueCsv = () => {
+    if (!books.length) return toast?.error('No books to export');
+    const headers = ['Title', 'ISBN-13', 'Author', 'Publisher', 'Subject', 'Category', 'Year', 'Shelf', 'Total Copies', 'Available'];
+    const lines = [
+      headers.join(','),
+      ...books.map((b) => [
+        b.title, b.isbn_13 || '', b.primary_author, b.publisher_label || b.publisher_name || '',
+        b.subject || '', b.category_label || b.category_name || '', b.publication_year || '',
+        b.shelf_location || '', b.total_copies_live ?? 0, b.available_copies_live ?? 0,
+      ].map(sanitizeCsvCell).join(',')),
+    ];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+    a.download = `library_catalogue_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
 
   useEffect(() => {
     loadAll();
@@ -134,8 +165,20 @@ export default function LibCatalogTaxonomiesPage({ mode = 'catalogue' }) {
                 <option value="">All Branches / General</option>
                 {(refs.branches || []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}
               </select>
+              <input placeholder="Subject" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={bookForm.subject}
+                onChange={(e) => setBookForm((p) => ({ ...p, subject: e.target.value }))} />
+              <input placeholder="Edition" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={bookForm.edition}
+                onChange={(e) => setBookForm((p) => ({ ...p, edition: e.target.value }))} />
+              <input type="number" min={1900} max={2100} placeholder="Pub Year" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={bookForm.publication_year}
+                onChange={(e) => setBookForm((p) => ({ ...p, publication_year: e.target.value }))} />
+              <input placeholder="Language" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={bookForm.language}
+                onChange={(e) => setBookForm((p) => ({ ...p, language: e.target.value }))} />
               <input placeholder="Call / Shelf Number" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={bookForm.shelf_location}
                 onChange={(e) => setBookForm((p) => ({ ...p, shelf_location: e.target.value }))} />
+              <input placeholder="Rack Number" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={bookForm.rack_number}
+                onChange={(e) => setBookForm((p) => ({ ...p, rack_number: e.target.value }))} />
+              <input type="number" min={0} placeholder="Purchase Price ₹" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={bookForm.purchase_price}
+                onChange={(e) => setBookForm((p) => ({ ...p, purchase_price: e.target.value }))} />
               <input type="number" min={0} max={50} placeholder="Initial Copies Count" className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 value={bookForm.initial_copies_count} onChange={(e) => setBookForm((p) => ({ ...p, initial_copies_count: e.target.value }))} />
             </div>
@@ -222,13 +265,21 @@ export default function LibCatalogTaxonomiesPage({ mode = 'catalogue' }) {
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-semibold text-slate-900">Catalogue Titles ({books.length})</h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input placeholder="Search title / author / ISBN..." className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                 value={search} onChange={(e) => setSearch(e.target.value)} />
               <select className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
                 <option value="">All Categories</option>
                 {(refs.categories || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              <input type="number" placeholder="Year" className="w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} />
+              <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 px-2">
+                <input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} /> Available Only
+              </label>
+              <button type="button" onClick={exportCatalogueCsv} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                <Download className="w-3.5 h-3.5" /> CSV
+              </button>
             </div>
           </div>
           <div className="overflow-x-auto">
