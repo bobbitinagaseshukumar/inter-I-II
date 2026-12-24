@@ -8,6 +8,7 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
   const toast = useToast();
   const [applications, setApplications] = useState([]);
   const [stuAssignments, setStuAssignments] = useState([]);
+  const [passes, setPasses] = useState([]);
   const [facAssignments, setFacAssignments] = useState([]);
   const [vehicles, setVehicles] = useState([]);
   const [routes, setRoutes] = useState([]);
@@ -17,7 +18,7 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
 
   const loadAll = useCallback(async () => {
     try {
-      const [aRes, saRes, faRes, vRes, rRes, fcRes, flRes] = await Promise.all([
+      const [aRes, saRes, faRes, vRes, rRes, fcRes, flRes, pRes] = await Promise.all([
         apiClient.get('/transport/v2/applications'),
         apiClient.get('/transport/v2/student-assignments'),
         apiClient.get('/transport/v2/faculty-assignments'),
@@ -25,6 +26,7 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
         apiClient.get('/transport/v2/routes'),
         apiClient.get('/transport/v2/fee-configs'),
         apiClient.get('/transport/v2/fee-ledger'),
+        apiClient.get('/transport/v2/passes').catch(() => ({ data: { data: [] } })),
       ]);
       const rList = rRes.data?.data || [];
       setApplications(aRes.data?.data || []);
@@ -34,6 +36,7 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
       setRoutes(rList);
       setFeeConfigs(fcRes.data?.data || []);
       setFeeLedger(flRes.data?.data || []);
+      setPasses(pRes.data?.data || []);
       setCfgForm((p) => ({ ...p, route_id: p.route_id || rList[0]?.id || '' }));
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Failed to load transport applications & fees');
@@ -65,6 +68,16 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
     }
   };
 
+  const handlePassStatus = async (passId, status) => {
+    try {
+      await apiClient.patch(`/transport/v2/passes/${passId}/status`, { status });
+      toast?.success(`Bus pass marked ${status}.`);
+      loadAll();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not update bus pass');
+    }
+  };
+
   return (
     <PageTransition>
       <div className="space-y-6">
@@ -90,7 +103,7 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
               <tbody className="divide-y divide-slate-100">
                 {applications.map((a) => (
                   <tr key={a.id}>
-                    <td className="py-2 px-3 font-medium">{a.student_name} <div className="text-xs text-slate-500">{a.application_number} · {a.admission_number}</div></td>
+                    <td className="py-2 px-3 font-medium">{a.student_name} <div className="text-xs text-slate-500">{a.application_number} · {a.admission_number} · <span className="uppercase font-semibold">{a.request_type || 'new'}</span></div></td>
                     <td className="py-2 px-3">{a.route_code} — {a.route_name} <div className="text-xs text-slate-500">{a.pickup_stop_name || 'Standard Stop'}</div></td>
                     <td className="py-2 px-3"><span className="px-2 py-0.5 rounded bg-slate-100 text-xs">{a.status}</span></td>
                     <td className="py-2 px-3 flex flex-wrap gap-1">
@@ -111,6 +124,7 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
         )}
 
         {mode === 'student-assignments' && (
+          <div className="space-y-6">
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
             <h2 className="text-base font-semibold text-slate-900 mb-3 flex items-center gap-2"><Users className="w-4 h-4 text-emerald-600" /> Student Route Assignments ({stuAssignments.length})</h2>
             <table className="w-full text-sm text-left">
@@ -129,6 +143,32 @@ export default function TransAppsCapacityFeesPage({ mode = 'applications' }) {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
+            <h2 className="text-base font-semibold text-slate-900 mb-3">Issued Digital Bus Passes ({passes.length})</h2>
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-slate-600 text-xs uppercase">
+                <tr><th className="py-2 px-3">Pass No</th><th className="py-2 px-3">Student</th><th className="py-2 px-3">Route / Vehicle</th><th className="py-2 px-3">Valid Until</th><th className="py-2 px-3">Status</th><th className="py-2 px-3">Action</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {passes.map((p) => (
+                  <tr key={p.id}>
+                    <td className="py-2 px-3 font-mono text-xs">{p.pass_number}</td>
+                    <td className="py-2 px-3 font-medium">{p.student_name} ({p.admission_number})</td>
+                    <td className="py-2 px-3">{p.route_code} · {p.registration_number || '—'}</td>
+                    <td className="py-2 px-3 text-xs">{String(p.valid_until || '').slice(0, 10)}</td>
+                    <td className="py-2 px-3"><span className="px-2 py-0.5 rounded bg-slate-100 text-xs">{p.status}</span></td>
+                    <td className="py-2 px-3">
+                      {p.status === 'active' && (
+                        <button onClick={() => handlePassStatus(p.id, 'cancelled')} className="px-2 py-1 rounded bg-red-600 text-white text-xs">Revoke</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           </div>
         )}
 

@@ -100,22 +100,26 @@ export const TransportOpsFinanceService = {
       }
 
       // Duplicate active application check
+      const reqType = payload.request_type || 'new';
       const dupRes = await client.query(
         `SELECT id, application_number FROM transport_applications
-         WHERE student_id = $1 AND status IN ('pending', 'under_review', 'approved', 'waitlisted')
+         WHERE student_id = $1 AND status IN ('pending', 'under_review', 'waitlisted')
          LIMIT 1`,
         [studentId]
       );
       if (dupRes.rows.length) {
-        throw new ApiError(409, `Student already has an active transport application (${dupRes.rows[0].application_number}).`);
+        throw new ApiError(409, `Student already has an open transport request (${dupRes.rows[0].application_number}).`);
       }
 
       const activeAsgn = await client.query(
         `SELECT id FROM transport_student_assignments WHERE student_id = $1 AND status = 'active' LIMIT 1`,
         [studentId]
       );
-      if (activeAsgn.rows.length) {
-        throw new ApiError(409, 'Student already has an active transport route assignment.');
+      if (reqType === 'new' && activeAsgn.rows.length) {
+        throw new ApiError(409, 'Student already has an active transport route assignment. Submit a Route Change or Withdrawal request instead.');
+      }
+      if (['route_change', 'stop_change', 'withdrawal'].includes(reqType) && !activeAsgn.rows.length) {
+        throw new ApiError(409, `Cannot submit "${reqType}" without an active transport assignment.`);
       }
 
       const routeRes = await client.query(`SELECT * FROM transport_routes WHERE id = $1 AND status = 'active'`, [payload.requested_route_id]);
@@ -133,13 +137,13 @@ export const TransportOpsFinanceService = {
       const ins = await client.query(
         `INSERT INTO transport_applications (
            application_number, student_id, parent_id, academic_year_id, branch_id, section_id,
-           requested_route_id, requested_pickup_stop_id, requested_drop_stop_id,
+           request_type, requested_route_id, requested_pickup_stop_id, requested_drop_stop_id,
            contact_number, emergency_contact, remarks, status, submitted_by
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'pending',$13)
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending',$14)
          RETURNING *`,
         [
           appNumber, studentId, parentId, ayId, enr.branch_id || null, enr.section_id || null,
-          payload.requested_route_id, payload.requested_pickup_stop_id || null, payload.requested_drop_stop_id || null,
+          reqType, payload.requested_route_id, payload.requested_pickup_stop_id || null, payload.requested_drop_stop_id || null,
           payload.contact_number, payload.emergency_contact || null, payload.remarks || null, actor.id,
         ]
       );
@@ -178,6 +182,34 @@ export const TransportOpsFinanceService = {
         const stuUser = (await client.query(`SELECT user_id FROM student_profiles WHERE id = $1`, [app.student_id])).rows[0]?.user_id;
         await dispatchTransportNotificationTx(client, stuUser, `Transport Application ${payload.decision.toUpperCase()}`, `Application ${app.application_number} is now ${payload.decision}.`);
         return { application: upd.rows[0], assignment: null };
+      }
+
+      if (payload.decision === 'approved' && app.request_type === 'withdrawal') {
+        await client.query(
+          `UPDATE transport_student_assignments SET status = 'cancelled', effective_to = CURRENT_DATE, updated_at = CURRENT_TIMESTAMP
+           WHERE student_id = $1 AND status = 'active'`,
+          [app.student_id]
+        );
+        await client.query(
+          `UPDATE transport_passes SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+           WHERE student_id = $1 AND status = 'active'`,
+          [app.student_id]
+        );
+        const updApp = await client.query(
+          `UPDATE transport_applications
+           SET status = 'approved', review_notes = $2, reviewed_by = $3, reviewed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 RETURNING *`,
+          [appId, payload.review_notes || 'Transport withdrawal approved', actorId || null]
+        );
+        await client.query(
+          `INSERT INTO transport_application_history (application_id, previous_status, new_status, remarks, changed_by)
+           VALUES ($1, $2, 'approved', $3, $4)`,
+          [appId, app.status, payload.review_notes || 'Withdrawal approved', actorId || null]
+        );
+        const stuUser = (await client.query(`SELECT user_id FROM student_profiles WHERE id = $1`, [app.student_id])).rows[0]?.user_id;
+        await dispatchTransportNotificationTx(client, stuUser, 'Transport Withdrawal Approved', `Your transport withdrawal (${app.application_number}) has been processed.`);
+        await logTransportAuditTx(client, actorId, 'APPROVE_TRANSPORT_WITHDRAWAL', 'transport_application', appId, { student_id: app.student_id });
+        return { application: updApp.rows[0], assignment: null };
       }
 
       // 1. Resolve Vehicle (either explicitly provided or currently assigned to the route)
@@ -322,6 +354,21 @@ export const TransportOpsFinanceService = {
           pickupStopId, dropStopId, pickupSnapshot, dropSnapshot,
           feeAccountId, feeChargeId, feeAmount, actorId || null,
         ]
+      );
+
+      // Auto-issue Digital Bus Pass (cancelling any prior active pass)
+      await client.query(
+        `UPDATE transport_passes SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE student_id = $1 AND status = 'active'`,
+        [app.student_id]
+      );
+      const passNo = `TRN-PASS-${Date.now().toString(36).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
+      const qrToken = `TRNQR-${app.student_id.slice(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+      await client.query(
+        `INSERT INTO transport_passes (
+           pass_number, assignment_id, student_id, route_id, vehicle_id,
+           pickup_stop_name, drop_stop_name, qr_token, status, issued_by
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'active',$9)`,
+        [passNo, asgnIns.rows[0].id, app.student_id, app.requested_route_id, vehicleId, pickupSnapshot, dropSnapshot, qrToken, actorId || null]
       );
 
       const updApp = await client.query(
@@ -850,9 +897,9 @@ export const TransportOpsFinanceService = {
         [ticket, actorId, `[Transport: ${payload.transport_category}] ${payload.subject}`, payload.description, payload.is_sensitive]
       );
       const lIns = await client.query(
-        `INSERT INTO transport_complaint_links (complaint_id, student_id, vehicle_id, route_id, trip_id, transport_category, is_sensitive)
-         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-        [cIns.rows[0].id, payload.student_id || null, payload.vehicle_id || null, payload.route_id || null, payload.trip_id || null, payload.transport_category, payload.is_sensitive]
+        `INSERT INTO transport_complaint_links (complaint_id, student_id, vehicle_id, route_id, trip_id, transport_category, severity, immediate_action, is_sensitive)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+        [cIns.rows[0].id, payload.student_id || null, payload.vehicle_id || null, payload.route_id || null, payload.trip_id || null, payload.transport_category, payload.severity || 'medium', payload.immediate_action || null, payload.is_sensitive]
       );
       await logTransportAuditTx(client, actorId, 'SUBMIT_TRANSPORT_COMPLAINT', 'complaint', cIns.rows[0].id, { ticket });
       return { complaint: cIns.rows[0], link: lIns.rows[0] };
@@ -872,7 +919,78 @@ export const TransportOpsFinanceService = {
     });
   },
 
+  async listPasses(filters = {}) {
+    const params = [];
+    const conds = ['1=1'];
+    if (filters.status) {
+      params.push(filters.status);
+      conds.push(`p.status = $${params.length}`);
+    }
+    const res = await query(
+      `SELECT p.*, sp.admission_number, TRIM(CONCAT(sp.first_name, ' ', sp.last_name)) AS student_name,
+              r.route_code, r.route_name, v.registration_number
+       FROM transport_passes p
+       JOIN student_profiles sp ON sp.id = p.student_id
+       JOIN transport_routes r ON r.id = p.route_id
+       LEFT JOIN transport_vehicles v ON v.id = p.vehicle_id
+       WHERE ${conds.join(' AND ')}
+       ORDER BY p.created_at DESC
+       LIMIT 200`,
+      params
+    );
+    return res.rows;
+  },
+
+  async issuePass(payload, actorId) {
+    return withTransaction(async (client) => {
+      const asgn = (await client.query(
+        `SELECT * FROM transport_student_assignments WHERE id = $1 AND status = 'active' LIMIT 1`,
+        [payload.assignment_id]
+      )).rows[0];
+      if (!asgn) throw new ApiError(404, 'Active student transport assignment not found.');
+
+      await client.query(
+        `UPDATE transport_passes SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE student_id = $1 AND status = 'active'`,
+        [asgn.student_id]
+      );
+      const passNo = `TRN-PASS-${Date.now().toString(36).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
+      const qrToken = `TRNQR-${asgn.student_id.slice(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+      const ins = await client.query(
+        `INSERT INTO transport_passes (
+           pass_number, assignment_id, student_id, route_id, vehicle_id,
+           pickup_stop_name, drop_stop_name, valid_until, qr_token, status, issued_by
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::date, (CURRENT_DATE + INTERVAL '1 year')::date),$9,'active',$10)
+         RETURNING *`,
+        [passNo, asgn.id, asgn.student_id, asgn.route_id, asgn.vehicle_id, asgn.pickup_stop_name_snapshot, asgn.drop_stop_name_snapshot, payload.valid_until || null, qrToken, actorId || null]
+      );
+      await logTransportAuditTx(client, actorId, 'ISSUE_BUS_PASS', 'transport_pass', ins.rows[0].id, { pass_number: passNo });
+      return ins.rows[0];
+    });
+  },
+
+  async updatePassStatus(passId, status, actorId) {
+    return withTransaction(async (client) => {
+      const upd = await client.query(
+        `UPDATE transport_passes SET status = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`,
+        [passId, status]
+      );
+      if (!upd.rows.length) throw new ApiError(404, 'Bus pass not found.');
+      await logTransportAuditTx(client, actorId, 'UPDATE_BUS_PASS_STATUS', 'transport_pass', passId, { status });
+      return upd.rows[0];
+    });
+  },
+
   async getMyTransportOverview(actor) {
+    const gpsCfg = (await query(`SELECT gps_enabled, gps_provider FROM transport_settings WHERE id = 1 LIMIT 1`)).rows[0] || { gps_enabled: false };
+    const fetchLatestGpsForVehicle = async (vehicleId) => {
+      if (!gpsCfg.gps_enabled || !vehicleId) return { configured: false, gps_provider: gpsCfg.gps_provider || null, location: null };
+      const loc = (await query(
+        `SELECT latitude, longitude, speed_kmh, recorded_at FROM transport_location_updates WHERE vehicle_id = $1 ORDER BY recorded_at DESC LIMIT 1`,
+        [vehicleId]
+      )).rows[0] || null;
+      return { configured: true, gps_provider: gpsCfg.gps_provider || null, location: loc };
+    };
+
     if (actor.role === ROLES.PARENT) {
       const childrenRes = await query(
         `SELECT sp.id AS student_id, sp.admission_number, TRIM(CONCAT(sp.first_name, ' ', sp.last_name)) AS student_name
@@ -884,7 +1002,7 @@ export const TransportOpsFinanceService = {
       );
       const children = [];
       for (const ch of childrenRes.rows) {
-        const [asgn, apps, fees] = await Promise.all([
+        const [asgn, apps, fees, passRes] = await Promise.all([
           query(`SELECT sa.*, r.route_name, r.route_code, r.morning_departure_time, r.evening_return_time, v.registration_number, v.vehicle_name
                  FROM transport_student_assignments sa
                  JOIN transport_routes r ON r.id = sa.route_id
@@ -892,16 +1010,18 @@ export const TransportOpsFinanceService = {
                  WHERE sa.student_id = $1 AND sa.status = 'active' LIMIT 1`, [ch.student_id]),
           query(`SELECT a.*, r.route_name FROM transport_applications a JOIN transport_routes r ON r.id = a.requested_route_id WHERE a.student_id = $1 ORDER BY a.created_at DESC LIMIT 5`, [ch.student_id]),
           query(`SELECT sfc.* FROM student_fee_charges sfc JOIN fee_heads fh ON fh.id = sfc.fee_head_id JOIN student_fee_accounts sfa ON sfa.id = sfc.student_fee_account_id WHERE sfa.student_id = $1 AND fh.code = 'TRANSPORT_FEE'`, [ch.student_id]),
+          query(`SELECT * FROM transport_passes WHERE student_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1`, [ch.student_id]),
         ]);
-        children.push({ ...ch, active_assignment: asgn.rows[0] || null, applications: apps.rows, fee_charges: fees.rows });
+        const gps_status = await fetchLatestGpsForVehicle(asgn.rows[0]?.vehicle_id);
+        children.push({ ...ch, active_assignment: asgn.rows[0] || null, bus_pass: passRes.rows[0] || null, gps_status, applications: apps.rows, fee_charges: fees.rows });
       }
       return { role: 'parent', children };
     }
 
     if (actor.role === ROLES.STUDENT) {
       const sp = (await query(`SELECT id FROM student_profiles WHERE user_id = $1 LIMIT 1`, [actor.id])).rows[0];
-      if (!sp) return { role: 'student', active_assignment: null, applications: [], fee_charges: [], stops: [] };
-      const [asgn, apps, fees] = await Promise.all([
+      if (!sp) return { role: 'student', active_assignment: null, bus_pass: null, gps_status: { configured: false, location: null }, applications: [], fee_charges: [], stops: [] };
+      const [asgn, apps, fees, passRes] = await Promise.all([
         query(`SELECT sa.*, r.route_name, r.route_code, r.starting_point, r.destination, r.morning_departure_time, r.evening_return_time, v.registration_number, v.vehicle_name
                FROM transport_student_assignments sa
                JOIN transport_routes r ON r.id = sa.route_id
@@ -909,11 +1029,13 @@ export const TransportOpsFinanceService = {
                WHERE sa.student_id = $1 AND sa.status = 'active' LIMIT 1`, [sp.id]),
         query(`SELECT a.*, r.route_name FROM transport_applications a JOIN transport_routes r ON r.id = a.requested_route_id WHERE a.student_id = $1 ORDER BY a.created_at DESC LIMIT 10`, [sp.id]),
         query(`SELECT sfc.* FROM student_fee_charges sfc JOIN fee_heads fh ON fh.id = sfc.fee_head_id JOIN student_fee_accounts sfa ON sfa.id = sfc.student_fee_account_id WHERE sfa.student_id = $1 AND fh.code = 'TRANSPORT_FEE'`, [sp.id]),
+        query(`SELECT * FROM transport_passes WHERE student_id = $1 AND status = 'active' ORDER BY created_at DESC LIMIT 1`, [sp.id]),
       ]);
       const stops = asgn.rows[0]?.route_id
         ? (await query(`SELECT * FROM transport_route_stops WHERE route_id = $1 ORDER BY stop_order ASC`, [asgn.rows[0].route_id])).rows
         : [];
-      return { role: 'student', active_assignment: asgn.rows[0] || null, applications: apps.rows, fee_charges: fees.rows, stops };
+      const gps_status = await fetchLatestGpsForVehicle(asgn.rows[0]?.vehicle_id);
+      return { role: 'student', active_assignment: asgn.rows[0] || null, bus_pass: passRes.rows[0] || null, gps_status, applications: apps.rows, fee_charges: fees.rows, stops };
     }
 
     if (actor.role === ROLES.FACULTY) {

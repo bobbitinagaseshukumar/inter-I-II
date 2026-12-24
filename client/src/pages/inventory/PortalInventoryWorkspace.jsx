@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Layers, DollarSign, FileText } from 'lucide-react';
+import { Layers, DollarSign, FileText, Wrench } from 'lucide-react';
 import apiClient from '../../api/client';
 import { PageTransition } from '../../components/common/PageTransition';
 import { useToast } from '../../hooks';
@@ -9,7 +9,9 @@ export default function PortalInventoryWorkspace({ role = 'faculty' }) {
   const [assets, setAssets] = useState([]);
   const [prs, setPrs] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [mineOnly, setMineOnly] = useState(role === 'faculty');
   const [prForm, setPrForm] = useState({ item_name: '', quantity: 2, estimated_unit_cost: 500, reason: '' });
+  const [maintForm, setMaintForm] = useState({ asset_id: '', request_type: 'repair', priority: 'medium', description: '' });
 
   const loadAll = useCallback(async () => {
     try {
@@ -18,8 +20,12 @@ export default function PortalInventoryWorkspace({ role = 'faculty' }) {
         setInvoices(iRes.data?.data || []);
         return;
       }
-      const asRes = await apiClient.get('/inventory/v2/assets');
-      setAssets(asRes.data?.data || []);
+      const asRes = await apiClient.get('/inventory/v2/assets', {
+        params: mineOnly ? { mineOnly: 'true' } : {},
+      });
+      const asList = asRes.data?.data || [];
+      setAssets(asList);
+      setMaintForm((p) => ({ ...p, asset_id: p.asset_id || asList[0]?.id || '' }));
       if (role !== 'student') {
         const prRes = await apiClient.get('/inventory/v2/purchase-requests');
         setPrs(prRes.data?.data || []);
@@ -27,7 +33,20 @@ export default function PortalInventoryWorkspace({ role = 'faculty' }) {
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not load inventory portal');
     }
-  }, [role, toast]);
+  }, [role, mineOnly, toast]);
+
+  const submitMaint = async (e) => {
+    e.preventDefault();
+    if (!maintForm.asset_id) return;
+    try {
+      await apiClient.post('/inventory/v2/maintenance', { ...maintForm, estimated_cost: 0 });
+      toast?.success('Maintenance request submitted to Inventory Operations.');
+      setMaintForm((p) => ({ ...p, description: '' }));
+      loadAll();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not submit maintenance request');
+    }
+  };
 
   useEffect(() => {
     loadAll();
@@ -99,8 +118,33 @@ export default function PortalInventoryWorkspace({ role = 'faculty' }) {
           </form>
         )}
 
+        {role !== 'student' && (
+          <form onSubmit={submitMaint} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-3 items-center text-sm">
+            <div className="md:col-span-5 font-semibold text-slate-900 flex items-center gap-2"><Wrench className="w-4 h-4 text-amber-600" /> Report Asset Fault / Request Maintenance</div>
+            <select required value={maintForm.asset_id} onChange={(e) => setMaintForm({ ...maintForm, asset_id: e.target.value })} className="border rounded-lg px-3 py-2 md:col-span-2">
+              <option value="">Select Asset *</option>
+              {assets.map((a) => <option key={a.id} value={a.id}>{a.asset_code} — {a.asset_name}</option>)}
+            </select>
+            <select value={maintForm.priority} onChange={(e) => setMaintForm({ ...maintForm, priority: e.target.value })} className="border rounded-lg px-3 py-2">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+            <input required placeholder="Describe fault / issue *" value={maintForm.description} onChange={(e) => setMaintForm({ ...maintForm, description: e.target.value })} className="border rounded-lg px-3 py-2" />
+            <button type="submit" className="px-4 py-2 bg-amber-600 text-white rounded-lg font-medium">Request Maintenance</button>
+          </form>
+        )}
+
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
-          <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2"><FileText className="w-4 h-4 text-emerald-600" /> Campus / Department Assets ({assets.length})</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="font-semibold text-slate-900 flex items-center gap-2"><FileText className="w-4 h-4 text-emerald-600" /> Campus / Department Assets ({assets.length})</h2>
+            {role !== 'student' && (
+              <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                <input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> Show My Assigned Assets Only
+              </label>
+            )}
+          </div>
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-600">
               <tr><th className="py-2 px-3">Code / QR</th><th className="py-2 px-3">Asset</th><th className="py-2 px-3">Category / Location</th><th className="py-2 px-3">Status</th></tr>

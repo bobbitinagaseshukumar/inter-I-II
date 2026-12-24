@@ -114,28 +114,44 @@ export const InventoryPurchaseOpsService = {
 
   async recordGoodsReceipt(payload, actorId) {
     return withTransaction(async (client) => {
+      const receivedQty = Number(payload.received_qty || 0);
+      const acceptedQty = Number(payload.accepted_qty || 0);
+      const damagedQty = Number(payload.damaged_qty || 0);
+      if (acceptedQty + damagedQty > receivedQty) {
+        throw new ApiError(400, 'Accepted + damaged quantity cannot exceed received quantity.');
+      }
+
       const dupGrn = await client.query(`SELECT id FROM inventory_goods_receipts WHERE delivery_reference = $1 LIMIT 1`, [payload.delivery_reference]);
       if (dupGrn.rows.length) throw new ApiError(409, `Duplicate delivery reference "${payload.delivery_reference}" already posted.`);
 
       const po = (await client.query(`SELECT * FROM inventory_purchase_orders WHERE id = $1 FOR UPDATE`, [payload.purchase_order_id])).rows[0];
       if (!po) throw new ApiError(404, 'Purchase order not found.');
 
+      if (payload.po_item_id) {
+        const poItem = (await client.query(`SELECT * FROM inventory_purchase_order_items WHERE id = $1 AND purchase_order_id = $2 FOR UPDATE`, [payload.po_item_id, po.id])).rows[0];
+        if (!poItem) throw new ApiError(404, 'Linked purchase order line item not found.');
+        const outstanding = Number(poItem.ordered_qty || 0) - Number(poItem.received_qty || 0);
+        if (acceptedQty > outstanding) {
+          throw new ApiError(409, `Accepted quantity (${acceptedQty}) exceeds outstanding PO quantity (${outstanding}).`, 'OVER_RECEIPT_BLOCKED');
+        }
+      }
+
       const grnNo = `GRN-${Date.now().toString(36).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
       const grn = (await client.query(
         `INSERT INTO inventory_goods_receipts (grn_number, purchase_order_id, vendor_id, delivery_reference, received_qty, accepted_qty, damaged_qty, remarks, received_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-        [grnNo, po.id, po.vendor_id, payload.delivery_reference, payload.received_qty, payload.accepted_qty, payload.damaged_qty, payload.remarks || null, actorId || null]
+        [grnNo, po.id, po.vendor_id, payload.delivery_reference, receivedQty, acceptedQty, damagedQty, payload.remarks || null, actorId || null]
       )).rows[0];
 
       // Update PO item & stock balance atomically inside transaction
       if (payload.po_item_id) {
-        const itm = (await client.query(`UPDATE inventory_purchase_order_items SET received_qty = received_qty + $2 WHERE id = $1 RETURNING *`, [payload.po_item_id, payload.accepted_qty])).rows[0];
-        if (itm?.stock_item_id && Number(payload.accepted_qty) > 0) {
-          const st = (await client.query(`UPDATE inventory_stock_items SET current_quantity = current_quantity + $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [itm.stock_item_id, payload.accepted_qty])).rows[0];
+        const itm = (await client.query(`UPDATE inventory_purchase_order_items SET received_qty = received_qty + $2 WHERE id = $1 RETURNING *`, [payload.po_item_id, acceptedQty])).rows[0];
+        if (itm?.stock_item_id && acceptedQty > 0) {
+          const st = (await client.query(`UPDATE inventory_stock_items SET current_quantity = current_quantity + $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1 RETURNING *`, [itm.stock_item_id, acceptedQty])).rows[0];
           await client.query(
             `INSERT INTO inventory_stock_movements (movement_number, stock_item_id, movement_type, quantity_change, balance_after, location_id, reference_type, reference_id, remarks, performed_by)
              VALUES ($1,$2,'receipt',$3,$4,$5,'GRN',$6,$7,$8)`,
-            [`MOV-${Date.now().toString(36).toUpperCase()}`, st.id, payload.accepted_qty, st.current_quantity, st.location_id, grn.id, `GRN ${grnNo}`, actorId || null]
+            [`MOV-${Date.now().toString(36).toUpperCase()}`, st.id, acceptedQty, st.current_quantity, st.location_id, grn.id, `GRN ${grnNo}`, actorId || null]
           );
         }
       }

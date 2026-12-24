@@ -14,7 +14,7 @@ export class TransportV2Controller {
 
   static async getOverview(req, res, next) {
     try {
-      const data = await TransportFleetRoutesService.getOverview();
+      const data = await TransportFleetRoutesService.getOverview(req.query);
       return res.status(200).json(new ApiResponse(200, data, 'Transport dashboard overview loaded.'));
     } catch (err) {
       next(err);
@@ -394,6 +394,60 @@ export class TransportV2Controller {
     try {
       const data = await TransportFleetRoutesService.listActivityLogs();
       return res.status(200).json(new ApiResponse(200, data, 'Transport audit history fetched.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async listPasses(req, res, next) {
+    try {
+      const data = await TransportOpsFinanceService.listPasses(req.query);
+      return res.status(200).json(new ApiResponse(200, data, 'Bus passes fetched.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async issuePass(req, res, next) {
+    try {
+      const data = await TransportOpsFinanceService.issuePass(req.body, req.user?.id);
+      return res.status(201).json(new ApiResponse(201, data, 'Digital bus pass issued cleanly.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updatePassStatus(req, res, next) {
+    try {
+      const data = await TransportOpsFinanceService.updatePassStatus(req.params.passId, req.body.status, req.user?.id);
+      return res.status(200).json(new ApiResponse(200, data, 'Bus pass status updated.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getGpsStatus(req, res, next) {
+    try {
+      const data = await TransportFleetRoutesService.getGpsStatus();
+      return res.status(200).json(new ApiResponse(200, data, 'GPS integration status fetched.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async saveGpsDevice(req, res, next) {
+    try {
+      const data = await TransportFleetRoutesService.saveGpsDevice(req.body, req.user?.id);
+      return res.status(201).json(new ApiResponse(201, data, 'GPS hardware device registered.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async recordGpsLocation(req, res, next) {
+    try {
+      const data = await TransportFleetRoutesService.recordGpsLocation(req.body, req.user?.id);
+      return res.status(201).json(new ApiResponse(201, data, 'GPS telemetry recorded.'));
     } catch (err) {
       next(err);
     }

@@ -29,6 +29,10 @@ import {
   transportComplaintSchema,
   resolveComplaintSchema,
   transportSettingsSchema,
+  busPassCreateSchema,
+  busPassStatusSchema,
+  gpsDeviceSchema,
+  gpsLocationUpdateSchema,
 } from '../validators/transport.schemas.js';
 
 const router = Router();
@@ -132,5 +136,14 @@ router.patch('/v2/complaints/:complaintId', ...requireTransportOps, wrapBody(res
 
 router.put('/v2/settings', ...requireExecutive, wrapBody(transportSettingsSchema), TransportV2Controller.updateSettings);
 router.get('/v2/activity-logs', ...requireExecutive, TransportV2Controller.listActivityLogs);
+
+// Digital Bus Passes & GPS Provider Integration
+router.get('/v2/passes', ...requireTransportOps, TransportV2Controller.listPasses);
+router.post('/v2/passes', ...requireTransportOps, wrapBody(busPassCreateSchema), TransportV2Controller.issuePass);
+router.patch('/v2/passes/:passId/status', ...requireTransportOps, wrapBody(busPassStatusSchema), TransportV2Controller.updatePassStatus);
+
+router.get('/v2/gps/status', ...requireTransportOps, TransportV2Controller.getGpsStatus);
+router.post('/v2/gps/devices', ...requireExecutive, wrapBody(gpsDeviceSchema), TransportV2Controller.saveGpsDevice);
+router.post('/v2/gps/location', ...requireTripActors, wrapBody(gpsLocationUpdateSchema), TransportV2Controller.recordGpsLocation);
 
 export default router;

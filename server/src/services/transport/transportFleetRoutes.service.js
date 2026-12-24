@@ -94,21 +94,31 @@ export const TransportFleetRoutesService = {
     };
   },
 
-  async getOverview() {
-    const [kpiRes, docAlertRes, appRecentRes, tripTodayRes] = await Promise.all([
-      query(`
-        SELECT
-          (SELECT COUNT(*)::int FROM transport_vehicles WHERE status <> 'retired') AS total_vehicles,
-          (SELECT COUNT(*)::int FROM transport_vehicles WHERE status IN ('active', 'available', 'assigned')) AS active_vehicles,
-          (SELECT COUNT(*)::int FROM transport_vehicles WHERE status = 'under_maintenance') AS maintenance_vehicles,
-          (SELECT COALESCE(SUM(GREATEST(0, seating_capacity - reserved_seats)), 0)::int FROM transport_vehicles WHERE status IN ('active', 'available', 'assigned')) AS total_usable_capacity,
-          (SELECT COUNT(*)::int FROM transport_routes WHERE status = 'active') AS total_active_routes,
-          (SELECT COUNT(*)::int FROM transport_route_stops WHERE status = 'active') AS total_active_stops,
-          (SELECT COUNT(*)::int FROM transport_student_assignments WHERE status = 'active') AS students_assigned,
-          (SELECT COUNT(*)::int FROM transport_faculty_assignments WHERE status = 'active') AS faculty_assigned,
-          (SELECT COUNT(*)::int FROM transport_applications WHERE status IN ('pending', 'under_review', 'info_requested')) AS pending_applications,
-          (SELECT COUNT(*)::int FROM transport_applications WHERE status = 'waitlisted') AS waitlisted_applications,
-          (SELECT COUNT(*)::int FROM transport_trip_schedules WHERE trip_date = CURRENT_DATE) AS trips_today,
+  async getOverview(filters = {}) {
+    const rFilter = filters.routeId || null;
+    const vFilter = filters.vehicleId || null;
+    const sFilter = filters.status || null;
+
+    const [kpiRes, docAlertRes, appRecentRes, tripTodayRes, routeChartRes, vehChartRes, setRes] = await Promise.all([
+      query(
+        `SELECT
+          (SELECT COUNT(*)::int FROM transport_vehicles WHERE status <> 'retired' AND ($1::uuid IS NULL OR id = $1) AND ($2::text IS NULL OR status = $2)) AS total_vehicles,
+          (SELECT COUNT(*)::int FROM transport_vehicles WHERE status IN ('active', 'available', 'assigned') AND ($1::uuid IS NULL OR id = $1)) AS active_vehicles,
+          (SELECT COUNT(*)::int FROM transport_vehicles WHERE status = 'under_maintenance' AND ($1::uuid IS NULL OR id = $1)) AS maintenance_vehicles,
+          (SELECT COALESCE(SUM(GREATEST(0, seating_capacity - reserved_seats)), 0)::int FROM transport_vehicles WHERE status IN ('active', 'available', 'assigned') AND ($1::uuid IS NULL OR id = $1)) AS total_usable_capacity,
+          (SELECT COUNT(*)::int FROM transport_routes WHERE status = 'active' AND ($3::uuid IS NULL OR id = $3)) AS total_active_routes,
+          (SELECT COUNT(*)::int FROM transport_route_stops WHERE status = 'active' AND ($3::uuid IS NULL OR route_id = $3)) AS total_active_stops,
+          (SELECT COUNT(*)::int FROM transport_drivers WHERE employment_status = 'active') AS total_drivers,
+          (SELECT COUNT(*)::int FROM transport_conductors WHERE employment_status = 'active') AS total_conductors,
+          (SELECT COUNT(*)::int FROM transport_drivers WHERE employment_status = 'active' AND licence_expiry_date <= CURRENT_DATE + INTERVAL '30 days') AS expiring_driver_licences,
+          (SELECT COUNT(*)::int FROM transport_student_assignments WHERE status = 'active' AND ($3::uuid IS NULL OR route_id = $3) AND ($1::uuid IS NULL OR vehicle_id = $1)) AS students_assigned,
+          (SELECT COUNT(*)::int FROM transport_faculty_assignments WHERE status = 'active' AND ($3::uuid IS NULL OR route_id = $3) AND ($1::uuid IS NULL OR vehicle_id = $1)) AS faculty_assigned,
+          (SELECT COUNT(*)::int FROM transport_applications WHERE status IN ('pending', 'under_review', 'info_requested') AND ($3::uuid IS NULL OR requested_route_id = $3)) AS pending_applications,
+          (SELECT COUNT(*)::int FROM transport_applications WHERE status = 'waitlisted' AND ($3::uuid IS NULL OR requested_route_id = $3)) AS waitlisted_applications,
+          (SELECT COUNT(*)::int FROM transport_trip_schedules WHERE trip_date = CURRENT_DATE AND ($3::uuid IS NULL OR route_id = $3) AND ($1::uuid IS NULL OR vehicle_id = $1)) AS trips_today,
+          (SELECT COUNT(*)::int FROM transport_trip_schedules WHERE trip_date = CURRENT_DATE AND status = 'completed' AND ($3::uuid IS NULL OR route_id = $3)) AS completed_trips_today,
+          (SELECT COUNT(*)::int FROM transport_trip_schedules WHERE trip_date = CURRENT_DATE AND status = 'delayed' AND ($3::uuid IS NULL OR route_id = $3)) AS delayed_trips_today,
+          (SELECT COUNT(*)::int FROM transport_trip_schedules WHERE trip_date = CURRENT_DATE AND status = 'cancelled' AND ($3::uuid IS NULL OR route_id = $3)) AS cancelled_trips_today,
           (SELECT COUNT(*)::int FROM transport_attendance_records ar JOIN transport_trip_schedules t ON t.id = ar.trip_id WHERE t.trip_date = CURRENT_DATE AND ar.attendance_status IN ('boarded', 'dropped')) AS attendance_boardings_today,
           (SELECT COALESCE(SUM(sfc.net_amount), 0)::numeric(12,2) FROM student_fee_charges sfc JOIN fee_heads fh ON fh.id = sfc.fee_head_id WHERE fh.code = 'TRANSPORT_FEE') AS transport_fee_billed,
           (SELECT COALESCE(SUM(sfc.paid_amount), 0)::numeric(12,2) FROM student_fee_charges sfc JOIN fee_heads fh ON fh.id = sfc.fee_head_id WHERE fh.code = 'TRANSPORT_FEE') AS transport_fee_collected,
@@ -117,8 +127,9 @@ export const TransportFleetRoutesService = {
           (SELECT COALESCE(SUM(actual_cost), 0)::numeric(12,2) FROM transport_maintenance_records WHERE status = 'completed') AS maintenance_cost_total,
           (SELECT COALESCE(SUM(total_amount), 0)::numeric(12,2) FROM transport_fuel_records) AS fuel_cost_total,
           (SELECT COUNT(*)::int FROM transport_vehicle_documents WHERE expiry_date <= CURRENT_DATE + INTERVAL '30 days') AS expiring_or_expired_docs,
-          (SELECT COUNT(*)::int FROM transport_complaint_links tcl JOIN complaints c ON c.id = tcl.complaint_id WHERE c.status IN ('open', 'in_progress')) AS open_complaints
-      `),
+          (SELECT COUNT(*)::int FROM transport_complaint_links tcl JOIN complaints c ON c.id = tcl.complaint_id WHERE c.status IN ('open', 'in_progress')) AS open_complaints`,
+        [vFilter, sFilter, rFilter]
+      ),
       query(`
         SELECT d.*, v.registration_number, v.vehicle_name,
                (d.expiry_date - CURRENT_DATE)::int AS days_to_expiry
@@ -147,16 +158,36 @@ export const TransportFleetRoutesService = {
         ORDER BY t.trip_date DESC, t.scheduled_departure DESC
         LIMIT 12
       `),
+      query(`
+        SELECT r.route_code AS label,
+               (SELECT COUNT(*)::int FROM transport_student_assignments sa WHERE sa.route_id = r.id AND sa.status = 'active') AS value
+        FROM transport_routes r
+        WHERE r.status = 'active'
+        ORDER BY value DESC, r.route_code ASC
+        LIMIT 10
+      `),
+      query(`
+        SELECT status AS label, COUNT(*)::int AS value
+        FROM transport_vehicles
+        WHERE status <> 'retired'
+        GROUP BY status
+        ORDER BY value DESC
+      `),
+      query(`SELECT gps_enabled, gps_provider FROM transport_settings WHERE id = 1 LIMIT 1`),
     ]);
 
     const kpis = kpiRes.rows[0] || {};
     kpis.available_capacity = Math.max(0, Number(kpis.total_usable_capacity || 0) - Number(kpis.students_assigned || 0) - Number(kpis.faculty_assigned || 0));
+    kpis.gps_enabled = Boolean(setRes.rows[0]?.gps_enabled);
+    kpis.gps_provider = setRes.rows[0]?.gps_provider || null;
 
     return {
       kpis,
       doc_alerts: docAlertRes.rows,
       recent_applications: appRecentRes.rows,
       recent_trips: tripTodayRes.rows,
+      students_by_route: routeChartRes.rows,
+      vehicle_status_breakdown: vehChartRes.rows,
     };
   },
 
@@ -593,17 +624,90 @@ export const TransportFleetRoutesService = {
              allow_student_self_application = COALESCE($6, allow_student_self_application),
              allow_faculty_transport = COALESCE($7, allow_faculty_transport),
              auto_generate_transport_fee = COALESCE($8, auto_generate_transport_fee),
-             updated_by = $9,
+             gps_enabled = COALESCE($9, gps_enabled),
+             gps_provider = COALESCE($10, gps_provider),
+             gps_api_endpoint = COALESCE($11, gps_api_endpoint),
+             updated_by = $12,
              updated_at = CURRENT_TIMESTAMP
          WHERE id = 1 RETURNING *`,
         [
           payload.enforce_valid_vehicle_docs, payload.enforce_valid_driver_licence, payload.alert_days_tier_1,
           payload.alert_days_tier_2, payload.alert_days_tier_3, payload.allow_student_self_application,
-          payload.allow_faculty_transport, payload.auto_generate_transport_fee, actorId || null,
+          payload.allow_faculty_transport, payload.auto_generate_transport_fee,
+          payload.gps_enabled ?? null, payload.gps_provider ?? null, payload.gps_api_endpoint ?? null,
+          actorId || null,
         ]
       );
       await logTransportAuditTx(client, actorId, 'UPDATE_TRANSPORT_SETTINGS', 'transport_settings', '1', payload);
       return res.rows[0];
+    });
+  },
+
+  async getGpsStatus() {
+    const [setRes, devRes] = await Promise.all([
+      query(`SELECT gps_enabled, gps_provider, gps_api_endpoint FROM transport_settings WHERE id = 1 LIMIT 1`),
+      query(`
+        SELECT d.*, v.registration_number, v.vehicle_name,
+               lu.latitude, lu.longitude, lu.speed_kmh, lu.recorded_at AS latest_location_at
+        FROM transport_gps_devices d
+        JOIN transport_vehicles v ON v.id = d.vehicle_id
+        LEFT JOIN LATERAL (
+          SELECT latitude, longitude, speed_kmh, recorded_at
+          FROM transport_location_updates
+          WHERE vehicle_id = d.vehicle_id
+          ORDER BY recorded_at DESC
+          LIMIT 1
+        ) lu ON TRUE
+        ORDER BY v.registration_number ASC
+      `),
+    ]);
+    const cfg = setRes.rows[0] || { gps_enabled: false, gps_provider: null, gps_api_endpoint: null };
+    return {
+      configured: Boolean(cfg.gps_enabled),
+      gps_provider: cfg.gps_provider || null,
+      gps_api_endpoint: cfg.gps_api_endpoint || null,
+      devices: devRes.rows,
+    };
+  },
+
+  async saveGpsDevice(payload, actorId) {
+    return withTransaction(async (client) => {
+      const ins = await client.query(
+        `INSERT INTO transport_gps_devices (device_identifier, vehicle_id, provider_name, is_active, created_by)
+         VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (vehicle_id) DO UPDATE SET
+           device_identifier = EXCLUDED.device_identifier,
+           provider_name = EXCLUDED.provider_name,
+           is_active = EXCLUDED.is_active,
+           updated_at = CURRENT_TIMESTAMP
+         RETURNING *`,
+        [payload.device_identifier, payload.vehicle_id, payload.provider_name, payload.is_active, actorId || null]
+      );
+      await logTransportAuditTx(client, actorId, 'REGISTER_GPS_DEVICE', 'transport_gps_device', ins.rows[0].id, payload);
+      return ins.rows[0];
+    });
+  },
+
+  async recordGpsLocation(payload, actorId) {
+    return withTransaction(async (client) => {
+      const set = (await client.query(`SELECT gps_enabled FROM transport_settings WHERE id = 1`)).rows[0];
+      if (!set?.gps_enabled) {
+        throw new ApiError(409, 'Live GPS integration is disabled in Transport Settings.');
+      }
+      const dev = (await client.query(
+        `SELECT * FROM transport_gps_devices WHERE device_identifier = $1 AND is_active = TRUE LIMIT 1`,
+        [payload.device_identifier]
+      )).rows[0];
+      if (!dev) throw new ApiError(404, `Active GPS device "${payload.device_identifier}" not registered.`);
+
+      const ins = await client.query(
+        `INSERT INTO transport_location_updates (device_id, vehicle_id, latitude, longitude, speed_kmh, heading_deg, recorded_at)
+         VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz, CURRENT_TIMESTAMP))
+         RETURNING *`,
+        [dev.id, dev.vehicle_id, payload.latitude, payload.longitude, payload.speed_kmh ?? null, payload.heading_deg ?? null, payload.recorded_at || null]
+      );
+      await client.query(`UPDATE transport_gps_devices SET last_ping_at = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, [dev.id, ins.rows[0].recorded_at]);
+      return ins.rows[0];
     });
   },
 

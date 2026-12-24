@@ -46,24 +46,40 @@ export const InventoryAssetsStockService = {
     };
   },
 
-  async getOverview() {
-    const [kpiRes, deptDistRes, lowStockRes] = await Promise.all([
+  async getOverview(filters = {}) {
+    const branchId = filters.branchId ? Number(filters.branchId) : null;
+    const deptId = filters.departmentId ? Number(filters.departmentId) : null;
+    const catId = filters.categoryId || null;
+    const statusFilter = filters.status || null;
+
+    const [kpiRes, extraRes, deptDistRes, catDistRes, lowStockRes, recentTrfRes, recentMovRes] = await Promise.all([
       query(`
         SELECT
-          (SELECT COUNT(*)::int FROM inventory_assets WHERE status NOT IN ('disposed')) AS total_assets,
+          (SELECT COUNT(*)::int FROM inventory_assets a WHERE a.status NOT IN ('disposed') AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3) AND ($4::text IS NULL OR a.status = $4)) AS total_assets,
           (SELECT COUNT(*)::int FROM inventory_categories WHERE is_active = TRUE) AS total_categories,
+          (SELECT COUNT(*)::int FROM inventory_stock_items) AS stock_items_count,
           (SELECT COALESCE(SUM(current_quantity), 0)::numeric(12,2) FROM inventory_stock_items) AS total_stock_units,
           (SELECT COUNT(*)::int FROM inventory_stock_items WHERE current_quantity <= minimum_stock) AS low_stock_count,
           (SELECT COUNT(*)::int FROM inventory_stock_items WHERE current_quantity <= 0) AS out_of_stock_count,
-          (SELECT COUNT(*)::int FROM inventory_assets WHERE status IN ('available', 'assigned', 'in_use')) AS active_assets,
-          (SELECT COUNT(*)::int FROM inventory_assets WHERE status = 'under_maintenance') AS maintenance_assets,
-          (SELECT COUNT(*)::int FROM inventory_assets WHERE status = 'damaged') AS damaged_assets,
-          (SELECT COUNT(*)::int FROM inventory_assets WHERE status = 'lost') AS lost_assets,
-          (SELECT COALESCE(SUM(purchase_cost), 0)::numeric(14,2) FROM inventory_assets WHERE status <> 'disposed') AS total_asset_value,
+          (SELECT COUNT(*)::int FROM inventory_assets a WHERE a.status IN ('available', 'assigned', 'in_use') AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS active_assets,
+          (SELECT COUNT(*)::int FROM inventory_assets a WHERE a.status = 'available' AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS unallocated_assets,
+          (SELECT COUNT(*)::int FROM inventory_assets a WHERE a.status = 'assigned' AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS assigned_assets,
+          (SELECT COUNT(*)::int FROM inventory_assets a WHERE a.status = 'under_maintenance' AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS maintenance_assets,
+          (SELECT COUNT(*)::int FROM inventory_assets a WHERE a.status = 'damaged' AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS damaged_assets,
+          (SELECT COUNT(*)::int FROM inventory_assets a WHERE a.status = 'lost' AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS lost_assets,
+          (SELECT COALESCE(SUM(a.purchase_cost), 0)::numeric(14,2) FROM inventory_assets a WHERE a.status <> 'disposed' AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS total_asset_value,
+          (SELECT COALESCE(SUM(COALESCE(a.current_book_value, a.purchase_cost)), 0)::numeric(14,2) FROM inventory_assets a WHERE a.status <> 'disposed' AND ($1::int IS NULL OR a.branch_id = $1) AND ($2::int IS NULL OR a.department_id = $2) AND ($3::uuid IS NULL OR a.category_id = $3)) AS current_book_value,
           (SELECT COALESCE(SUM(current_quantity * unit_cost), 0)::numeric(14,2) FROM inventory_stock_items) AS total_stock_value,
           (SELECT COUNT(*)::int FROM inventory_purchase_requests WHERE status IN ('submitted', 'dept_approved', 'principal_approved')) AS pending_purchase_requests,
           (SELECT COUNT(*)::int FROM inventory_warranties WHERE warranty_end_date <= CURRENT_DATE + INTERVAL '60 days') AS warranty_alerts_count,
           (SELECT COUNT(*)::int FROM inventory_disposal_records WHERE status IN ('pending_approval', 'approved', 'completed')) AS disposal_count
+      `, [branchId, deptId, catId, statusFilter]),
+      query(`
+        SELECT
+          (SELECT COUNT(*)::int FROM inventory_purchase_orders WHERE status IN ('draft', 'approved', 'partially_received')) AS open_purchase_orders,
+          (SELECT COUNT(*)::int FROM inventory_goods_receipts WHERE created_at >= DATE_TRUNC('month', CURRENT_DATE)) AS grn_this_month,
+          (SELECT COUNT(*)::int FROM inventory_maintenance_records WHERE status IN ('open', 'reported', 'assigned')) AS pending_maintenance_requests,
+          (SELECT COUNT(*)::int FROM inventory_maintenance_records WHERE status IN ('in_progress', 'assigned')) AS open_work_orders
       `),
       query(`
         SELECT COALESCE(d.name, 'Unassigned / Central Store') AS department_name, COUNT(a.id)::int AS assets_count,
@@ -71,15 +87,52 @@ export const InventoryAssetsStockService = {
         FROM inventory_assets a
         LEFT JOIN departments d ON d.id = a.department_id
         WHERE a.status <> 'disposed'
+          AND ($1::int IS NULL OR a.branch_id = $1)
+          AND ($2::int IS NULL OR a.department_id = $2)
+          AND ($3::uuid IS NULL OR a.category_id = $3)
         GROUP BY COALESCE(d.name, 'Unassigned / Central Store')
         ORDER BY assets_count DESC
-      `),
+      `, [branchId, deptId, catId]),
+      query(`
+        SELECT COALESCE(c.name, 'Uncategorized') AS category_name, COUNT(a.id)::int AS assets_count,
+               COALESCE(SUM(a.purchase_cost), 0)::numeric(14,2) AS category_value
+        FROM inventory_assets a
+        LEFT JOIN inventory_categories c ON c.id = a.category_id
+        WHERE a.status <> 'disposed'
+          AND ($1::int IS NULL OR a.branch_id = $1)
+          AND ($2::int IS NULL OR a.department_id = $2)
+        GROUP BY COALESCE(c.name, 'Uncategorized')
+        ORDER BY assets_count DESC LIMIT 10
+      `, [branchId, deptId]),
       query(`SELECT * FROM inventory_stock_items WHERE current_quantity <= reorder_level ORDER BY current_quantity ASC LIMIT 12`),
+      query(`
+        SELECT t.id, t.transfer_number, t.created_at, a.asset_code, a.asset_name,
+               lf.location_name AS from_location, lt.location_name AS to_location
+        FROM inventory_asset_transfers t
+        JOIN inventory_assets a ON a.id = t.asset_id
+        LEFT JOIN inventory_locations lf ON lf.id = t.from_location_id
+        LEFT JOIN inventory_locations lt ON lt.id = t.to_location_id
+        ORDER BY t.created_at DESC LIMIT 8
+      `),
+      query(`
+        SELECT m.id, m.movement_number, m.movement_type, m.quantity_change, m.balance_after, m.created_at,
+               s.sku, s.item_name
+        FROM inventory_stock_movements m
+        JOIN inventory_stock_items s ON s.id = m.stock_item_id
+        ORDER BY m.created_at DESC LIMIT 10
+      `),
     ]);
 
-    const kpis = kpiRes.rows[0] || {};
+    const kpis = { ...(kpiRes.rows[0] || {}), ...(extraRes.rows[0] || {}) };
     kpis.current_valuation = Number((Number(kpis.total_asset_value || 0) + Number(kpis.total_stock_value || 0)).toFixed(2));
-    return { kpis, department_distribution: deptDistRes.rows, low_stock_alerts: lowStockRes.rows };
+    return {
+      kpis,
+      department_distribution: deptDistRes.rows,
+      category_distribution: catDistRes.rows,
+      low_stock_alerts: lowStockRes.rows,
+      recent_transfers: recentTrfRes.rows,
+      recent_stock_movements: recentMovRes.rows,
+    };
   },
 
   async saveCategory(payload, actorId) {
@@ -131,11 +184,31 @@ export const InventoryAssetsStockService = {
       params.push(filters.categoryCode);
       conds.push(`c.code = $${params.length}`);
     }
+    if (filters.categoryId) {
+      params.push(filters.categoryId);
+      conds.push(`a.category_id = $${params.length}`);
+    }
+    if (filters.branchId) {
+      params.push(Number(filters.branchId));
+      conds.push(`a.branch_id = $${params.length}`);
+    }
+    if (filters.departmentId) {
+      params.push(Number(filters.departmentId));
+      conds.push(`a.department_id = $${params.length}`);
+    }
+    if (filters.locationId) {
+      params.push(filters.locationId);
+      conds.push(`a.location_id = $${params.length}`);
+    }
+    if (filters.search) {
+      params.push(`%${filters.search.trim()}%`);
+      conds.push(`(a.asset_code ILIKE $${params.length} OR a.asset_name ILIKE $${params.length} OR COALESCE(a.serial_number,'') ILIKE $${params.length} OR COALESCE(a.brand,'') ILIKE $${params.length} OR a.qr_identifier ILIKE $${params.length})`);
+    }
     if (filters.qr) {
       params.push(filters.qr);
       conds.push(`a.qr_identifier = $${params.length}`);
     }
-    if (actor?.role === ROLES.STUDENT) {
+    if (actor?.role === ROLES.STUDENT || filters.mineOnly === 'true') {
       params.push(actor.id);
       conds.push(`a.assigned_user_id = $${params.length}`);
     }
@@ -144,7 +217,7 @@ export const InventoryAssetsStockService = {
       `SELECT a.id, a.asset_code, a.asset_name, a.category_id, a.brand, a.model, a.serial_number,
               a.asset_condition, a.status, a.qr_identifier, a.barcode_value, a.warranty_end_date,
               a.location_id, a.department_id, a.branch_id, a.hostel_room_id, a.assigned_user_id,
-              ${hideCost ? 'NULL::numeric AS purchase_cost, NULL::uuid AS vendor_id' : 'a.purchase_cost, a.vendor_id, v.vendor_name'},
+              ${hideCost ? 'NULL::numeric AS purchase_cost, NULL::numeric AS current_book_value, NULL::uuid AS vendor_id' : 'a.purchase_cost, a.current_book_value, a.vendor_id, v.vendor_name'},
               c.name AS category_name, c.code AS category_code,
               l.location_name, d.name AS department_name, b.name AS branch_name, u.email AS assigned_user_email
        FROM inventory_assets a

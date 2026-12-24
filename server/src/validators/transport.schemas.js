@@ -138,6 +138,7 @@ export const transportFeeConfigSchema = z.object({
 
 export const transportApplicationSchema = z.object({
   student_id: optUuid,
+  request_type: z.enum(['new', 'route_change', 'stop_change', 'withdrawal', 'renewal']).default('new'),
   requested_route_id: z.string().uuid(),
   requested_pickup_stop_id: optUuid,
   requested_drop_stop_id: optUuid,
@@ -244,8 +245,10 @@ export const transportComplaintSchema = z.object({
   route_id: optUuid,
   trip_id: optUuid,
   transport_category: z.string().trim().min(2).max(80),
+  severity: z.enum(['low', 'medium', 'high', 'critical']).default('medium'),
   subject: z.string().trim().min(3).max(200),
   description: z.string().trim().min(4).max(2000),
+  immediate_action: z.string().trim().max(500).optional().nullable(),
   is_sensitive: z.boolean().optional().default(false),
 });
 
@@ -263,4 +266,32 @@ export const transportSettingsSchema = z.object({
   allow_student_self_application: z.boolean().optional(),
   allow_faculty_transport: z.boolean().optional(),
   auto_generate_transport_fee: z.boolean().optional(),
+  gps_enabled: z.boolean().optional(),
+  gps_provider: z.string().trim().max(80).optional().nullable(),
+  gps_api_endpoint: z.string().trim().max(500).optional().nullable(),
+});
+
+export const busPassCreateSchema = z.object({
+  assignment_id: z.string().uuid(),
+  valid_until: z.string().optional().nullable(),
+});
+
+export const busPassStatusSchema = z.object({
+  status: z.enum(['active', 'expired', 'cancelled']),
+});
+
+export const gpsDeviceSchema = z.object({
+  device_identifier: z.string().trim().min(3).max(100),
+  vehicle_id: z.string().uuid(),
+  provider_name: z.string().trim().max(80).default('Generic Webhook'),
+  is_active: z.boolean().default(true),
+});
+
+export const gpsLocationUpdateSchema = z.object({
+  device_identifier: z.string().trim().min(3).max(100),
+  latitude: z.coerce.number().min(-90).max(90),
+  longitude: z.coerce.number().min(-180).max(180),
+  speed_kmh: z.coerce.number().min(0).max(220).optional().nullable(),
+  heading_deg: z.coerce.number().min(0).max(360).optional().nullable(),
+  recorded_at: z.string().optional().nullable(),
 });

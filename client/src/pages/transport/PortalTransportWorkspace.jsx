@@ -9,8 +9,8 @@ export default function PortalTransportWorkspace({ role = 'student' }) {
   const [data, setData] = useState(null);
   const [routes, setRoutes] = useState([]);
   const [feeLedger, setFeeLedger] = useState([]);
-  const [appForm, setAppForm] = useState({ requested_route_id: '', requested_pickup_stop_id: '', contact_number: '', student_id: '', remarks: '' });
-  const [cmpForm, setCmpForm] = useState({ transport_category: 'Pickup timing', subject: '', description: '' });
+  const [appForm, setAppForm] = useState({ request_type: 'new', requested_route_id: '', requested_pickup_stop_id: '', contact_number: '', student_id: '', remarks: '' });
+  const [cmpForm, setCmpForm] = useState({ transport_category: 'Pickup timing', severity: 'medium', subject: '', description: '' });
 
   const loadAll = useCallback(async () => {
     try {
@@ -98,6 +98,16 @@ export default function PortalTransportWorkspace({ role = 'student' }) {
     );
   }
 
+  const handleTripAction = async (tripId, status) => {
+    try {
+      await apiClient.patch(`/transport/v2/trips/${tripId}`, { status });
+      toast?.success(`Trip marked ${status}.`);
+      loadAll();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not update trip');
+    }
+  };
+
   if (role === 'driver' || role === 'conductor') {
     const trips = data?.assigned_trips || [];
     return (
@@ -109,9 +119,20 @@ export default function PortalTransportWorkspace({ role = 'student' }) {
           </div>
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-2">
             {trips.map((t) => (
-              <div key={t.id} className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex justify-between text-sm">
+              <div key={t.id} className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span><strong>{t.trip_number}</strong> · {t.route_code} — {t.route_name} ({t.registration_number})</span>
-                <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">{t.status}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">{t.status}</span>
+                  {['scheduled', 'ready'].includes(t.status) && (
+                    <button onClick={() => handleTripAction(t.id, 'started')} className="px-2.5 py-1 rounded bg-emerald-600 text-white text-xs">Start Trip</button>
+                  )}
+                  {t.status === 'started' && (
+                    <>
+                      <button onClick={() => handleTripAction(t.id, 'completed')} className="px-2.5 py-1 rounded bg-indigo-600 text-white text-xs">Complete</button>
+                      <button onClick={() => handleTripAction(t.id, 'delayed')} className="px-2.5 py-1 rounded bg-amber-600 text-white text-xs">Mark Delayed</button>
+                    </>
+                  )}
+                </div>
               </div>
             ))}
             {!trips.length && <div className="text-slate-500 text-sm py-4">No upcoming assigned bus trips yet.</div>}
@@ -137,8 +158,14 @@ export default function PortalTransportWorkspace({ role = 'student' }) {
               <div key={ch.student_id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-2">
                 <h2 className="font-semibold text-slate-900">{ch.student_name} ({ch.admission_number})</h2>
                 {ch.active_assignment ? (
-                  <div className="text-sm text-slate-700">
-                    Vehicle: <strong>{ch.active_assignment.registration_number}</strong> · Route: <strong>{ch.active_assignment.route_code} ({ch.active_assignment.route_name})</strong> · Pickup: <strong>{ch.active_assignment.pickup_stop_name_snapshot}</strong>
+                  <div className="text-sm text-slate-700 space-y-1">
+                    <div>Vehicle: <strong>{ch.active_assignment.registration_number}</strong> · Route: <strong>{ch.active_assignment.route_code} ({ch.active_assignment.route_name})</strong> · Pickup: <strong>{ch.active_assignment.pickup_stop_name_snapshot}</strong></div>
+                    {ch.bus_pass && (
+                      <div className="text-xs text-indigo-700 font-medium">Digital Bus Pass: {ch.bus_pass.pass_number} · Valid until {String(ch.bus_pass.valid_until || '').slice(0, 10)} · QR Token: {ch.bus_pass.qr_token}</div>
+                    )}
+                    <div className="text-xs text-slate-500">
+                      GPS: {ch.gps_status?.configured ? (ch.gps_status.location ? `${ch.gps_status.location.latitude}, ${ch.gps_status.location.longitude}` : 'Awaiting vehicle ping') : 'Live GPS tracking is not enabled'}
+                    </div>
                   </div>
                 ) : (
                   <div className="text-sm text-slate-500">No active transport route assignment yet.</div>
@@ -147,13 +174,27 @@ export default function PortalTransportWorkspace({ role = 'student' }) {
             ))}
           </div>
         ) : (
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900 mb-2 flex items-center gap-2"><MapPin className="w-4 h-4 text-indigo-600" /> My Current Transport Pass</h2>
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2"><MapPin className="w-4 h-4 text-indigo-600" /> My Current Transport Pass</h2>
+              {data?.bus_pass && (
+                <button type="button" onClick={() => window.print()} className="px-3 py-1 rounded border border-slate-300 text-xs font-medium text-slate-700">Print Bus Pass</button>
+              )}
+            </div>
             {data?.active_assignment ? (
               <div className="text-sm space-y-1">
                 <div>Vehicle: <strong>{data.active_assignment.registration_number} ({data.active_assignment.vehicle_name})</strong></div>
                 <div>Route: <strong>{data.active_assignment.route_code} — {data.active_assignment.route_name}</strong></div>
                 <div>Pickup Stop: <strong>{data.active_assignment.pickup_stop_name_snapshot}</strong></div>
+                {data.bus_pass && (
+                  <div className="mt-2 p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-xs space-y-0.5">
+                    <div><strong>Pass No:</strong> {data.bus_pass.pass_number} · <strong>Status:</strong> {data.bus_pass.status}</div>
+                    <div><strong>Valid Until:</strong> {String(data.bus_pass.valid_until || '').slice(0, 10)} · <strong>QR Token:</strong> {data.bus_pass.qr_token}</div>
+                  </div>
+                )}
+                <div className="text-xs text-slate-500 pt-1">
+                  GPS Tracking: {data.gps_status?.configured ? (data.gps_status.location ? `${data.gps_status.location.latitude}, ${data.gps_status.location.longitude} (${String(data.gps_status.location.recorded_at).slice(0, 19)})` : 'Configured, awaiting real telemetry') : 'Live GPS tracking is not configured'}
+                </div>
               </div>
             ) : (
               <div className="text-sm text-slate-500">No active bus seat assigned yet. Submit an application below.</div>
@@ -162,8 +203,15 @@ export default function PortalTransportWorkspace({ role = 'student' }) {
         )}
 
         <form onSubmit={handleApply} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2"><Globe className="w-4 h-4 text-emerald-600" /> Apply for College Transport</h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2"><Globe className="w-4 h-4 text-emerald-600" /> Apply / Update College Transport</h2>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+            <select className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={appForm.request_type}
+              onChange={(e) => setAppForm((p) => ({ ...p, request_type: e.target.value }))}>
+              <option value="new">New Registration</option>
+              <option value="route_change">Route Change</option>
+              <option value="stop_change">Stop Change</option>
+              <option value="withdrawal">Transport Withdrawal</option>
+            </select>
             {role === 'parent' && (
               <select required className="rounded-lg border border-slate-300 px-3 py-2 text-sm" value={appForm.student_id}
                 onChange={(e) => setAppForm((p) => ({ ...p, student_id: e.target.value }))}>
