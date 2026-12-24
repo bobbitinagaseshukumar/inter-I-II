@@ -74,6 +74,7 @@ export const PortalService = {
       eventsRes,
       libraryRes,
       transportRes,
+      docsCountRes,
     ] = await Promise.all([
       secId
         ? query(
@@ -161,6 +162,7 @@ export const PortalService = {
          LIMIT 1`,
         [student.id]
       ).catch(() => ({ rows: [] })),
+      query('SELECT COUNT(*)::int AS cnt FROM student_documents WHERE student_id = $1', [student.id]).catch(() => ({ rows: [{ cnt: 0 }] })),
     ]);
 
     // Compute Today's ISO day (1=Mon..7=Sun) and filter published weekly slots for today
@@ -214,9 +216,13 @@ export const PortalService = {
             lateCount: attSummaryRes.overallMetrics?.lateCount ?? 0,
             totalConducted: attSummaryRes.overallMetrics?.totalSessions ?? 0,
             approvedLeavesCount: (attSummaryRes.leaves || []).filter((l) => String(l.status).toUpperCase() === 'APPROVED').length,
+            isBelowThreshold:
+              attSummaryRes.overallMetrics?.percentage != null &&
+              Number(attSummaryRes.overallMetrics.percentage) < 75,
+            subjectBreakdown: attSummaryRes.subjectWise || [],
             formulaDescription: '(Present + Late Sessions / Total Conducted Academic Sessions) × 100 — Pending leaves do not credit attendance.',
           }
-        : { percentage: null, presentCount: 0, absentCount: 0, lateCount: 0, totalConducted: 0, approvedLeavesCount: 0, unavailable: true },
+        : { percentage: null, presentCount: 0, absentCount: 0, lateCount: 0, totalConducted: 0, approvedLeavesCount: 0, isBelowThreshold: false, subjectBreakdown: [], unavailable: true },
       examinations: {
         upcoming: examsRes.rows || [],
         recentPublishedResults: resultsRes.rows || [],
@@ -242,6 +248,7 @@ export const PortalService = {
       },
       upcomingEvents: eventsRes.rows || [],
       library: libraryRes.rows[0] || { available: true, hasMembership: false, active_issued_count: 0, overdue_count: 0, unpaid_fines: 0 },
+      documentsCount: docsCountRes.rows[0]?.cnt ?? 0,
       transport: transportRes.rows[0]
         ? { configured: true, assigned: true, ...transportRes.rows[0], liveTrackingAvailable: false }
         : { configured: true, assigned: false, liveTrackingAvailable: false },
@@ -269,6 +276,32 @@ export const PortalService = {
       query('SELECT id, title, message, notification_type, action_url, is_read, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 10', [actor.id]).catch(() => ({ rows: [] })),
     ]);
 
+    const alerts = [];
+    if (activeDashboard.attendance?.isBelowThreshold) {
+      alerts.push({
+        type: 'ATTENDANCE_SHORTAGE',
+        severity: Number(activeDashboard.attendance.percentage) < 65 ? 'CRITICAL' : 'WARNING',
+        message: `${activeDashboard.student.fullName}'s attendance is ${activeDashboard.attendance.percentage}% (below 75%).`,
+        actionUrl: '/dashboard/parent/attendance',
+      });
+    }
+    if (Number(activeDashboard.fees?.balanceDue || 0) > 0) {
+      alerts.push({
+        type: 'FEE_DUE',
+        severity: 'WARNING',
+        message: `Outstanding fee balance of ₹${Number(activeDashboard.fees.balanceDue).toLocaleString('en-IN')}.`,
+        actionUrl: '/dashboard/parent/fees',
+      });
+    }
+    if (Number(activeDashboard.library?.overdue_count || 0) > 0) {
+      alerts.push({
+        type: 'LIBRARY_OVERDUE',
+        severity: 'WARNING',
+        message: `${activeDashboard.library.overdue_count} overdue library book(s) require return.`,
+        actionUrl: '/dashboard/parent/library',
+      });
+    }
+
     return {
       parentProfile,
       children: children.map((c) => ({
@@ -285,6 +318,7 @@ export const PortalService = {
       })),
       activeStudentId: targetId,
       activeDashboard,
+      parentAlerts: alerts,
       parentNotifications: notifRes.rows || [],
     };
   },

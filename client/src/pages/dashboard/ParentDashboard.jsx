@@ -2,10 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   CalendarCheck, Award, CreditCard, Bell, ArrowRight,
-  MessageSquare, Users, FileText, Clock, AlertTriangle
+  MessageSquare, Users, FileText, Clock, AlertTriangle,
+  GraduationCap, BookMarked, Bus, FolderOpen
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { ProgressBar } from '../../components/ui/Feedback/ProgressBar';
 import { formatINR } from '../../components/fees/feeUtils';
 
 export const ParentDashboard = () => {
@@ -125,6 +127,7 @@ export const ParentDashboard = () => {
           {att.percentage != null ? (
             <>
               <div className="text-2xl font-bold text-slate-900 mt-2">{att.percentage}%</div>
+              <ProgressBar value={att.percentage} variant={att.percentage >= 75 ? 'success' : 'danger'} showPercentage={false} size="sm" className="mt-2" />
               <div className="text-[11px] text-slate-500 mt-1">{att.presentCount} Present • {att.absentCount} Absent • {att.approvedLeavesCount} Approved Leave</div>
             </>
           ) : (
@@ -183,7 +186,7 @@ export const ParentDashboard = () => {
             <div key={c.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between text-xs">
               <div>
                 <div className="font-bold text-slate-900">{c.subject_name}</div>
-                <div className="text-slate-500">{c.faculty_name} • Room {c.room_number || c.lab_name || 'TBA'}</div>
+                <div className="text-slate-500">{c.substitute_faculty_name ? `Sub: ${c.substitute_faculty_name}` : c.faculty_name} • Room {c.room_number || c.lab_name || 'TBA'}</div>
               </div>
               <span className="font-mono font-semibold text-slate-700">{String(c.start_time || '').slice(0, 5)}–{String(c.end_time || '').slice(0, 5)}</span>
             </div>
@@ -205,12 +208,80 @@ export const ParentDashboard = () => {
         </div>
       </div>
 
-      {/* 4. Quick Portal Navigation */}
+      {/* 4. Exams, Assignments & Campus Services Monitoring */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><GraduationCap className="w-4 h-4 text-indigo-600" /> Exams &amp; Results</h2>
+            <Link to="/dashboard/parent/marks" className="text-xs font-semibold text-blue-600">All Results</Link>
+          </div>
+          {(exams.recentPublishedResults || []).slice(0, 3).map((r) => (
+            <div key={r.id} className="p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-200 text-xs">
+              <div className="font-bold text-slate-900">{r.examination_title}</div>
+              <div className="text-emerald-800">{Number(r.percentage || 0).toFixed(1)}% • Grade {r.grade} • {r.result_status}</div>
+            </div>
+          ))}
+          {(exams.upcoming || []).slice(0, 2).map((ex) => (
+            <div key={ex.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div className="font-semibold text-slate-900">Upcoming: {ex.title}</div>
+              <div className="text-slate-500">{String(ex.start_date || '').slice(0, 10)} → {String(ex.end_date || '').slice(0, 10)}</div>
+            </div>
+          ))}
+          {!(exams.recentPublishedResults || []).length && !(exams.upcoming || []).length && (
+            <p className="text-xs text-slate-400">No upcoming exams or published results yet.</p>
+          )}
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><FileText className="w-4 h-4 text-amber-600" /> Child Assignments</h2>
+            <Link to="/dashboard/parent/learning" className="text-xs font-semibold text-blue-600">Monitor</Link>
+          </div>
+          {(assign.upcomingDeadlines || []).slice(0, 4).map((a) => (
+            <div key={a.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-slate-900 truncate">{a.title}</div>
+                <div className="text-slate-500">{a.subject_name || 'Subject'} • {a.submission_status}</div>
+              </div>
+              <span className="font-semibold text-amber-700 whitespace-nowrap">Due {a.due_at ? String(a.due_at).slice(0, 10) : 'Open'}</span>
+            </div>
+          ))}
+          {!(assign.upcomingDeadlines || []).length && <p className="text-xs text-slate-400">No pending assignment deadlines.</p>}
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3 text-xs">
+          <h2 className="text-sm font-bold text-slate-900">Campus Services</h2>
+          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <span className="flex items-center gap-2 font-semibold"><BookMarked className="w-4 h-4 text-blue-600" /> Library Loans</span>
+            <span>
+              {dash.library?.active_issued_count || 0} Issued
+              {Number(dash.library?.overdue_count || 0) > 0 && <strong className="text-rose-700 ml-1">({dash.library.overdue_count} Overdue)</strong>}
+              {' '}• Fines ₹{dash.library?.unpaid_fines || 0}
+            </span>
+          </div>
+          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="flex items-center justify-between font-semibold">
+              <span className="flex items-center gap-2"><Bus className="w-4 h-4 text-indigo-600" /> Transport Route</span>
+              <span>{dash.transport?.assigned ? dash.transport.route_code || dash.transport.route_name : 'Not Enrolled'}</span>
+            </div>
+            {dash.transport?.assigned && (
+              <div className="text-[11px] text-slate-500 mt-1">Stop: {dash.transport.stop_name || 'Assigned'} • Vehicle {dash.transport.vehicle_number || 'TBA'}</div>
+            )}
+          </div>
+          <Link to="/dashboard/parent/documents" className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between hover:border-blue-300">
+            <span className="flex items-center gap-2 font-semibold"><FolderOpen className="w-4 h-4 text-sky-600" /> Child Documents</span>
+            <span>{dash.documentsCount ?? 0} File(s)</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* 5. Quick Portal Navigation */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs flex flex-wrap gap-2.5 text-xs font-semibold">
         <Link to="/dashboard/parent/leaves" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Apply for Child Leave</Link>
         <Link to="/dashboard/parent/communication" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5"><MessageSquare className="w-3.5 h-3.5 text-blue-600" /> Message Class Teacher</Link>
         <Link to="/dashboard/parent/appointments" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Request PTM Appointment</Link>
-        <Link to="/dashboard/parent/learning" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Monitor Homework & Assignments</Link>
+        <Link to="/dashboard/parent/learning" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Monitor Homework &amp; Assignments</Link>
+        <Link to="/dashboard/parent/calendar" className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50">Academic Calendar</Link>
       </div>
     </div>
   );

@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock, Award, CreditCard, BookOpen, Calendar, ArrowRight,
-  FileText, Bell, GraduationCap, CalendarCheck, Send, Bus, BookMarked
+  FileText, Bell, GraduationCap, CalendarCheck, Send, Bus, BookMarked,
+  AlertTriangle, FolderOpen
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -99,15 +100,27 @@ export const StudentDashboard = () => {
       </div>
 
       {/* 2. Quick Actions Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs font-semibold">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs font-semibold">
         <Link to="/dashboard/student/timetable" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><Clock className="w-4 h-4 text-blue-600" /> Timetable</Link>
         <Link to="/dashboard/student/attendance" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><CalendarCheck className="w-4 h-4 text-emerald-600" /> Attendance</Link>
         <Link to="/dashboard/student/homework" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><FileText className="w-4 h-4 text-indigo-600" /> Assignments</Link>
         <Link to="/dashboard/student/marks" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><Award className="w-4 h-4 text-amber-600" /> Results</Link>
         <Link to="/dashboard/student/fees" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><CreditCard className="w-4 h-4 text-rose-600" /> Pay Fees</Link>
-        <Link to="/dashboard/student/leaves" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><Calendar className="w-4 h-4 text-violet-600" /> Apply Leave</Link>
+        <Link to="/dashboard/student/documents" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><FolderOpen className="w-4 h-4 text-sky-600" /> Documents</Link>
+        <Link to="/dashboard/student/calendar" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><Calendar className="w-4 h-4 text-violet-600" /> Calendar</Link>
         <Link to="/dashboard/student/communication" className="p-3 rounded-xl bg-white border border-slate-200 hover:border-blue-400 flex items-center gap-2 text-slate-800"><Send className="w-4 h-4 text-cyan-600" /> Contact Staff</Link>
       </div>
+
+      {/* Attendance Shortage Alert */}
+      {att.percentage != null && att.percentage < 75 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            Attendance Shortage Alert: Your verified attendance is {att.percentage}% (below the 75% threshold).
+          </div>
+          <Link to="/dashboard/student/attendance" className="font-bold text-amber-900 underline whitespace-nowrap">Review Dates</Link>
+        </div>
+      )}
 
       {/* 3. Real KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -134,7 +147,7 @@ export const StudentDashboard = () => {
           {att.percentage != null ? (
             <>
               <div className="text-2xl font-bold text-slate-900 mt-2">{att.percentage}%</div>
-              <ProgressBar value={att.percentage} color={att.percentage >= 75 ? 'emerald' : 'rose'} size="sm" className="mt-2" />
+              <ProgressBar value={att.percentage} variant={att.percentage >= 75 ? 'success' : 'danger'} showPercentage={false} size="sm" className="mt-2" />
               <div className="text-[11px] text-slate-500 mt-1">{att.presentCount}/{att.totalConducted} sessions</div>
             </>
           ) : (
@@ -250,8 +263,16 @@ export const StudentDashboard = () => {
           <h2 className="text-sm font-bold text-slate-900">Campus Services & Events</h2>
           <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
             <span className="flex items-center gap-2 font-semibold"><BookMarked className="w-4 h-4 text-blue-600" /> Library Loans</span>
-            <span>{dash.library?.active_issued_count || 0} Issued • Fines ₹{dash.library?.unpaid_fines || 0}</span>
+            <span>
+              {dash.library?.active_issued_count || 0} Issued
+              {Number(dash.library?.overdue_count || 0) > 0 && <strong className="text-rose-700 ml-1">({dash.library.overdue_count} Overdue)</strong>}
+              {' '}• Fines ₹{dash.library?.unpaid_fines || 0}
+            </span>
           </div>
+          <Link to="/dashboard/student/documents" className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between hover:border-blue-300">
+            <span className="flex items-center gap-2 font-semibold"><FolderOpen className="w-4 h-4 text-sky-600" /> My Documents</span>
+            <span>{dash.documentsCount ?? 0} File(s)</span>
+          </Link>
           <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <div className="flex items-center justify-between font-semibold">
               <span className="flex items-center gap-2"><Bus className="w-4 h-4 text-indigo-600" /> College Transport</span>

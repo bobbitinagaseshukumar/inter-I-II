@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, GraduationCap, Calendar, UserCheck, Award, Users } from 'lucide-react';
+import { BookOpen, Calendar, Award } from 'lucide-react';
 import apiClient from '../../api/client';
 import { PageTransition } from '../../components/common/PageTransition';
+import { ProgressBar } from '../../components/ui/Feedback/ProgressBar';
 
 export default function PortalAcademicOverviewPage({ roleMode = 'student', initialTab = 'academics' }) {
   const [data, setData] = useState(null);
@@ -15,20 +16,33 @@ export default function PortalAcademicOverviewPage({ roleMode = 'student', initi
     setTab(initialTab);
   }, [initialTab]);
 
-  const loadData = useCallback(async (childId = '') => {
-    setLoading(true);
-    try {
-      if (roleMode === 'parent' && !children.length) {
-        const ch = await apiClient.get('/portal/parent/children').catch(() => ({ data: { data: [] } }));
+  useEffect(() => {
+    if (roleMode !== 'parent') return;
+    let active = true;
+    apiClient
+      .get('/portal/parent/children')
+      .then((ch) => {
+        if (!active) return;
         const list = ch.data?.data || [];
         setChildren(list);
-        if (list[0]?.id && !childId) {
-          childId = list[0].id;
-          setSelectedChildId(list[0].id);
+        if (list[0]?.id) {
+          setSelectedChildId((prev) => prev || list[0].id);
         }
-      }
+      })
+      .catch(() => {
+        if (active) setChildren([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [roleMode]);
+
+  const loadData = useCallback(async (childId = '') => {
+    if (roleMode === 'parent' && !childId) return;
+    setLoading(true);
+    try {
       const res = await apiClient.get('/portal/academics', {
-        params: childId ? { studentId: childId } : selectedChildId ? { studentId: selectedChildId } : {},
+        params: childId ? { studentId: childId } : {},
       });
       setData(res.data?.data || null);
     } catch {
@@ -36,11 +50,15 @@ export default function PortalAcademicOverviewPage({ roleMode = 'student', initi
     } finally {
       setLoading(false);
     }
-  }, [roleMode, selectedChildId, children.length]);
+  }, [roleMode]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (roleMode === 'parent') {
+      if (selectedChildId) loadData(selectedChildId);
+    } else {
+      loadData('');
+    }
+  }, [roleMode, selectedChildId, loadData]);
 
   const stu = data?.student;
 
@@ -62,10 +80,7 @@ export default function PortalAcademicOverviewPage({ roleMode = 'student', initi
           {roleMode === 'parent' && children.length > 0 && (
             <select
               value={selectedChildId}
-              onChange={(e) => {
-                setSelectedChildId(e.target.value);
-                loadData(e.target.value);
-              }}
+              onChange={(e) => setSelectedChildId(e.target.value)}
               className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
             >
               {children.map((c) => (
@@ -164,6 +179,15 @@ export default function PortalAcademicOverviewPage({ roleMode = 'student', initi
                 View Full Report Cards
               </Link>
             </div>
+            {data.attendance?.percentage != null && (
+              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
+                <div className="flex justify-between text-xs font-semibold text-slate-700">
+                  <span>Overall Verified Attendance</span>
+                  <span>{data.attendance.percentage}% ({data.attendance.presentCount}/{data.attendance.totalConducted} sessions)</span>
+                </div>
+                <ProgressBar value={data.attendance.percentage} variant={data.attendance.percentage >= 75 ? 'success' : 'danger'} showPercentage={false} size="sm" />
+              </div>
+            )}
             {(data.recentPublishedResults || []).length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {data.recentPublishedResults.map((r) => (

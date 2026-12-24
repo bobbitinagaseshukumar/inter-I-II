@@ -106,7 +106,7 @@ export default function PortalNotificationCenterPage({ roleMode = 'student' }) {
                 <div className="text-[11px] text-slate-400 mt-1">{n.created_at ? new Date(n.created_at).toLocaleString() : ''}</div>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
-                {n.action_url && (
+                {n.action_url && /^\/(?!\/)/.test(String(n.action_url)) && (
                   <Link to={n.action_url} className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-800">
                     Open <ExternalLink className="w-3 h-3" />
                   </Link>
